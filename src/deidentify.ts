@@ -10,7 +10,8 @@
  * scrubber.
  *
  * The result is labelled **"Safe-Harbor-transformed per the configured policy"**, never
- * "de-identified" or "HIPAA-compliant". Expert Determination is not rendered here.
+ * "de-identified", and never a claim that the output meets a regulation: that determination is
+ * always the consumer's. Expert Determination is not rendered here.
  *
  * @packageDocumentation
  */

@@ -112,8 +112,9 @@ or the raw document; it carries protected health information.
 The library's promise is **narrow and honest**. Do **not** over-trust it:
 
 - **Not a certification.** Output is **"Safe-Harbor-transformed per the configured policy,"** never
-  "de-identified" / "HIPAA-compliant". The actual-knowledge condition (§164.514(b)(2)(ii)) is the
-  consumer's; Expert Determination is not rendered.
+  "de-identified", and never a claim that the output meets a regulation: that determination is
+  always the consumer's. The actual-knowledge condition (§164.514(b)(2)(ii)) is the consumer's;
+  Expert Determination is not rendered.
 - **The root entry is the generic core.** `@cosyte/deid` itself is the transform/policy/manifest core
   over a **generic locus model**, so the caller supplies each locus's `path`, `kind`, and `category`.
   The per-format locus maps (HL7 v2, C-CDA, FHIR, X12, NCPDP, DICOM), which is where "the parser knows

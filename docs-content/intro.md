@@ -17,10 +17,10 @@ reflex**: where a parser is liberal on input (Postel's Law), a de-identifier is 
 unrecognized structure or an un-locatable identifier is **blocked**, never passed through as safe.
 
 > **The honesty line that governs the whole library.** Results are **"Safe-Harbor-transformed per the
-> configured policy"**, never "de-identified" and never "HIPAA-compliant". Safe Harbor is implemented
-> mechanically; the §164.514(b)(2)(ii) actual-knowledge condition is the consumer's; Expert
-> Determination (§164.514(b)(1)) is _supported_, never _rendered_ or certified. The
-> certification is always the consumer's.
+> configured policy"**, never "de-identified", and never a claim that the output meets a regulation.
+> Safe Harbor is implemented mechanically; the §164.514(b)(2)(ii) actual-knowledge condition is the
+> consumer's; Expert Determination (§164.514(b)(1)) is _supported_, never _rendered_ or certified.
+> The certification is always the consumer's.
 
 ## Who it is for
 
