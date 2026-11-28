@@ -9,7 +9,8 @@ manifest of what was done where. It has zero runtime dependencies.
 
 Use Node.js 22.22.2 or later (the floor `@cosyte/process` sets for the dev tools; the package itself
 runs on any Node 22) and the pnpm version that `packageManager` in `package.json` pins: run
-`corepack enable pnpm --install-directory <dir>` and put `<dir>` first on `PATH`.
+`corepack enable pnpm --install-directory <dir>` and put `<dir>` first on `PATH`. A newer pnpm
+refuses the frozen install, and `test/docs-content.test.ts` starts a bare `pnpm`.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -19,11 +20,16 @@ pnpm test
 
 ## The gate
 
-A pull request is ready when these pass, in this order. CI runs the first ten on Linux, Windows and
-macOS on Node 22, 24, and 26 (`quality:check` in its own `coverage-ratchet` job), and the suite
-under Bun and Deno.
+Run these from the repository root before you push, in the order CI runs them: the `ci / verify`
+job first, then the jobs beside it, then the other workflows. The comment above each group names
+the job. CI also runs `verify` on Node 22, 24, and 26 on Linux, Windows, and macOS, and the suite
+under Bun and Deno (`bun --bun run test` and `deno task test`, local only if you have them). The
+`peers (lowest)` job, CI only, installs the lowest release each parser peer range admits and runs
+`pnpm test` on it. Read which checks are required with
+`gh api repos/cosyte/deid/rules/branches/main`.
 
 ```sh
+# ci / verify
 pnpm install --frozen-lockfile
 pnpm typecheck
 pnpm lint
@@ -31,69 +37,51 @@ pnpm format:check
 pnpm phi-scan
 pnpm test
 pnpm test:coverage
-pnpm quality:check --base origin/main
 pnpm build
 pnpm attw
-pnpm smoke
+# ci / coverage-ratchet (after test:coverage)
+pnpm quality:check --base origin/main
+# ci / mutation (pull requests only)
+pnpm mutate changed --base origin/main
+pnpm quality:mutation --base origin/main
+# ci / scaling-gate
+pnpm test:perf
+# examples (after build)
 pnpm examples
-pnpm check:test-selection
-pnpm check:no-emdash
-pnpm check:no-internal-refs
+# documents
 pnpm check:readme
 pnpm check:claude-card
 pnpm check:catalog
 pnpm check:process
 pnpm check:docs-content
 pnpm check:docs-reference
-pnpm test:perf
+# smoke (after build)
+pnpm smoke
+# test-selection
+pnpm check:test-selection
+# no-emdash and no-internal-refs (run the dash gate after git add: it reads tracked files)
+pnpm check:no-emdash
+pnpm check:no-internal-refs
 ```
 
-`pnpm check:docs-content` holds `docs-content/` to the docs-content standard: the sidebar, each page's
-front matter, the required pages, and every link into the reference. The API reference in
-`docs-content/api/` is generated from the TSDoc comments of every entry point in `exports`, and
-`pnpm check:docs-reference` fails when the committed pages differ from a fresh generation or an
-export has no TSDoc summary. After changing a public export or its comment, run
-`pnpm docs:reference` and commit the pages. The `version` script regenerates them, since they
-print `VERSION`.
+## Rules
 
-A change that reaches the published package adds a changeset (`pnpm changeset`).
-
-## The testing standard
-
-`quality-floor.json` holds the coverage and the mutation score CI measures, and they only rise;
-`vitest.config.ts` reads its coverage floor from there, for `src/` and for each directory on its own.
-`pnpm quality:check` holds coverage to it (after `pnpm test:coverage`); with `--base origin/main`
-every changed line coverage counts must also have run. On a pull request CI's `mutation` job mutates
-the changed source files with `stryker.config.mjs` and every mutant in the changed lines must be
-killed. `.github/workflows/weekly-mutation.yml` runs the full run (`pnpm mutate:full`) twice a week,
-in eight shards, and holds its score to the floor; raise a floor with `pnpm quality:raise` after a
-full run. Mutation runs the suite of `vitest.mutation.config.ts`, without the tests that build the
-package, compile the examples or test the tooling, and with every property on one fixed seed.
-
-Every property runs through `test/helpers/property.ts`: 100 cases on a pull request, 10,000 nightly
-(`nightly-properties.yml` runs `pnpm test:property`; `leak-property.yml` runs the leak properties),
-its seed printed first, a failure replayed with `COSYTE_PROPERTY_SEED` and `COSYTE_PROPERTY_PATH`.
-A property passes no case count of its own.
-
-## Performance
-
-`pnpm test:perf` builds, then runs the scaling gates in `test/perf/` (does a pass grow faster than
-its input?), apart from `pnpm test` and never under coverage. `bench/deid.bench.mjs` is the
-benchmark suite on `@cosyte/bench`, every input built in code by `bench/shapes.mjs`; the comments
-at its top say how to take a reading, a profile and a base against head comparison. Take a full
-reading on a GitHub runner through the Bench workflow, not on a shared machine.
-
-`docs-content/performance.md` carries no measured number: its "Current numbers" section is filled at
-each release from the Bench run on the release commit (`scripts/performance-numbers.ts`, run by
-`pnpm pack:docs:release`), and `pnpm check:docs-content` fails on a number typed anywhere on the page
-but in a budget the script names.
-
-## Data
-
-Synthetic data only. Every document this library handles carries a patient's identity: never put a
-real patient's data in a test, a fixture, an example, an issue, or a log. `pnpm phi-scan` checks the
-tree, and it is a floor, not proof.
+- Synthetic data only. Every document this library handles carries a patient's identity: never put
+  a real patient's data in a test, a fixture, an example, an issue, or a log. `pnpm phi-scan` runs
+  on every commit and in CI, and it is a floor, not proof.
+- `docs-content/api/` is generated from the TSDoc of every entry point in `exports`. After a change
+  to a public export or its comment, run `pnpm docs:reference` and commit the pages.
+- A change to anything in the npm tarball (`src/`, `README.md`, or a `package.json` field npm
+  shows) adds a changeset (`pnpm changeset`). `.changeset/README.md` says how to write one.
+- A floor in `quality-floor.json` only rises. Raise it with `pnpm quality:raise` after a full
+  mutation run (`pnpm mutate:full`), in a pull request of its own.
+- Every property runs through `test/helpers/property.ts` and passes no case count of its own.
+- No em or en dashes anywhere, commit messages included.
+- Explanation of how something works belongs in `docs-content/`, not in this file or in
+  `CLAUDE.md`: they hold commands and rules. How we test is `docs-content/testing-and-quality.md`,
+  and how we measure speed is `docs-content/performance.md`.
 
 ## Contributing
 
-See [CONTRIBUTING.md](https://github.com/cosyte/.github/blob/main/CONTRIBUTING.md).
+`CLAUDE.md` holds the rules that bind changes here and the failure behind each. The organization's
+[contributing guide](https://github.com/cosyte/.github/blob/main/CONTRIBUTING.md) covers the rest.
