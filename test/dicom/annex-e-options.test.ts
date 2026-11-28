@@ -39,7 +39,7 @@ const SYNTH = {
   patientAge: "093Y",
   patientWeight: "77.5",
   patientSex: "O",
-  deviceSerial: "ZZ-SYNTH-DEVSN-0001",
+  deviceSerial: "ZZSYNTHDEVSN0001",
   stationName: "ZZSYNTHSTATION",
   studyDescription: "ZZSYNTHDESC CT SYNTH",
   patientComments: "ZZSYNTHCOMMENT",

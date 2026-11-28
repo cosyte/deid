@@ -1,7 +1,7 @@
 name: Em-dash gate
 
-# The brand rule (ST8): no em dash (U+2014) and no en dash (U+2013) on any Cosyte surface, commit
-# messages included. The gate is the shared one (ST34): `pnpm check:no-emdash` runs
+# The brand rule: no em dash (U+2014) and no en dash (U+2013) on any Cosyte surface, commit
+# messages included. The gate is the shared one: `pnpm check:no-emdash` runs
 # `cosyte-no-emdash` from @cosyte/script-utils, which matches the characters and every encoded
 # form of them, in tracked files and in their names. What this repository leaves out, and why, is
 # in `scripts/check-no-emdash.exclude`, which the gate reads for itself.
@@ -45,7 +45,7 @@ permissions:
 jobs:
   # The check-run context prefix. See the note above before touching this id.
   no-emdash:
-    # A published reference (ST37): a `workflows-*` release of cosyte/.github. Those releases
+    # A published reference: a `workflows-*` release of cosyte/.github. Those releases
     # are immutable, so the tag is locked to one commit, and every caller in this repository
     # moves to the next reference together. The installing form: the gate lives in node_modules.
     uses: cosyte/.github/.github/workflows/gate-no-emdash-install.yml@c0db8d8e5927269820de4401b3b5ad6141854b76 # workflows-2026-11-08-c0db8d8e5927
