@@ -123,15 +123,14 @@ function runDicomPass(
   assertValueBytes(dataset);
   const inputCarriedMethodCodes = dataset.has(TAG_DEIDENTIFICATION_METHOD_CODE_SEQUENCE);
 
+  const delegateOptions: Parameters<typeof dicomDeidentify>[1] = {
+    retain: resolved.retain,
+    deidentificationMethod: resolved.deidentificationMethod,
+    ...(resolved.uidRoot !== undefined ? { uidRoot: resolved.uidRoot } : {}),
+    ...(resolved.uidMap !== undefined ? { uidMap: resolved.uidMap } : {}),
+  };
   // The peer's own error is never passed on: its message can repeat an option the caller passed.
-  const delegated = delegateOrRefuse(() =>
-    dicomDeidentify(dataset, {
-      retain: resolved.retain,
-      deidentificationMethod: resolved.deidentificationMethod,
-      ...(resolved.uidRoot !== undefined ? { uidRoot: resolved.uidRoot } : {}),
-      ...(resolved.uidMap !== undefined ? { uidMap: resolved.uidMap } : {}),
-    }),
-  );
+  const delegated = delegateOrRefuse(() => dicomDeidentify(dataset, delegateOptions));
   // A sequence the pass cleaned still holds its items, free-text Code Meaning included: it is dropped
   // when the root is rebuilt below, and recorded removed, before anything is serialized or folded.
   const cleaned = removeCleanedSequences(delegated.dataset, delegated.report);

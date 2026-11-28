@@ -270,6 +270,10 @@ describe("the parser code a refusal keeps", () => {
       }),
     );
     expectRefusal(err, { code: UNPARSEABLE, label: "HL7 v2" });
+    expect((err as DeidError).message).toBe(
+      "the HL7 v2 parser refused the input, so there is no document to de-identify; the parser's " +
+        "own error is not passed on, because it can carry bytes of the input",
+    );
   });
 
   it("returns what the read returns when it does not throw", () => {

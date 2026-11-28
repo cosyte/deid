@@ -50,25 +50,9 @@ export function knownCodes(
  * @internal
  */
 export function parserCodeOf(err: unknown, known: ReadonlySet<string>): string | undefined {
-  if (typeof err !== "object" || err === null) return undefined;
-  const code: unknown = (err as { readonly code?: unknown }).code;
-  return typeof code === "string" && known.has(code) ? code : undefined;
-}
-
-/**
- * The detail a stand-in {@link DeidError} carries: the parser's code when it is a member, and a byte
- * offset when one was safe to keep. A field with nothing to carry is left out.
- *
- * @internal
- */
-export function parserDetail(
-  parserCode: string | undefined,
-  byteOffset?: number,
-): { readonly parserCode?: string; readonly byteOffset?: number } {
-  return {
-    ...(parserCode !== undefined ? { parserCode } : {}),
-    ...(byteOffset !== undefined ? { byteOffset } : {}),
-  };
+  // Read off a primitive, `code` is `undefined`; only a member of `known`, a string, is kept.
+  const code = (err as { readonly code?: unknown } | null | undefined)?.code as string;
+  return known.has(code) ? code : undefined;
 }
 
 /**
@@ -96,7 +80,7 @@ export function readOrRefuse<T>(
       FATAL_CODES.DEID_INPUT_UNPARSEABLE,
       `the ${PARSER_LABELS[format]} parser refused the input, so there is no document to ` +
         "de-identify; the parser's own error is not passed on, because it can carry bytes of the input",
-      parserDetail(parserCodeOf(err, known), offsetOf?.(err)),
+      { parserCode: parserCodeOf(err, known), byteOffset: offsetOf?.(err) },
     );
   }
 }

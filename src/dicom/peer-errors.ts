@@ -20,7 +20,7 @@ import {
 } from "@cosyte/dicom";
 
 import { DeidError, FATAL_CODES } from "../codes.js";
-import { knownCodes, parserCodeOf, parserDetail } from "../peer-error.js";
+import { knownCodes, parserCodeOf } from "../peer-error.js";
 
 /** Every code a `DicomParseError` can carry: a fatal, or an escalated warning. @internal */
 export const DICOM_PARSE_CODES: ReadonlySet<string> = knownCodes(
@@ -74,16 +74,12 @@ export function delegateOrRefuse<T>(delegate: () => T): T {
   } catch (err) {
     const parserCode = parserCodeOf(err, DICOM_DEIDENTIFY_CODES);
     if (parserCode === DEIDENTIFY_ERROR_CODES.INVALID_OPTIONS) {
-      throw new DeidError(
-        FATAL_CODES.DEID_POLICY_INVALID,
-        DELEGATED_OPTION_REFUSED_MESSAGE,
-        parserDetail(parserCode),
-      );
+      throw new DeidError(FATAL_CODES.DEID_POLICY_INVALID, DELEGATED_OPTION_REFUSED_MESSAGE, {
+        parserCode,
+      });
     }
-    throw new DeidError(
-      FATAL_CODES.DEID_FORMAT_UNSUPPORTED,
-      DELEGATED_DATASET_REFUSED_MESSAGE,
-      parserDetail(parserCode),
-    );
+    throw new DeidError(FATAL_CODES.DEID_FORMAT_UNSUPPORTED, DELEGATED_DATASET_REFUSED_MESSAGE, {
+      parserCode,
+    });
   }
 }

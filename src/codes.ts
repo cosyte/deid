@@ -323,7 +323,10 @@ export class DeidError extends Error {
   public constructor(
     code: FatalCode,
     message: string,
-    detail: { readonly parserCode?: string; readonly byteOffset?: number } = {},
+    detail: {
+      readonly parserCode?: string | undefined;
+      readonly byteOffset?: number | undefined;
+    } = {},
   ) {
     super(message);
     this.name = "DeidError";
