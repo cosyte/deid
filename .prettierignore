@@ -1,0 +1,42 @@
+# What the whole-tree Prettier glob in `cosyte-process.config.json` must not rewrite.
+#
+# `pnpm format` and `pnpm format:check` read one `**/*.{js,mjs,ts,json,md,yml,yaml}` glob, so a new
+# folder is formatted without anyone widening a list. Prettier also reads `.gitignore`, which
+# already leaves out every generated and installed directory; the entries below say so out loud
+# where it matters, and cover what `.gitignore` cannot: committed files a tool owns.
+
+# Lockfiles: tool-owned, committed, rewritten by the package manager on every install.
+pnpm-lock.yaml
+package-lock.json
+yarn.lock
+
+# Generated artifacts (also in .gitignore)
+dist/
+coverage/
+
+# The generated API reference: `pnpm check:docs-reference` compares these pages byte for byte
+# with what `cosyte-docs-reference` writes, so the formatter must never touch them.
+docs-content/api/
+
+# Mutation testing output (also in .gitignore)
+reports/
+.stryker-tmp/
+
+# Dependencies (also in .gitignore; prettier additionally skips node_modules by default)
+node_modules/
+.pnpm-store/
+
+# Git / VCS internals
+.git/
+
+# The shared CI, release and mutation workflows check their tooling out inside the workspace for
+# the length of a job. Those checkouts are another repository's files, untracked and not in
+# `.gitignore`, and they carry deliberately malformed fixtures, so the whole-tree glob reaches
+# them and the release job's `pnpm run version` fails in its format step without these lines.
+.cosyte-ci-tooling/
+.cosyte-mutation-tooling/
+.cosyte-release-tooling/
+
+# Test fixtures are input bytes the tests read as written (a parser's input, a serialized document
+# compared byte for byte), so the formatter must never rewrite them.
+test/fixtures/

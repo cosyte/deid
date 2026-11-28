@@ -94,7 +94,9 @@ function main() {
       failed = true;
       continue;
     }
-    const own = cost.files.filter((f) => f.path.includes("dist/") && !f.path.includes("node_modules"));
+    const own = cost.files.filter(
+      (f) => f.path.includes("dist/") && !f.path.includes("node_modules"),
+    );
     const peer = cost.files.filter((f) => f.path.includes("node_modules"));
     const sum = (list, key) => list.reduce((n, f) => n + f[key], 0);
     lines.push(
