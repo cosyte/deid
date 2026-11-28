@@ -98,14 +98,12 @@ jobs:
   # A job skipped by a condition satisfies a required context, so require any of these only while
   # its input below stays on.
   #
-  # This caller, `weekly-mutation.yml` and `nightly-properties.yml` are one release ahead of the
-  # others: the release of commit 398cd4ded647 is the first with every one of those jobs. Its name
-  # carries its date, which a PHI scan of a changed file can read as a date of service, so the
-  # comment names its commit instead. `release.yml` stays where it is: from this release on the
-  # shared release gates a publish on a recent weekly mutation result, and there is none until the
-  # first weekly run on `main`. The other callers move with the next change to them.
+  # Every caller in this repository names the same published reference, written as its full
+  # commit SHA with the reference name in a comment, and all of them move together. From that
+  # reference on, the shared release refuses a publish unless the latest `weekly-mutation.yml` run
+  # on `main` is green and at most 8 days old.
   ci:
-    uses: cosyte/.github/.github/workflows/ci.yml@398cd4ded647dddd9f2e220ceb042840f59e1426 # the release of 398cd4ded647
+    uses: cosyte/.github/.github/workflows/ci.yml@ee3e8abed80294c3bb6bfcb4a6e54330be2df8b1 # workflows-2026-11-28-ee3e8abed802
     with:
       os: '["ubuntu-latest", "windows-latest", "macos-latest"]'
       run-phi-scan: true
