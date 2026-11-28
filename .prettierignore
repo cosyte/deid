@@ -40,3 +40,7 @@ node_modules/
 # Test fixtures are input bytes the tests read as written (a parser's input, a serialized document
 # compared byte for byte), so the formatter must never rewrite them.
 test/fixtures/
+
+# The export-surface records: `cosyte-api-surface --write` writes them in its own layout, and its
+# check compares a fresh build against them, so the formatter must never rewrite them.
+release/public-api*.json
