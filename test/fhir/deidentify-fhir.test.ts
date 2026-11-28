@@ -333,7 +333,7 @@ describe("deidentifyFhir, fail closed on narrative, extensions, and unknown stru
     expect(manifest.some((m) => m.code === D.DEID_FREETEXT_BLOCKED)).toBe(true);
   });
 
-  it("redacts free-text loci IN PLACE with a BYO redactor (§Phase 8): note Annotation + valueString", () => {
+  it("redacts free-text loci IN PLACE with a BYO redactor: note Annotation + valueString", () => {
     const json = JSON.stringify({
       resourceType: "Observation",
       status: "final",

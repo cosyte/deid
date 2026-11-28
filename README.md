@@ -31,9 +31,9 @@ it borrows the archetype's disciplines (typed diagnostics, immutable output, a p
 but **inverts the reflex**: where a parser is liberal on input, a de-identifier is conservative. Third-party runtime dependencies: **zero** (every primitive is `node:crypto`).
 
 > **The honesty line.** Results are **"Safe-Harbor-transformed per the configured policy"**, never
-> "de-identified" and never "HIPAA-compliant". Safe Harbor is implemented mechanically; the
-> actual-knowledge condition (§164.514(b)(2)(ii)) is the consumer's; **Expert Determination
-> (§164.514(b)(1)) is supported, never rendered or certified.** The certification is
+> "de-identified", and never a claim that the output meets a regulation. Safe Harbor is implemented
+> mechanically; the actual-knowledge condition (§164.514(b)(2)(ii)) is the consumer's; **Expert
+> Determination (§164.514(b)(1)) is supported, never rendered or certified.** The certification is
 > always the consumer's.
 
 ## Status

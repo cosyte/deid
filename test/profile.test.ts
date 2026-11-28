@@ -1,5 +1,5 @@
 /**
- * Policy-profile tests (DEID-10): the two built-in presets, the widen-never-narrow contract, the
+ * Policy-profile tests: the two built-in presets, the widen-never-narrow contract, the
  * reserved-label guard, and `profileOptions` composition. All values are synthetic.
  */
 

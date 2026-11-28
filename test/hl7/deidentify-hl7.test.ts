@@ -291,7 +291,7 @@ describe("deidentifyHl7, fail closed on free text and unknown structure", () => 
     expect(manifest.find((m) => m.locus === "NTE-3")?.code).toBe(D.DEID_FREETEXT_BLOCKED);
   });
 
-  it("redacts OBX-5 / NTE-3 free text in place with a BYO redactor (consumer-asserted, §Phase 8)", () => {
+  it("redacts OBX-5 / NTE-3 free text in place with a BYO redactor (consumer-asserted)", () => {
     const msg = parseHL7(
       "MSH|^~\\&|A|B|C|D|20200101||ORU^R01|M1|P|2.5\r" +
         "OBX|1|NM|2951-2^Sodium^LN|1|140|mmol/L|135-145|N|||F\r" +

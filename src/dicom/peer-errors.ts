@@ -64,7 +64,7 @@ const DELEGATED_DATASET_REFUSED_MESSAGE =
  *
  * @param delegate - The call into `@cosyte/dicom`'s `deidentify`.
  * @returns What `delegate` returns.
- * @throws {@link DeidError} `DEID_POLICY_INVALID` when the pass refused an option, and
+ * @throws {DeidError} A `DeidError`: `DEID_POLICY_INVALID` when the pass refused an option, and
  *   `DEID_FORMAT_UNSUPPORTED` for anything else it throws.
  * @internal
  */

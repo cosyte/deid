@@ -1,8 +1,8 @@
 name: PR title
 
-# The pull request title follows Conventional Commits (ST24), because a squash merge makes the title
+# The pull request title follows Conventional Commits, because a squash merge makes the title
 # the commit that lands. The rule lives in the shared workflow, so this file only calls it, at the
-# same published reference as every other caller here (ST37). Its one context is
+# same published reference as every other caller here. Its one context is
 # `pr-title / conventional-commits`. It runs on `pull_request` only: on any other event the shared
 # job fails by design rather than passing over no title.
 
@@ -24,4 +24,4 @@ jobs:
   pr-title:
     permissions:
       contents: read
-    uses: cosyte/.github/.github/workflows/pr-title.yml@c0db8d8e5927269820de4401b3b5ad6141854b76 # workflows-2026-11-08-c0db8d8e5927
+    uses: cosyte/.github/.github/workflows/pr-title.yml@ee3e8abed80294c3bb6bfcb4a6e54330be2df8b1 # workflows-2026-11-28-ee3e8abed802

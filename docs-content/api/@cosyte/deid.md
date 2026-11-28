@@ -10,9 +10,10 @@ system) but **inverts the parser's reflex**: it **fails closed**, an unrecognize
 un-locatable identifier is blocked, never passed through as safe.
 
 **Honesty line (governs the whole library).** Results are **"Safe-Harbor-transformed per the
-configured policy"**, never "de-identified" and never "HIPAA-compliant". Safe Harbor is implemented
-mechanically; the §164.514(b)(2)(ii) actual-knowledge condition is the consumer's; Expert
-Determination (§164.514(b)(1)) is *supported*, never *rendered* or certified here.
+configured policy"**, never "de-identified", and never a claim that the output meets a regulation:
+that determination is always the consumer's. Safe Harbor is implemented mechanically; the
+§164.514(b)(2)(ii) actual-knowledge condition is the consumer's; Expert Determination
+(§164.514(b)(1)) is *supported*, never *rendered* or certified here.
 
 The root entry ships the **format-agnostic core**: the policy engine, the five transforms, the
 18-category Safe Harbor model, the fail-closed rule, and the value-free manifest: tested against a
@@ -2555,8 +2556,8 @@ The empty retention set: the fail-closed default every entry point uses.
 
 > `const` **OUTPUT\_LABEL**: `"Safe-Harbor-transformed per the configured policy"` = `"Safe-Harbor-transformed per the configured policy"`
 
-The label the library applies to its output. Deliberately **not** "de-identified" /
-"HIPAA-compliant": the certification is always the consumer's.
+The label the library applies to its output. Deliberately **not** "de-identified", and never a
+claim that the output meets a regulation: that determination is always the consumer's.
 
 #### Example
 
@@ -2862,7 +2863,7 @@ SAFE_HARBOR_PROFILE.standard; // => "safe-harbor"
 
 > `const` **VERSION**: `string` = `"0.2.14"`
 
-Library version string, synced with `package.json#version` at release time.
+Library version string, written from `package.json#version` by the `version` script at release.
 
 #### Example
 
@@ -3185,7 +3186,7 @@ The shifted date at the original precision, or `null` if it could not be parsed.
 
 #### Throws
 
-[DeidError](#deiderror) with code `DEID_NO_KEY` if the context has no per-patient scope.
+A `DeidError` with code `DEID_NO_KEY` if the context has no per-patient scope.
 
 #### Example
 
@@ -3285,7 +3286,7 @@ strict.policy.transforms[SAFE_HARBOR_CATEGORIES.GEOGRAPHIC]; // => "redact"
 
 ### deidentify()
 
-> **deidentify**(`model`, `options`): [`DeidResult`](#deidresult)
+> **deidentify**(`model`, `options?`): [`DeidResult`](#deidresult)
 
 De-identify a format-agnostic [LocusModel](#locusmodel) under a policy. Returns the transformed document
 and a value-free manifest. The input model is never mutated; the result is deeply frozen.
@@ -3303,11 +3304,12 @@ The located candidate values to de-identify.
 
 readonly [`GenericLocus`](#genericlocus)[]
 
-##### options
+##### options?
 
-[`DeidOptions`](#deidoptions)
+[`DeidOptions`](#deidoptions) = `{}`
 
-The policy and (for keyed transforms) the key context.
+The policy and (for keyed transforms) the key context. Omitted, it is `{}`: the
+  built-in Safe Harbor policy, no retention, no key, and no redactor.
 
 #### Returns
 

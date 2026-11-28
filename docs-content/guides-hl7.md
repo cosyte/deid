@@ -208,7 +208,8 @@ date is empty but which holds a value in a later component or subcomponent is bl
   [the limitations page](./limitations.md#one-context-per-call-however-many-people-the-document-names)).
 
 The honesty line is unchanged: the output is **"Safe-Harbor-transformed per the configured policy,"**
-never "de-identified" and never "HIPAA-compliant."
+never "de-identified," and never a claim that the output meets a regulation: that determination
+is always the consumer's.
 
 [What the caller still owns](./what-the-caller-still-owns.md) lists the duties that stay with you
 before you release the output, with a table of what this adapter does not cover.
