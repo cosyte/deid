@@ -629,7 +629,8 @@ function handleLocus(
  * de-identified, and Expert Determination is not rendered.
  *
  * @param model - The located candidate values to de-identify.
- * @param options - The policy and (for keyed transforms) the key context.
+ * @param options - The policy and (for keyed transforms) the key context. Omitted, it is `{}`: the
+ *   built-in Safe Harbor policy, no retention, no key, and no redactor.
  * @returns The frozen {@link DeidResult}: transformed document + value-free manifest.
  * @throws {@link DeidError} `EMPTY_INPUT` if the model is null or carries no locus list; `DEID_NO_KEY`
  *   if a keyed transform is required but no key context was supplied; `DEID_POLICY_INVALID` if a
@@ -648,7 +649,7 @@ function handleLocus(
  */
 export function deidentify(
   model: { readonly loci?: readonly GenericLocus[] },
-  options: DeidOptions,
+  options: DeidOptions = {},
 ): DeidResult {
   const inputLoci: readonly GenericLocus[] | undefined =
     model === null || model === undefined ? undefined : model.loci;

@@ -3285,7 +3285,7 @@ strict.policy.transforms[SAFE_HARBOR_CATEGORIES.GEOGRAPHIC]; // => "redact"
 
 ### deidentify()
 
-> **deidentify**(`model`, `options`): [`DeidResult`](#deidresult)
+> **deidentify**(`model`, `options?`): [`DeidResult`](#deidresult)
 
 De-identify a format-agnostic [LocusModel](#locusmodel) under a policy. Returns the transformed document
 and a value-free manifest. The input model is never mutated; the result is deeply frozen.
@@ -3303,11 +3303,12 @@ The located candidate values to de-identify.
 
 readonly [`GenericLocus`](#genericlocus)[]
 
-##### options
+##### options?
 
-[`DeidOptions`](#deidoptions)
+[`DeidOptions`](#deidoptions) = `{}`
 
-The policy and (for keyed transforms) the key context.
+The policy and (for keyed transforms) the key context. Omitted, it is `{}`: the
+  built-in Safe Harbor policy, no retention, no key, and no redactor.
 
 #### Returns
 
