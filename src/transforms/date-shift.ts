@@ -103,7 +103,7 @@ const MS_PER_DAY = 86_400_000;
  * @param value - The date value to shift.
  * @param ctx - The de-identification context (must carry a `patientId` scope for the offset).
  * @returns The shifted date at the original precision, or `null` if it could not be parsed.
- * @throws {@link DeidError} with code `DEID_NO_KEY` if the context has no per-patient scope.
+ * @throws {DeidError} A `DeidError` with code `DEID_NO_KEY` if the context has no per-patient scope.
  * @example
  * ```ts
  * import { dateShift, createDeidContext } from "@cosyte/deid";
