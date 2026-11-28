@@ -312,10 +312,34 @@ function isDocFile(relPath: string): boolean {
 // Types
 // ---------------------------------------------------------------------------
 
+/**
+ * What a detector raises: the place, the rule, and the text that matched.
+ *
+ * `value` has one reader, `hitKey`, which tells two hits at the same place
+ * apart when the two views of a file are merged. It stops in `scanTarget`: what
+ * the run keeps and prints is a `ReportedHit`, which has no such field.
+ */
 interface Hit {
   path: string;
   segment: string; // locator (e.g. "(ssn)" / "(email)" or your field id)
   value: string;
+  reason: string;
+}
+
+/**
+ * A hit as the run keeps and prints it: the place (`path`, `segment`, `origin`)
+ * and the rule (`reason`). The text that matched is not part of it.
+ *
+ * The report goes to stderr, and in CI stderr is a log that anyone who can see
+ * the repository can read. A line that quoted what it matched would be a second
+ * copy of a real identifier in a worse place than the first. The matched text is
+ * dropped where this record is built, in `scanTarget`, and not merely left out
+ * where it is printed, so the reporter and its callers hold nothing they could
+ * print by mistake.
+ */
+interface ReportedHit {
+  path: string;
+  segment: string;
   reason: string;
   /**
    * Where the scanned bytes came from. `undefined` is the working-tree file at
@@ -569,7 +593,7 @@ function isRegularFile(relPath: string): boolean {
 interface Target {
   path: string; // forward-slash repo-relative path for reporting
   read: () => Buffer;
-  /** See `Hit.origin`. `undefined` means the working-tree file at `path`. */
+  /** See `ReportedHit.origin`. `undefined` means the working-tree file at `path`. */
   origin?: string;
 }
 
@@ -1932,13 +1956,22 @@ function sourceLiteralDocument(text: string): string {
   return parts.join("\r\n");
 }
 
-/** Identity of a hit within one file, for de-duplicating across the two views. */
+/**
+ * Identity of a hit within one file, for de-duplicating across the two views.
+ * This is the one reader of a hit's matched text, and a key stays inside
+ * `scanTarget`.
+ */
 function hitKey(h: Hit): string {
   return `${h.segment} ${h.value} ${h.reason}`;
 }
 
+/** The place and the rule of a hit. The text that matched is left behind here. */
+function placeAndRule(h: Hit): ReportedHit {
+  return { path: h.path, segment: h.segment, reason: h.reason };
+}
+
 /** Scan one target, and hand back the exact bytes that were scanned. */
-function scanTarget(target: Target, allow: AllowList, hits: Hit[]): Buffer {
+function scanTarget(target: Target, allow: AllowList, hits: ReportedHit[]): Buffer {
   let buf: Buffer;
   try {
     buf = target.read();
@@ -1951,11 +1984,11 @@ function scanTarget(target: Target, allow: AllowList, hits: Hit[]): Buffer {
 
   const raw: Hit[] = [];
   scanViews(target.path, text, allow, raw, false);
-  hits.push(...raw);
+  hits.push(...raw.map(placeAndRule));
 
   // The second view: this file's string literals, decoded and joined. Only hits
-  // the raw view did not already report are added, so a value that both views
-  // see is reported once and the raw view's own multiplicity is untouched.
+  // the raw view did not already raise are added, so a hit that both views
+  // raise is reported once and the raw view's own multiplicity is untouched.
   const literals = sourceLiteralDocument(text);
   if (literals.length > 0 && literals !== text) {
     const extra: Hit[] = [];
@@ -1964,7 +1997,7 @@ function scanTarget(target: Target, allow: AllowList, hits: Hit[]): Buffer {
     for (const h of extra) {
       if (seen.has(hitKey(h))) continue;
       seen.add(hitKey(h));
-      hits.push(h);
+      hits.push(placeAndRule(h));
     }
   }
   return buf;
@@ -2026,12 +2059,12 @@ function scanViews(
 // Reporting
 // ---------------------------------------------------------------------------
 
-function report(hits: Hit[]): void {
+function report(hits: ReportedHit[]): void {
   if (hits.length === 0) {
     process.stdout.write("[phi-scan] OK, no hits\n");
     return;
   }
-  const byPath = new Map<string, Hit[]>();
+  const byPath = new Map<string, ReportedHit[]>();
   for (const h of hits) {
     const arr = byPath.get(h.path);
     if (arr) arr.push(h);
@@ -2047,9 +2080,9 @@ function report(hits: Hit[]): void {
       // other. `undefined` is the working-tree file, which is the overwhelming
       // majority, so it is left unstamped rather than labelled on every line.
       const origin = h.origin === undefined ? "" : ` origin=${JSON.stringify(h.origin)}`;
-      process.stderr.write(
-        `  segment=${h.segment} value=${JSON.stringify(h.value)} (${h.reason})${origin}\n`,
-      );
+      // The place and the rule, and nothing of what matched: a `ReportedHit`
+      // holds no matched text, so there is none here to print.
+      process.stderr.write(`  segment=${h.segment} (${h.reason})${origin}\n`);
     }
   }
   process.stderr.write(
@@ -2098,7 +2131,7 @@ function run(): number {
     }
   }
 
-  const hits: Hit[] = [];
+  const hits: ReportedHit[] = [];
   // What the walk actually read, keyed by path. The index corpus below skips a
   // blob whose bytes are already in here, so nothing is scanned or reported
   // twice, and a path whose working-tree bytes DIFFER is scanned both ways.
