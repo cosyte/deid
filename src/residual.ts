@@ -153,7 +153,7 @@ export class UnexaminedResidualBuilder {
  * @param structure - A **bounded structural token** naming the structure (a segment identifier, an
  *   element name, a tag). It reaches a thrown message, so an adapter passes the same bounded token it
  *   would put in a locus, never raw bytes read out of the document.
- * @throws {@link DeidError} always, with the code `DEID_POSITIONS_UNENUMERABLE`.
+ * @throws {DeidError} A `DeidError`, always, with the code `DEID_POSITIONS_UNENUMERABLE`.
  * @internal
  */
 export function failUnenumerableStructure(structure: string): never {

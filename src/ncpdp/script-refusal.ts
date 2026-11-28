@@ -96,7 +96,7 @@ export function isScriptMessageModel(value: unknown): boolean {
  * partial output can exist to hand back.
  *
  * @param raw - The raw text handed to the entry point.
- * @throws {@link "@cosyte/deid".DeidError} `DEID_FORMAT_UNSUPPORTED` when the text opens as XML.
+ * @throws {DeidError} A `DeidError` with code `DEID_FORMAT_UNSUPPORTED` when the text opens as XML.
  * @internal
  */
 export function assertNotScriptText(raw: string): void {
@@ -107,7 +107,7 @@ export function assertNotScriptText(raw: string): void {
  * Guard a model Telecom entry point: refuse a SCRIPT message before any locus is extracted.
  *
  * @param tx - Whatever was handed to the entry point.
- * @throws {@link "@cosyte/deid".DeidError} `DEID_FORMAT_UNSUPPORTED` when the model is a SCRIPT message.
+ * @throws {DeidError} A `DeidError` with code `DEID_FORMAT_UNSUPPORTED` when the model is a SCRIPT message.
  * @internal
  */
 export function assertNotScriptModel(tx: unknown): void {

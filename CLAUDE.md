@@ -11,20 +11,7 @@ optional peers, each range starting at the release the lowest-peers job proves
 
 ## Gate
 
-From the repo root, in this order, with the pinned pnpm 10 first on PATH (AGENTS.md says how):
-`test/docs-content.test.ts` shells out to bare `pnpm`.
-
-```sh
-pnpm install --frozen-lockfile
-pnpm typecheck && pnpm lint && pnpm format:check && pnpm phi-scan
-pnpm test && pnpm test:coverage && pnpm quality:check --base origin/main && pnpm build && pnpm attw
-pnpm smoke && pnpm examples && pnpm check:test-selection && pnpm check:docs-reference
-pnpm check:no-emdash && pnpm check:no-internal-refs && pnpm check:docs-content
-pnpm check:readme && pnpm check:claude-card && pnpm check:catalog && pnpm check:process
-```
-
-All up to `attw` but `quality:check` (the `coverage-ratchet` job) are `ci / verify`, on three
-systems; `smoke`, `examples`, `test-selection` and `documents` have their own jobs.
+The gate is under "The gate" in `AGENTS.md`, in CI's order. Run all of it before you push.
 
 ## Hazard
 
@@ -49,8 +36,8 @@ never reaches the manifest, a diagnostic, or a log. Scrubbing a clinical value i
   carries, and exits 1 for hits only (#33, #34, #38, #47); widen a recogniser red to green (#34).
 - `pnpm attw` is `cosyte-attw` on its default profile, never bare attw (exits 0 untyped, #31).
 - `pnpm smoke` takes its subpaths from `package.json` `exports`, never from a list (#18).
-- Job names in `ci.yml` and `smoke.yml` are required contexts, and a required job gates its steps:
-  renaming one or moving a step out of `verify` drops it from the ruleset in silence (#16).
+- Never rename a workflow job or move a step out of the job that runs it: the ruleset names job
+  contexts, so a rename or a moved step drops the requirement in silence (#16).
 - The changeset summary is the changelog entry: never hand-edit `CHANGELOG.md` (#42); its first
   sentence stays under 200 characters and reads on its own without identifiers (#15, #22).
 - Public text carries no item ids, phase words, ADR numbers or private paths, keeps every JSDoc

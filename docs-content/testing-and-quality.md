@@ -41,7 +41,10 @@ output holds, not only that the pass did not throw.
   Every property and fuzz target runs 100 cases there and 10,000 in a nightly workflow, and
   draws a new seed on every run, so a run can find a case an earlier run missed. Each prints its seed
   before it runs; `COSYTE_PROPERTY_RUNS` sets the case count, and a failure prints the
-  `COSYTE_PROPERTY_SEED` and `COSYTE_PROPERTY_PATH` that replay it, already shrunk.
+  `COSYTE_PROPERTY_SEED` and `COSYTE_PROPERTY_PATH` that replay it, already shrunk. Every property
+  runs through `test/helpers/property.ts`, which reads those settings, so no property passes a case
+  count of its own. The nightly runs are `nightly-properties.yml` (`pnpm test:property`, every
+  property but the generated leak property) and `leak-property.yml` (the generated leak property).
 - **The generated leak property** runs about 100 cases per adapter in that suite, and 10,000 per
   adapter in a nightly workflow of its own. Its values come in a long form (11 capitals and digits) and
   three short letter-only forms shaped like a code, a surname and a hyphenated name, so a check that
@@ -53,9 +56,11 @@ output holds, not only that the pass did not throw.
   naming why, never a lower number. A pull request's changed lines must all have run.
 - **Mutation testing** runs on every pull request over the source files it changes, and every
   mutant in its changed lines must be killed. The full run, over every source file, runs twice a
-  week and holds the whole score to the floor in `quality-floor.json`, which only rises. It runs
-  the suite without the tests that build the package or start a process, and every property in it
-  runs from one fixed seed, so two runs of the same code give the same score.
+  week (`weekly-mutation.yml`, in eight shards) and holds the whole score to the floor in
+  `quality-floor.json`, which only rises: a floor is raised with `pnpm quality:raise` after a full
+  run. Mutation runs the suite of `vitest.mutation.config.ts`: the suite without the tests that
+  build the package, compile the examples, or test this repository's own tooling, and every
+  property in it runs from one fixed seed, so two runs of the same code give the same score.
 - **The test-selection check, the examples and the smoke test** run as their own CI jobs on every
   pull request, against the built package.
 - **Both ends of each parser range.** The suite above runs on the parser releases the lockfile pins.
@@ -77,6 +82,7 @@ COSYTE_PROPERTY_RUNS=10000 pnpm exec vitest run test/leak-property   # the gener
 COSYTE_PROPERTY_RUNS=10000 pnpm test:property   # every other property, nightly size
 pnpm test:coverage && pnpm quality:check   # the coverage against quality-floor.json
 pnpm mutate changed --base origin/main && pnpm quality:mutation --base origin/main   # mutants in a change
+pnpm mutate:full && pnpm quality:raise --skip coverage   # the full mutation run, then raise the floor
 pnpm check:test-selection    # every test file is one the runner selects
 pnpm build && pnpm examples  # the example programs, against the built package
 pnpm smoke                   # every published subpath in ESM and CommonJS (after a build)

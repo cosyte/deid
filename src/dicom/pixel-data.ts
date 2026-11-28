@@ -77,7 +77,7 @@ function splitPixelData(dataset: Dataset): PixelDataSplit | undefined {
   const value = pixel.rawBytes;
   if (pixel.length !== value.length || value.length % 2 !== 0) return undefined;
   // A value past four gigabytes cannot be built in a test, and the writer would refuse it anyway.
-  /* v8 ignore next */
+  /* v8 ignore next -- a value past four gigabytes cannot be built in a test */
   if (value.length > MAX_DEFINED_LENGTH) return undefined;
 
   const elements = new Map<string, Element>();
