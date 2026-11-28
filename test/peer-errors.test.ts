@@ -259,14 +259,17 @@ describe("deidentifyCcda, on output its parser refuses", () => {
     { timeout: 60_000 },
     () => {
       // Thousands of one-character record numbers, each replaced by a 64-character surrogate, beside
-      // a comment that brings the input just under the parser's default byte cap.
+      // comments that bring the input just under the parser's default byte cap. The filler is many
+      // 64 KiB comments rather than one: under Bun, the XML reader refuses a single comment of tens
+      // of megabytes as not well-formed, which would stop the input re-read instead.
       const ids = `<id root="2.16.840.1.113883.19.5" extension="${FAMILY.slice(0, 1)}"/>`.repeat(
         30_000,
       );
-      const head = `<?xml version="1.0" encoding="UTF-8"?><ClinicalDocument xmlns="urn:hl7-org:v3"><recordTarget><patientRole>${ids}</patientRole></recordTarget><!--${PLANTED}`;
-      const tail = "--></ClinicalDocument>";
+      const head = `<?xml version="1.0" encoding="UTF-8"?><ClinicalDocument xmlns="urn:hl7-org:v3"><recordTarget><patientRole>${ids}</patientRole></recordTarget><!--${PLANTED}-->`;
+      const tail = "</ClinicalDocument>";
+      const chunk = `<!--${"x".repeat(65_536 - 7)}-->`;
       const fill = DEFAULT_LIMITS.maxInputBytes - 600_000 - head.length - tail.length;
-      const xml = head + "x".repeat(fill) + tail;
+      const xml = head + chunk.repeat(Math.floor(fill / chunk.length)) + tail;
       expect(xml.length).toBeLessThan(DEFAULT_LIMITS.maxInputBytes);
       const policy = defineDeidPolicy({
         name: "keyed",
