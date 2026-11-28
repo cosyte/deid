@@ -78,7 +78,7 @@ let dir: string;
 //
 //   THE STRUCTURED DETECTORS (HL7, C-CDA, X12, Telecom) only read a value that
 //   sits at a PHI POSITION of a document they RECOGNISE, so a bare token on a
-//   line of its own is not a hit and needs no disguise: the assertions below
+//   line of its own is not a hit and needs no disguise: the constants below
 //   still name `RIVERA` and `19780314` in the clear. What the fixture documents
 //   carry at those positions instead is a `${...}` SUBSTITUTION SITE, which the
 //   scanner already treats as a hole rather than a value (`SUBSTITUTION_SITE` in
@@ -159,6 +159,16 @@ function scan(name: string, content: string): RunResult {
   return runScanner([path]);
 }
 
+/**
+ * The start of the line a finding prints: its place, then its rule in
+ * parentheses, with nothing between the two. The scanner never prints the text
+ * it matched, so an assertion names the place a value was found at and never
+ * the value.
+ */
+function hitAt(segment: string): string {
+  return `  segment=${segment} (`;
+}
+
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "phi-scan-"));
 });
@@ -171,14 +181,14 @@ describe.skipIf(ON_WINDOWS)("phi-scan starter: the cross-cutting floor catches S
   it("catches a dashed SSN (exit 1)", () => {
     const r = scan("ssn.txt", `patient ssn ${SSN} on file\n`);
     expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-    expect(r.stderr).toContain(SSN);
+    expect(r.stderr).toContain(hitAt("(ssn)"));
     expect(r.stderr).toMatch(/dashed SSN/);
   });
 
   it("catches an email at a non-test domain (exit 1)", () => {
     const r = scan("email.txt", `contact ${EMAIL_CONTACT} for records\n`);
     expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-    expect(r.stderr).toContain(EMAIL_CONTACT);
+    expect(r.stderr).toContain(hitAt("(email)"));
     expect(r.stderr).toMatch(/non-test domain/);
   });
 
@@ -194,7 +204,7 @@ describe.skipIf(ON_WINDOWS)("phi-scan starter: the cross-cutting floor catches S
     const r = scan("undeclared-ssn.txt", `${SSN}\n`);
     expect(r.code, `stderr: ${r.stderr}`).toBe(1);
     expect(r.stderr).toMatch(/dashed SSN pattern/);
-    expect(r.stderr).toContain(SSN);
+    expect(r.stderr).toContain(hitAt("(ssn)"));
   });
 });
 
@@ -218,9 +228,9 @@ describe.skipIf(ON_WINDOWS)("phi-scan deid gate: HL7 v2 structured field-level d
       `MSH|^~\\&|A|B|C|D|20200101||ADT^A01|M1|P|2.5\nPID|1||${MRN}^^^H^MR||${FAMILY}^${GIVEN}||${DOB}\n`,
     );
     expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-    expect(r.stderr).toMatch(/PID-5\.1 value="SMITH"/);
-    expect(r.stderr).toMatch(/PID-7\.1 value="19800101"/);
-    expect(r.stderr).toMatch(/PID-3\.1 value="REALMRN99"/);
+    expect(r.stderr).toContain(hitAt("PID-5.1"));
+    expect(r.stderr).toContain(hitAt("PID-7.1"));
+    expect(r.stderr).toContain(hitAt("PID-3.1"));
     expect(r.stderr).toMatch(/not declared synthetic/);
   });
 
@@ -230,7 +240,7 @@ describe.skipIf(ON_WINDOWS)("phi-scan deid gate: HL7 v2 structured field-level d
       `MSH|^~\\&|A|B|C|D|20200101||ADT^A01|M1|P|2.5\rNK1|1|${NK_FAMILY}^${NK_GIVEN}|SPO\r`,
     );
     expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-    expect(r.stderr).toMatch(/NK1-2\.1 value="JONES"/);
+    expect(r.stderr).toContain(hitAt("NK1-2.1"));
   });
 
   it("passes an all-synthetic HL7 message whose tokens are allow-listed (exit 0)", () => {
@@ -252,9 +262,9 @@ describe.skipIf(ON_WINDOWS)("phi-scan deid gate: C-CDA structured header detecti
         "</patient></patientRole></recordTarget></ClinicalDocument>\n",
     );
     expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-    expect(r.stderr).toMatch(/<given> value="John"/);
-    expect(r.stderr).toMatch(/<family> value="Smith"/);
-    expect(r.stderr).toMatch(/birthTime@value value="19800101"/);
+    expect(r.stderr).toContain(hitAt("<given>"));
+    expect(r.stderr).toContain(hitAt("<family>"));
+    expect(r.stderr).toContain(hitAt("birthTime@value"));
   });
 
   it("does not flag a clinical-body <name> (a drug/material name, not a person)", () => {
@@ -293,10 +303,10 @@ describe.skipIf(ON_WINDOWS)("phi-scan deid gate: X12 structured element-level de
       "SE*4*0002~GE*1*2~IEA*1*000000002~";
     const r = scan("real.edi", ISA + body);
     expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-    expect(r.stderr).toMatch(/NM1-03 value="SMITH"/);
-    expect(r.stderr).toMatch(/NM1-09 value="REALMEMBER9"/);
-    expect(r.stderr).toMatch(/DMG-02 value="19800101"/);
-    expect(r.stderr).toMatch(/REF-02 value="123456789"/);
+    expect(r.stderr).toContain(hitAt("NM1-03"));
+    expect(r.stderr).toContain(hitAt("NM1-09"));
+    expect(r.stderr).toContain(hitAt("DMG-02"));
+    expect(r.stderr).toContain(hitAt("REF-02"));
   });
 
   it("does NOT flag a provider-entity NM1 name (retained, not the individual's PHI)", () => {
@@ -325,8 +335,8 @@ describe.skipIf(ON_WINDOWS)(
       const body = `AM01${FS}CB${FAMILY}${FS}CA${GIVEN}${FS}C4${DOB}${FS}CY${PT_ID}`;
       const r = scan("real.ncpdp", header + RS + body);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-      expect(r.stderr).toMatch(/segment=CB value="SMITH"/);
-      expect(r.stderr).toMatch(/segment=C4 value="19800101"/);
+      expect(r.stderr).toContain(hitAt("CB"));
+      expect(r.stderr).toContain(hitAt("C4"));
     });
 
     it("does NOT flag a clinical NDC / quantity field (over-scrub guard)", () => {
@@ -393,8 +403,15 @@ const PHI_TOKENS = [
   TARGET_NAME,
 ];
 
+/**
+ * A refusal carries nothing about the payload: none of its tokens, and no
+ * finding raised on it. The second half is its own assertion because a finding
+ * prints its place and its rule and never the text it matched, so a refusal that
+ * had scanned the payload first would still print none of the tokens above.
+ */
 function expectNoPhi(stderr: string): void {
   for (const t of PHI_TOKENS) expect(stderr).not.toContain(t);
+  expect(stderr).not.toContain("HIT:");
 }
 
 function git(cwd: string, args: string[]): void {
@@ -485,10 +502,10 @@ describe.skipIf(ON_WINDOWS)(
       writeFileSync(join(root, "src", "violator.ts"), SYNTHETIC_PHI);
       const r = runIn(root, []);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-      expect(r.stderr).toContain(SSN);
-      expect(r.stderr).toContain(EMAIL_PATIENT);
-      expect(r.stderr).toMatch(/PID-5\.1 value="RIVERA"/);
-      expect(r.stderr).toMatch(/PID-7\.1 value="19780314"/);
+      expect(r.stderr).toContain(hitAt("(ssn)"));
+      expect(r.stderr).toContain(hitAt("(email)"));
+      expect(r.stderr).toContain(hitAt("PID-5.1"));
+      expect(r.stderr).toContain(hitAt("PID-7.1"));
     });
 
     it("a repo with no link and no violator scans clean (exit 0)", () => {
@@ -496,6 +513,77 @@ describe.skipIf(ON_WINDOWS)(
       const r = runIn(root, []);
       expect(r.code, `stderr: ${r.stderr}`).toBe(0);
       expect(r.stdout).toMatch(/OK, no hits/);
+    });
+  },
+);
+
+describe.skipIf(ON_WINDOWS)(
+  "phi-scan: a finding names the place and the rule, never the text it matched",
+  () => {
+    it("prints none of the matched text, for the floor or for any structured detector", () => {
+      // The scan runs in CI, and the CI log of a public repository is public. A
+      // finding that quoted what it matched would copy a real identifier into that
+      // log, so a finding carries the file, the place in it, and the rule, and
+      // nothing else. One document for the floor and one for each structured
+      // detector, every one holding invented values the allow-list does not declare.
+      const planted = [
+        {
+          name: "floor.txt",
+          text: `ssn ${SSN}\ncontact ${EMAIL_CONTACT}\n`,
+          places: ["(ssn)", "(email)"],
+          tokens: [SSN, EMAIL_CONTACT],
+        },
+        {
+          name: "message.hl7",
+          text: `MSH|^~\\&|A|B|C|D|20200101||ADT^A01|M1|P|2.5\rPID|1||${MRN}^^^H^MR||${FAMILY}^${GIVEN}||${DOB}\r`,
+          places: ["PID-3.1", "PID-5.1", "PID-5.2", "PID-7.1"],
+          tokens: [MRN, FAMILY, GIVEN, DOB],
+        },
+        {
+          name: "header.xml",
+          text:
+            '<ClinicalDocument xmlns="urn:hl7-org:v3"><recordTarget><patientRole><patient>' +
+            `<name><given>${CCDA_GIVEN}</given><family>${CCDA_FAMILY}</family></name>` +
+            "</patient></patientRole></recordTarget></ClinicalDocument>\n",
+          places: ["<given>", "<family>"],
+          tokens: [CCDA_GIVEN, CCDA_FAMILY],
+        },
+        {
+          name: "interchange.edi",
+          text:
+            `${ISA}GS*HC*A*B*20260615*0930*2*X*005010X222A2~ST*837*0002~` +
+            `NM1*IL*1*${PT_FAMILY}*${PT_GIVEN}****MI*${MEMBER}~DMG*D8*${PT_DOB}*F~` +
+            "SE*4*0002~GE*1*2~IEA*1*000000002~",
+          places: ["NM1-03", "NM1-04", "NM1-09", "DMG-02"],
+          tokens: [PT_FAMILY, PT_GIVEN, MEMBER, PT_DOB],
+        },
+        {
+          name: "transmission.ncpdp",
+          text:
+            "999999D0B1".padEnd(56, " ") +
+            RS +
+            `AM01${FS}CB${NK_FAMILY}${FS}CA${NK_GIVEN}${FS}CY${PT_ID}`,
+          places: ["CB", "CA", "CY"],
+          tokens: [NK_FAMILY, NK_GIVEN, PT_ID],
+        },
+      ];
+      const root = makeRepo();
+      for (const doc of planted) {
+        writeFileSync(join(root, "test", "fixtures", doc.name), doc.text);
+      }
+
+      const r = runIn(root, []);
+      expect(r.code, `stderr: ${r.stderr}`).toBe(1);
+      const output = r.stdout + r.stderr;
+      for (const doc of planted) {
+        // Neither stream carries a value the scan matched ...
+        for (const token of doc.tokens) expect(output, doc.name).not.toContain(token);
+        // ... and each one is still reported, by its file and its place in it.
+        expect(output).toContain(`HIT: test/fixtures/${doc.name}`);
+        for (const place of doc.places) {
+          expect(output, `${doc.name} ${place}`).toContain(hitAt(place));
+        }
+      }
     });
   },
 );
@@ -641,7 +729,7 @@ describe.skipIf(ON_WINDOWS)(
 
       const r = runIn(root, ["--staged"]);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-      expect(r.stderr).toContain(SSN);
+      expect(r.stderr).toContain(hitAt("(ssn)"));
     });
 
     it("refuses a staged gitlink under a scanned prefix (exit 2)", () => {
@@ -671,7 +759,7 @@ describe.skipIf(ON_WINDOWS)(
       const r = runIn(root, ["--staged"]);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
       expect(r.stderr).toContain("src/violator.ts");
-      expect(r.stderr).toContain(SSN);
+      expect(r.stderr).toContain(hitAt("(ssn)"));
     });
 
     it("passes a staged ordinary clean file (exit 0)", () => {
@@ -731,7 +819,7 @@ describe.skipIf(ON_WINDOWS)("phi-scan: the all-mode walk covers src/, test/ and 
     const r = runIn(root, []);
     expect(r.code, `stderr: ${r.stderr}`).toBe(1);
     expect(r.stderr).toContain("test/hl7/deidentify.test.ts");
-    expect(r.stderr).toContain(SSN);
+    expect(r.stderr).toContain(hitAt("(ssn)"));
   });
 
   it("catches a violator under scripts/, which neither route reached", () => {
@@ -874,9 +962,9 @@ describe.skipIf(ON_WINDOWS)(
 
       const r = runIn(root, []);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-      expect(r.stderr).toMatch(/PID-5\.1 value="RIVERA"/);
-      expect(r.stderr).toMatch(/PID-5\.2 value="JUANITA"/);
-      expect(r.stderr).toMatch(/PID-3\.1 value="REALMRN99"/);
+      expect(r.stderr).toContain(hitAt("PID-5.1"));
+      expect(r.stderr).toContain(hitAt("PID-5.2"));
+      expect(r.stderr).toContain(hitAt("PID-3.1"));
     });
 
     it("catches an escaped NCPDP Telecom transmission, framed by \\x1c escapes", () => {
@@ -889,7 +977,7 @@ describe.skipIf(ON_WINDOWS)(
 
       const r = runIn(root, []);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-      expect(r.stderr).toMatch(/segment=CB value="RIVERA/);
+      expect(r.stderr).toContain(hitAt("CB"));
     });
 
     it("an all-synthetic escaped literal still passes (the over-scrub control)", () => {
@@ -1067,7 +1155,7 @@ describe.skipIf(ON_WINDOWS)("phi-scan: --staged enumerates a staged RENAME", () 
     const r = runIn(root, ["--staged"]);
     expect(r.code, `stderr: ${r.stderr}`).toBe(1);
     expect(r.stderr).toContain("test/moved-elsewhere.ts");
-    expect(r.stderr).toMatch(/PID-5\.1 value="RIVERA"/);
+    expect(r.stderr).toContain(hitAt("PID-5.1"));
   });
 
   it("refuses whatever the caller's diff.renames / diff.renameLimit say", () => {
@@ -1122,7 +1210,7 @@ describe.skipIf(ON_WINDOWS)("phi-scan: --staged enumerates a staged RENAME", () 
     const r = runIn(root, ["--staged"]);
     expect(r.code, `stderr: ${r.stderr}`).toBe(1);
     expect(r.stderr).toContain("test/copied.hl7");
-    expect(r.stderr).toMatch(/PID-5\.1 value="RIVERA"/);
+    expect(r.stderr).toContain(hitAt("PID-5.1"));
     // The source is out of scope on this route, so it is not reported.
     expect(r.stderr).not.toContain("legacy.txt");
   });
@@ -1251,7 +1339,7 @@ describe.skipIf(ON_WINDOWS)(
       ]);
       expect(r.code, `stderr: ${r.stderr}`).toBe(2);
       expect(r.stderr).toContain("test/violator.hl7");
-      expect(r.stderr).toContain(SSN);
+      expect(r.stderr).toContain(hitAt("(ssn)"));
       expect(r.stderr).toMatch(/enumerated and never read/);
     });
 
@@ -1390,9 +1478,9 @@ describe.skipIf(ON_WINDOWS)(
 
       const r = runIn(root, []);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-      expect(r.stderr).toMatch(/NM1-03 value="RIVERA"/);
-      expect(r.stderr).toMatch(/NM1-09 value="REALMEMBER9"/);
-      expect(r.stderr).toMatch(/DMG-02 value="19780314"/);
+      expect(r.stderr).toContain(hitAt("NM1-03"));
+      expect(r.stderr).toContain(hitAt("NM1-09"));
+      expect(r.stderr).toContain(hitAt("DMG-02"));
     });
 
     it("the same WIRE as a fixture was always caught, so this was the container, not the format", () => {
@@ -1407,7 +1495,7 @@ describe.skipIf(ON_WINDOWS)(
 
       const r = runIn(root, []);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-      expect(r.stderr).toMatch(/NM1-03 value="RIVERA"/);
+      expect(r.stderr).toContain(hitAt("NM1-03"));
     });
 
     it("prose that merely mentions ISA does not switch the detector on", () => {
@@ -1436,7 +1524,7 @@ describe.skipIf(ON_WINDOWS)(
 
       const r = runIn(root, []);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-      expect(r.stderr).toMatch(/PID-5\.1 value="RIVERA"/);
+      expect(r.stderr).toContain(hitAt("PID-5.1"));
     });
 
     it("catches an INDENTED segment in a multi-line template literal", () => {
@@ -1451,7 +1539,7 @@ describe.skipIf(ON_WINDOWS)(
 
       const r = runIn(root, []);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-      expect(r.stderr).toMatch(/PID-5\.1 value="RIVERA"/);
+      expect(r.stderr).toContain(hitAt("PID-5.1"));
     });
 
     it("reads a header whose MSH-2 is too short for the strict anchor (a detection REGRESSION guard)", () => {
@@ -1466,7 +1554,7 @@ describe.skipIf(ON_WINDOWS)(
 
       const r = runIn(root, []);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-      expect(r.stderr).toMatch(/PID-5\.1 value="RIVERA"/);
+      expect(r.stderr).toContain(hitAt("PID-5.1"));
     });
 
     it("does NOT invent a segment from a line that merely starts with those three letters", () => {
@@ -1485,17 +1573,24 @@ describe.skipIf(ON_WINDOWS)(
     it("reads the sub-component separator through a source literal's doubled backslash", () => {
       // In a `.ts` source MSH-2 arrives as five characters, so position 3 is the
       // backslash rather than `&`, and a component was split on the wrong byte.
+      //
+      // A finding names its place and never the text it matched, so the split is
+      // shown by WHERE the findings land. The family name's first sub-component is
+      // a declared token: split on `&` it is no finding at PID-5.1, and split on
+      // the wrong byte the whole component is undeclared and PID-5.1 is one. The
+      // given name is undeclared either way, so PID-5.2 shows the segment was read.
       const root = makeRepo();
       writeFileSync(
         join(root, "test", "subsep.test.ts"),
         'export const m =\n  "MSH|^~\\\\&|A|B|C|D|20200101||ADT^A01|M1|P|2.5' +
-          `\\rPID|1||ZZMRN001^^^H^MR||${PT_FAMILY}&X^${PT_GIVEN}||${DECLARED_DOB_2}` +
+          `\\rPID|1||ZZMRN001^^^H^MR||ZZFAMILY&X^${PT_GIVEN}||${DECLARED_DOB_2}` +
           '";\n',
       );
 
       const r = runIn(root, []);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-      expect(r.stderr).toMatch(/PID-5\.1 value="RIVERA"/);
+      expect(r.stderr).toContain(hitAt("PID-5.2"));
+      expect(r.stderr).not.toContain(hitAt("PID-5.1"));
     });
   },
 );
@@ -1556,9 +1651,9 @@ describe.skipIf(ON_WINDOWS)(
 
       const r = runIn(root, []);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-      expect(r.stderr).toMatch(/NM1-03 value="RIVERA"/);
-      expect(r.stderr).toMatch(/NM1-04 value="JUANITA"/);
-      expect(r.stderr).toMatch(/NM1-09 value="REALMEMBER9"/);
+      expect(r.stderr).toContain(hitAt("NM1-03"));
+      expect(r.stderr).toContain(hitAt("NM1-04"));
+      expect(r.stderr).toContain(hitAt("NM1-09"));
     });
 
     it("and reports a wrapped value ONCE, not once per view", () => {
@@ -1566,7 +1661,7 @@ describe.skipIf(ON_WINDOWS)(
       writeFileSync(join(root, "test", "fixtures", "wrapped.edi"), WRAPPED);
 
       const r = runIn(root, []);
-      expect(r.stderr.match(/NM1-04 value="JUANITA"/g) ?? []).toHaveLength(1);
+      expect(r.stderr.match(/segment=NM1-04 \(/g) ?? []).toHaveLength(1);
     });
 
     it("still reads the multi-literal envelope idiom, which the rejoin alone cannot", () => {
@@ -1588,7 +1683,7 @@ describe.skipIf(ON_WINDOWS)(
 
       const r = runIn(root, []);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-      expect(r.stderr).toMatch(/NM1-03 value="RIVERA"/);
+      expect(r.stderr).toContain(hitAt("NM1-03"));
     });
 
     it("a prose ISA does not capture the delimiters away from a real header below it", () => {
@@ -1611,8 +1706,8 @@ describe.skipIf(ON_WINDOWS)(
 
       const r = runIn(root, []);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-      expect(r.stderr).toMatch(/NM1-03 value="RIVERA"/);
-      expect(r.stderr).toMatch(/NM1-09 value="REALMEMBER9"/);
+      expect(r.stderr).toContain(hitAt("NM1-03"));
+      expect(r.stderr).toContain(hitAt("NM1-09"));
     });
   },
 );
@@ -1644,7 +1739,7 @@ describe.skipIf(ON_WINDOWS)("phi-scan: indentation is stripped in the literal vi
 
     const r = runIn(root, []);
     expect(r.code, `stderr: ${r.stderr}`).toBe(1);
-    expect(r.stderr).toMatch(/PID-5\.1 value="RIVERA"/);
+    expect(r.stderr).toContain(hitAt("PID-5.1"));
   });
 });
 
@@ -1682,8 +1777,8 @@ describe.skipIf(ON_WINDOWS)(
       const r = runIn(root, []);
       expect(r.code, `stderr: ${r.stderr}`).toBe(1);
       expect(r.stderr).toContain("src/decoy.ts");
-      expect(r.stderr).toContain(SSN);
-      expect(r.stderr).toMatch(/PID-5\.1 value="RIVERA"/);
+      expect(r.stderr).toContain(hitAt("(ssn)"));
+      expect(r.stderr).toContain(hitAt("PID-5.1"));
       // The remedy differs from a file the walk never reached, so the origin does.
       expect(r.stderr).toContain("the working tree differs");
     });
@@ -1888,7 +1983,8 @@ describe.skipIf(ON_WINDOWS)(
       // The run REFUSES now (the withdrawn path was enumerated and never read),
       // but the subtraction is still load-bearing and separately so: without it
       // this route would read the bypassed file straight out of the index and
-      // report its values, which is a refusal that leaks what it refused over.
+      // raise findings on it, which is a refusal that reports on the file it
+      // refused over.
       const root = makeRepo();
       const rel = "test/scripts/phi-scan.test.ts";
       mkdirSync(join(root, "test", "scripts"), { recursive: true });
@@ -1936,8 +2032,9 @@ describe.skipIf(ON_WINDOWS)("phi-scan index corpus: a refusal must not swallow a
     const r = runIn(root, []);
     expect(r.code, `stderr: ${r.stderr}`).toBe(2);
     expect(r.stderr).toContain("src/violator.hl7");
-    expect(r.stderr).toContain(SSN);
+    expect(r.stderr).toContain(hitAt("(ssn)"));
     expect(r.stderr).toContain("cannot be scanned");
+    // The hits come first: from the refusal on, nothing is a finding.
     expectNoPhi(r.stderr.slice(r.stderr.indexOf("cannot be scanned")));
   });
 
@@ -1955,7 +2052,7 @@ describe.skipIf(ON_WINDOWS)("phi-scan index corpus: a refusal must not swallow a
 
     const r = runIn(root, []);
     expect(r.code, `stderr: ${r.stderr}`).toBe(2);
-    expect(r.stderr).toContain(SSN);
+    expect(r.stderr).toContain(hitAt("(ssn)"));
     expect(r.stderr).toContain("holds no entries");
   });
 });
