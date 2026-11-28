@@ -42,7 +42,7 @@ output holds, not only that the pass did not throw.
   draws a new seed on every run, so a run can find a case an earlier run missed. Each prints its seed
   before it runs; `COSYTE_PROPERTY_RUNS` sets the case count, and a failure prints the
   `COSYTE_PROPERTY_SEED` and `COSYTE_PROPERTY_PATH` that replay it, already shrunk. Every property
-  runs through `test/helpers/property.ts`, which reads those settings, so no property passes a case
+  runs through `test/_helpers/property.ts`, which reads those settings, so no property passes a case
   count of its own. The nightly runs are `nightly-properties.yml` (`pnpm test:property`, every
   property but the generated leak property) and `leak-property.yml` (the generated leak property).
 - **The generated leak property** runs about 100 cases per adapter in that suite, and 10,000 per

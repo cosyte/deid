@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { createDeidContext, dateShift, DeidError, FATAL_CODES } from "../src/index.js";
-import { RUNTIME } from "./helpers/runtime.js";
+import { RUNTIME } from "./_helpers/runtime.js";
 
 const ctx = createDeidContext({ key: "shift-key-synthetic-hmac-key", patientId: "patient-1" });
 
@@ -49,7 +49,7 @@ describe("date-shift is timezone-independent (nit #1)", () => {
     () => {
       // The strongest proof: run the shift in a child process (via tsx, against source) under two very
       // different zones and require an identical result. Would have differed under the old local parse.
-      const runner = fileURLToPath(new URL("./helpers/run-date-shift.ts", import.meta.url));
+      const runner = fileURLToPath(new URL("./_helpers/run-date-shift.ts", import.meta.url));
       const tsxBin = fileURLToPath(new URL("../node_modules/.bin/tsx", import.meta.url));
       // On Windows the `.bin` entry is a `.cmd` file, which only a shell starts.
       const run = (tz: string): string =>

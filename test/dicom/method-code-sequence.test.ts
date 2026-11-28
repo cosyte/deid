@@ -39,8 +39,8 @@ import {
   type DicomCodedTerm,
 } from "../../src/dicom/index.js";
 import { resolveDicomOptions } from "../../src/dicom/policy-map.js";
-import { buildDicom, type BuildDicomOptions } from "./helpers/build-dicom.js";
-import { buildPhiDataset, pad, TS_EXPLICIT_LE, UID } from "./helpers/fixtures.js";
+import { buildDicom, type BuildDicomOptions } from "../_helpers/dicom/build-dicom.js";
+import { buildPhiDataset, pad, TS_EXPLICIT_LE, UID } from "../_helpers/dicom/fixtures.js";
 
 const TAG_METHOD_CODE_SEQUENCE = "00120064";
 const TAG_METHOD_TEXT = "00120063";

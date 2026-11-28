@@ -50,7 +50,7 @@ import { deidentifyFhir } from "../src/fhir/index.js";
 import { deidentifyHl7 } from "../src/hl7/index.js";
 import { deidentifyTelecom } from "../src/ncpdp/index.js";
 import { deidentifyX12 } from "../src/x12/index.js";
-import { buildPhiDataset } from "./dicom/helpers/fixtures.js";
+import { buildPhiDataset } from "./_helpers/dicom/fixtures.js";
 
 const ctx = (): ReturnType<typeof createDeidContext> =>
   createDeidContext({ key: "enumeration-closure", patientId: "p-closure" });

@@ -14,7 +14,7 @@ import { parseResource, serializeResource } from "@cosyte/fhir";
 
 import { createDeidContext } from "../../src/index.js";
 import { deidentifyFhir } from "../../src/fhir/index.js";
-import { checkProperty } from "../helpers/property.js";
+import { checkProperty } from "../_helpers/property.js";
 
 /** A recognizable synthetic token: `ZZ` + upper-alnum, distinct from any structural URI/code. */
 const token = fc.stringMatching(/^[A-Z0-9]{4,10}$/).map((s) => `ZZ${s}`);

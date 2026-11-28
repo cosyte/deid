@@ -21,7 +21,7 @@
  * printed and must show that sentinels were placed and handled, not merely refused; and each adapter's
  * file carries a tamper case, a sentinel put back into a real output, that the same sweep must catch.
  *
- * **Runs and seeds.** The shared property settings (`../helpers/property.ts`): `COSYTE_PROPERTY_RUNS`
+ * **Runs and seeds.** The shared property settings (`../_helpers/property.ts`): `COSYTE_PROPERTY_RUNS`
  * sets the run count (100 by default, the pull request budget; the nightly workflow sets 10,000),
  * `COSYTE_PROPERTY_SEED` replays one seed and `COSYTE_PROPERTY_PATH` one failing case of it. Each
  * property prints its seed before it runs, and a failure prints the seed and the path of the failing
@@ -35,7 +35,7 @@ import { assertProperty } from "@cosyte/test-utils";
 import fc from "fast-check";
 
 import { type UnexaminedResidual } from "../../src/residual.js";
-import { propertyRun } from "../helpers/property.js";
+import { propertyRun } from "../_helpers/property.js";
 
 /** The shape a sentinel was placed in, for the tally and the failure message. */
 export type LeakShape =

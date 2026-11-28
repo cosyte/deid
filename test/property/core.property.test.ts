@@ -25,7 +25,7 @@ import {
   type LocusKind,
   type SafeHarborCategory,
 } from "../../src/index.js";
-import { checkProperty, propertyRun } from "../helpers/property.js";
+import { checkProperty, propertyRun } from "../_helpers/property.js";
 
 const FATAL = new Set<string>(Object.values(FATAL_CODES));
 const KNOWN_CODES = new Set<string>(Object.values(DEID_DISPOSITION_CODES));

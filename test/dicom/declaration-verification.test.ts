@@ -16,7 +16,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DeidError, FATAL_CODES } from "../../src/index.js";
 import { deidentifyDicom } from "../../src/dicom/index.js";
-import { buildPhiDataset } from "./helpers/fixtures.js";
+import { buildPhiDataset } from "../_helpers/dicom/fixtures.js";
 
 vi.mock("@cosyte/dicom", async (importOriginal) => {
   const real = await importOriginal<typeof dicom>();

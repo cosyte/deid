@@ -25,8 +25,8 @@ import {
   type DicomAnnexEOption,
 } from "../../src/dicom/index.js";
 import { foldReport } from "../../src/dicom/fold.js";
-import { buildPhiDataset, pad } from "./helpers/fixtures.js";
-import type { BuildDicomSqElement } from "./helpers/build-dicom.js";
+import { buildPhiDataset, pad } from "../_helpers/dicom/fixtures.js";
+import type { BuildDicomSqElement } from "../_helpers/dicom/build-dicom.js";
 
 /** A policy that does not claim the reserved label. */
 const RESEARCH = defineDeidPolicy({ name: "synthetic-imaging-research" });

@@ -25,8 +25,8 @@ import {
   type EnumerableDataset,
   type FoldableReport,
 } from "../../src/dicom/fold.js";
-import { buildDicom } from "./helpers/build-dicom.js";
-import { buildPhiDataset, pad, SENTINEL, TS_EXPLICIT_LE, UID } from "./helpers/fixtures.js";
+import { buildDicom } from "../_helpers/dicom/build-dicom.js";
+import { buildPhiDataset, pad, SENTINEL, TS_EXPLICIT_LE, UID } from "../_helpers/dicom/fixtures.js";
 
 /** An empty Annex E report: nothing accounted for, so every element of a dataset is unaccounted. */
 const EMPTY_REPORT: FoldableReport = {

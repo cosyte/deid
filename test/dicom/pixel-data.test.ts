@@ -13,8 +13,8 @@ import { Dataset, Element, parseDicom, serializeDicom } from "@cosyte/dicom";
 
 import { deidentifyDicom, deidentifyDicomBuffer } from "../../src/dicom/index.js";
 import { writeDicom } from "../../src/dicom/pixel-data.js";
-import { buildDicom, type BuildDicomOptions } from "./helpers/build-dicom.js";
-import { pad, UID } from "./helpers/fixtures.js";
+import { buildDicom, type BuildDicomOptions } from "../_helpers/dicom/build-dicom.js";
+import { pad, UID } from "../_helpers/dicom/fixtures.js";
 
 const TS_IMPLICIT_LE = "1.2.840.10008.1.2";
 const TS_EXPLICIT_LE = "1.2.840.10008.1.2.1";

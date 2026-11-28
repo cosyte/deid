@@ -20,7 +20,7 @@ import { describe, expect, it } from "vitest";
 import { defineDeidPolicy } from "../../src/index.js";
 import { deidentifyDicom, deidentifyDicomBuffer } from "../../src/dicom/index.js";
 import { resolveDicomOptions } from "../../src/dicom/policy-map.js";
-import { buildPhiDataset } from "./helpers/fixtures.js";
+import { buildPhiDataset } from "../_helpers/dicom/fixtures.js";
 
 const TAG_METHOD_TEXT = "00120063";
 const LO_VALUE_MAX = 64;

@@ -27,7 +27,7 @@ const config = shared as ViteUserConfig;
  * a file under `src/` as text, so none fails on StrykerJS's rewrite of it.
  *
  * Every property runs from one fixed seed here (`COSYTE_PROPERTY_SEED`, read by
- * `test/helpers/property.ts`), at the pull request depth of 100 cases: a property draws a fresh seed
+ * `test/_helpers/property.ts`), at the pull request depth of 100 cases: a property draws a fresh seed
  * on every other run, and in a mutation run a fresh seed would let a mutant that only some cases
  * reach be killed on one run and survive the next, which moves a full score the ratchet compares
  * exactly. The generated leak properties (`test/leak-property/`) stay in, at the same depth and seed.

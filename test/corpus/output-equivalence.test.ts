@@ -55,7 +55,7 @@ import {
   ncpdpClaim,
   x12Claims,
 } from "../../bench/shapes.mjs";
-import { buildPhiDataset } from "../dicom/helpers/fixtures.js";
+import { buildPhiDataset } from "../_helpers/dicom/fixtures.js";
 
 const FIX = (fmt: string, file: string): string =>
   readFileSync(join(import.meta.dirname, "..", "fixtures", fmt, file), "utf8");
