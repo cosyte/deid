@@ -27,7 +27,12 @@ import { findSourceMap } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { deidentifyHl7Batch, deidentifyTelecomBatch, ENGINE_SIZES, FORMATS } from "./deid.bench.mjs";
+import {
+  deidentifyHl7Batch,
+  deidentifyTelecomBatch,
+  ENGINE_SIZES,
+  FORMATS,
+} from "./deid.bench.mjs";
 import {
   ccdaDocument,
   enhancedCt,
@@ -45,7 +50,11 @@ const TOP = 10;
 /** Sizes below this are left to the reading's peak heap: the resident set moves in pages and arenas. */
 const RESIDENT_MIN_BYTES = 256 * 1024;
 
-const OPERATIONS = ["text in, text out", "adapter on a parsed model", "parser alone, text in, text out"];
+const OPERATIONS = [
+  "text in, text out",
+  "adapter on a parsed model",
+  "parser alone, text in, text out",
+];
 
 function args(argv) {
   const out = { target: argv[0], dir: undefined, memoryCase: undefined, only: undefined };
@@ -79,9 +88,10 @@ function operation(pkg, format, op, raw) {
 /** The policy engine as a format: its input is the locus model, sized by its JSON. */
 function engineOperation(pkg, keyed, model) {
   // Named, so a profile charges the call to this frame by name rather than to a neighbour's.
-  if (!keyed) return function safeHarborPass() {
-    return pkg.deid.deidentify(model, {});
-  };
+  if (!keyed)
+    return function safeHarborPass() {
+      return pkg.deid.deidentify(model, {});
+    };
   const C = pkg.deid.SAFE_HARBOR_CATEGORIES;
   const options = {
     policy: pkg.deid.defineDeidPolicy({
@@ -126,7 +136,10 @@ function memoryCases(pkg) {
         size: size.label,
         make: () => {
           const model = locusModel(0, size.loci);
-          return { bytes: Buffer.byteLength(JSON.stringify(model)), call: engineOperation(pkg, keyed, model) };
+          return {
+            bytes: Buffer.byteLength(JSON.stringify(model)),
+            call: engineOperation(pkg, keyed, model),
+          };
         },
       });
     }
@@ -290,7 +303,13 @@ function throughputSection(pkg) {
       const bytes = models.reduce((n, m) => n + Buffer.byteLength(JSON.stringify(m)), 0);
       return bytes / (msPerPass(() => calls.forEach((c) => c())) / 1000);
     };
-    row(`policy engine: ${keyed ? "keyed" : "Safe Harbor"}`, first.label, last.label, rate(first), rate(last));
+    row(
+      `policy engine: ${keyed ? "keyed" : "Safe Harbor"}`,
+      first.label,
+      last.label,
+      rate(first),
+      rate(last),
+    );
   }
   return lines;
 }
@@ -305,12 +324,16 @@ function locate(frame) {
     const map = findSourceMap(path);
     const entry = map?.findEntry(line, frame.columnNumber);
     if (entry !== undefined && entry.originalSource !== undefined) {
-      const inPeer = /node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?(@cosyte\/[^/]+)\//.exec(path);
+      const inPeer = /node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?(@cosyte\/[^/]+)\//.exec(
+        path,
+      );
       const source = entry.originalSource.replace(/^.*?(src\/)/, "$1");
       return `${inPeer === null ? "" : `${inPeer[1]} `}${source}:${String(entry.originalLine + 1)}`;
     }
     // A file with no source map: a parser's own dist is named by its package, ours by its path.
-    const peer = /node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?((?:@[^/]+\/)?[^/]+)\/(.*)$/.exec(path);
+    const peer = /node_modules\/(?:\.pnpm\/[^/]+\/node_modules\/)?((?:@[^/]+\/)?[^/]+)\/(.*)$/.exec(
+      path,
+    );
     where = peer === null ? path.replace(/^.*?(dist\/|bench\/)/, "$1") : `${peer[1]} ${peer[2]}`;
   } catch {
     // An unparseable URL keeps its own text.
@@ -389,7 +412,8 @@ async function profileSection(pkg, dir) {
     },
     {
       name: "HL7 v2, adapter on parsed messages: a batch of 100",
-      pass: () => batchMessages.reduce((n, m) => n + pkg.deidHl7.deidentifyHl7(m).manifest.length, 0),
+      pass: () =>
+        batchMessages.reduce((n, m) => n + pkg.deidHl7.deidentifyHl7(m).manifest.length, 0),
     },
     {
       name: "FHIR R4, text in, text out: a Bundle of 1,000",
@@ -412,7 +436,10 @@ async function profileSection(pkg, dir) {
       pass: () => pkg.deidDicom.deidentifyDicomBuffer(series).bytes.length,
     },
     { name: "policy engine, keyed: 1,000 loci", pass: () => keyed().manifest.length },
-    { name: "policy engine, Safe Harbor: 100,000 loci", pass: () => safeHarborLarge().manifest.length },
+    {
+      name: "policy engine, Safe Harbor: 100,000 loci",
+      pass: () => safeHarborLarge().manifest.length,
+    },
   ];
 
   const session = new Session();
@@ -469,7 +496,9 @@ async function profileSection(pkg, dir) {
 async function main() {
   const options = args(process.argv.slice(2));
   if (options.target === undefined) {
-    process.stderr.write("usage: node bench/profile.mjs <bench/target.mjs> [--out <dir>] [--only <section>]\n");
+    process.stderr.write(
+      "usage: node bench/profile.mjs <bench/target.mjs> [--out <dir>] [--only <section>]\n",
+    );
     return 2;
   }
   const pkg = await import(pathToFileURL(resolve(options.target)).href);

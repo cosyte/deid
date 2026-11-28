@@ -13,7 +13,7 @@ import { parseCcda } from "@cosyte/ccda";
 
 import { createDeidContext } from "../../src/index.js";
 import { deidentifyCcda } from "../../src/ccda/index.js";
-import { checkProperty } from "../helpers/property.js";
+import { checkProperty } from "../_helpers/property.js";
 
 /** A recognizable synthetic token: `ZZ` + upper-alnum, distinct from any structural OID/keyword. */
 const token = fc.stringMatching(/^[A-Z0-9]{4,10}$/).map((s) => `ZZ${s}`);

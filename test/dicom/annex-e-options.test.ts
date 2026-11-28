@@ -29,7 +29,7 @@ import {
   type DicomDeidOptions,
 } from "../../src/dicom/index.js";
 import { foldReport } from "../../src/dicom/fold.js";
-import { ALL_SENTINELS, buildPhiDataset, pad } from "./helpers/fixtures.js";
+import { ALL_SENTINELS, buildPhiDataset, pad } from "../_helpers/dicom/fixtures.js";
 
 /** A policy that does not claim the reserved label, so the two Retain options may run under it. */
 const RESEARCH = defineDeidPolicy({ name: "synthetic-imaging-research" });

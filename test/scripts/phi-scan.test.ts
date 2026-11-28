@@ -44,7 +44,7 @@ import {
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
-import { ON_WINDOWS } from "../helpers/runtime.js";
+import { ON_WINDOWS } from "../_helpers/runtime.js";
 
 // Every case here is skipped on Windows. The scanner is started through the `tsx` launcher with no
 // shell, which Windows cannot start (it is a `.cmd` file there), and the walk cases build symlinks

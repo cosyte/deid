@@ -2,7 +2,7 @@
  * The generated leak property for the **DICOM** leak property (the rule is in `./sweep.ts`).
  *
  * `@cosyte/dicom` publishes no arbitraries, so this is a deid generator over the in-memory Part 10
- * builder the DICOM tests already use (`test/dicom/helpers/build-dicom.ts`). A dataset carries
+ * builder the DICOM tests already use (`test/_helpers/dicom/build-dicom.ts`). A dataset carries
  * generated attributes, and sentinels go in at generated tags in generated shapes: a plain value at a
  * person, description or comment attribute, a value in a component of a person name, an extra value
  * of a multi-valued attribute, a value in a code position (a coded string, a code value, a coding
@@ -26,8 +26,8 @@ import {
   buildDicom,
   type BuildDicomElement,
   type BuildDicomSqElement,
-} from "../dicom/helpers/build-dicom.js";
-import { pad, TS_EXPLICIT_LE } from "../dicom/helpers/fixtures.js";
+} from "../_helpers/dicom/build-dicom.js";
+import { pad, TS_EXPLICIT_LE } from "../_helpers/dicom/fixtures.js";
 import {
   runLeakProperty,
   sentinelAt,

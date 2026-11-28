@@ -24,7 +24,7 @@ import {
   resolveMethodDeclaration,
 } from "../../src/dicom/method-codes.js";
 import { resolveDicomOptions } from "../../src/dicom/policy-map.js";
-import { buildPhiDataset } from "./helpers/fixtures.js";
+import { buildPhiDataset } from "../_helpers/dicom/fixtures.js";
 
 /** The two pixel options: work a metadata-only pass does not do, so never applied. */
 const PIXEL_OPTION_CODE_VALUES = ["113101", "113102"];

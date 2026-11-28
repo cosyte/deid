@@ -35,7 +35,7 @@ import { deidentifyFhirJson } from "../src/fhir/index.js";
 import { deidentifyHl7 } from "../src/hl7/index.js";
 import { deidentifyTelecomString } from "../src/ncpdp/index.js";
 import { deidentifyX12String } from "../src/x12/index.js";
-import { buildPhiDataset } from "./dicom/helpers/fixtures.js";
+import { buildPhiDataset } from "./_helpers/dicom/fixtures.js";
 
 const C = SAFE_HARBOR_CATEGORIES;
 const D = DEID_DISPOSITION_CODES;

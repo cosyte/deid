@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 
 import { DeidError, FATAL_CODES } from "../../src/index.js";
 import { removeCleanedSequences } from "../../src/dicom/cleaned-sequences.js";
-import { buildPhiDataset, pad } from "./helpers/fixtures.js";
+import { buildPhiDataset, pad } from "../_helpers/dicom/fixtures.js";
 
 /**
  * A dataset with one top-level coded list, and one kept sequence of eleven items: the first holds a

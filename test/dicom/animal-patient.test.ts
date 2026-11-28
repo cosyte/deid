@@ -34,8 +34,8 @@ import {
   type DicomDeidOptions,
 } from "../../src/dicom/index.js";
 import { removeBreedRegistration } from "../../src/dicom/breed-registration.js";
-import { buildPhiDataset, pad } from "./helpers/fixtures.js";
-import type { BuildDicomSqElement } from "./helpers/build-dicom.js";
+import { buildPhiDataset, pad } from "../_helpers/dicom/fixtures.js";
+import type { BuildDicomSqElement } from "../_helpers/dicom/build-dicom.js";
 
 /** Plainly fake values: no registry, owner or code system holds any of them. */
 const FAKE = {

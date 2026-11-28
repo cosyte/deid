@@ -79,7 +79,7 @@ pnpm check:no-internal-refs
   shows) adds a changeset (`pnpm changeset`). `.changeset/README.md` says how to write one.
 - A floor in `quality-floor.json` only rises. Raise it with `pnpm quality:raise` after a full
   mutation run (`pnpm mutate:full`), in a pull request of its own.
-- Every property runs through `test/helpers/property.ts` and passes no case count of its own.
+- Every property runs through `test/_helpers/property.ts` and passes no case count of its own.
 - No em or en dashes anywhere, commit messages included.
 - Explanation of how something works belongs in `docs-content/`, not in this file or in
   `CLAUDE.md`: they hold commands and rules. How we test is `docs-content/testing-and-quality.md`,

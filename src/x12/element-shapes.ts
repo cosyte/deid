@@ -23,7 +23,7 @@
  * shifted into a code, date or unused position must never leave in the clear.
  *
  * A code position whose data element has an X12 code list is checked against that element's **complete
- * 005010 code list** (`./code-lists.js`), never a hand-picked part of it: a value that is a real code
+ * 005010 code list** (`../generated/x12-code-lists.js`), never a hand-picked part of it: a value that is a real code
  * for the element is kept, and anything else is removed. A position whose codes come from an external
  * code source (a CARC, a RARC, a claim status, a NUBC code, a procedure or diagnosis code) is checked
  * against the shape that source publishes. The positions are those the HIPAA 005010 TR3s use for 837P /
@@ -35,7 +35,7 @@
  * @internal
  */
 
-import { x12CodeList, type X12CodeListElement } from "./code-lists.js";
+import { x12CodeList, type X12CodeListElement } from "../generated/x12-code-lists.js";
 
 /** What a shape test may read besides the value: the delimiters, and the segment the value sits in. */
 export interface X12ShapeContext {

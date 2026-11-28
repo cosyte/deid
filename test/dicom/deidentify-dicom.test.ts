@@ -4,7 +4,7 @@
  * The two headline gates: the **leak test** (every seeded sentinel is gone from the serialized output,
  * zero survivors) and the **over-scrub test** (clinical/technical values survive byte-identical). Plus:
  * consistent UID remapping, private-tag removal, the burned-in-pixel hazard, the value-free manifest, and
- * immutability. Everything is synthetic and built in memory (see `helpers/fixtures`).
+ * immutability. Everything is synthetic and built in memory (see `test/_helpers/dicom/fixtures.ts`).
  *
  * @module
  */
@@ -29,8 +29,8 @@ import {
   SENTINEL,
   TS_EXPLICIT_LE,
   UID,
-} from "./helpers/fixtures.js";
-import { buildDicom } from "./helpers/build-dicom.js";
+} from "../_helpers/dicom/fixtures.js";
+import { buildDicom } from "../_helpers/dicom/build-dicom.js";
 
 /** Serialize a de-identified dataset to a latin1 string for the whole-output byte sweep. */
 function deidToText(ds: ReturnType<typeof buildPhiDataset>): string {

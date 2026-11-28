@@ -26,7 +26,16 @@ SAFE_HARBOR_POLICY.transforms[SAFE_HARBOR_CATEGORIES.MRN]; // => "redact"
 SAFE_HARBOR_POLICY.transforms[SAFE_HARBOR_CATEGORIES.OTHER_UNIQUE_ID]; // => "block"
 
 const { manifest } = deidentify(
-  { loci: [{ path: "PID-11.5", kind: "zip", category: SAFE_HARBOR_CATEGORIES.GEOGRAPHIC, value: "90210" }] },
+  {
+    loci: [
+      {
+        path: "PID-11.5",
+        kind: "zip",
+        category: SAFE_HARBOR_CATEGORIES.GEOGRAPHIC,
+        value: "90210",
+      },
+    ],
+  },
   {},
 );
 manifest[0]?.transform; // => "generalize"
