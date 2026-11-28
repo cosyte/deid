@@ -16,9 +16,9 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 
 import { deidentifyDicom } from "../../src/dicom/index.js";
-import { buildDicom, type BuildDicomElement } from "./helpers/build-dicom.js";
-import { pad, TS_EXPLICIT_LE } from "./helpers/fixtures.js";
-import { checkProperty } from "../helpers/property.js";
+import { buildDicom, type BuildDicomElement } from "../_helpers/dicom/build-dicom.js";
+import { pad, TS_EXPLICIT_LE } from "../_helpers/dicom/fixtures.js";
+import { checkProperty } from "../_helpers/property.js";
 
 /** A tagged synthetic sentinel: obviously fake, never realistic. */
 const sentinelText = fc

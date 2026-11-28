@@ -16,7 +16,7 @@ import {
   createDeidContext,
 } from "../../src/index.js";
 import { deidentifyHl7 } from "../../src/hl7/index.js";
-import { checkProperty } from "../helpers/property.js";
+import { checkProperty } from "../_helpers/property.js";
 
 const FATAL = new Set<string>(Object.values(FATAL_CODES));
 const KNOWN = new Set<string>(Object.values(DEID_DISPOSITION_CODES));

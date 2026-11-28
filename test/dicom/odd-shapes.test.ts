@@ -17,8 +17,8 @@ import { DeidError, FATAL_CODES, SAFE_HARBOR_CATEGORIES } from "../../src/index.
 import { WITHHELD_LOCUS_TOKEN } from "../../src/derived-token.js";
 import { assertValueBytes } from "../../src/dicom/fold.js";
 import { deidentifyDicom, deidentifyDicomBuffer } from "../../src/dicom/index.js";
-import { buildDicom, type BuildDicomOptions } from "./helpers/build-dicom.js";
-import { buildPhiDataset, pad, TS_EXPLICIT_LE, UID } from "./helpers/fixtures.js";
+import { buildDicom, type BuildDicomOptions } from "../_helpers/dicom/build-dicom.js";
+import { buildPhiDataset, pad, TS_EXPLICIT_LE, UID } from "../_helpers/dicom/fixtures.js";
 
 const C = SAFE_HARBOR_CATEGORIES;
 

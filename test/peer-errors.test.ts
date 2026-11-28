@@ -33,8 +33,8 @@ import { deidentifyTelecomString } from "../src/ncpdp/index.js";
 import { deidentifyX12String } from "../src/x12/index.js";
 import { knownCodes, parserCodeOf, readOrRefuse, rereadOrRefuse } from "../src/peer-error.js";
 import { delegateOrRefuse, dicomInputOffset } from "../src/dicom/peer-errors.js";
-import { buildDicom } from "./dicom/helpers/build-dicom.js";
-import { buildPhiDataset, pad, TS_EXPLICIT_LE } from "./dicom/helpers/fixtures.js";
+import { buildDicom } from "./_helpers/dicom/build-dicom.js";
+import { buildPhiDataset, pad, TS_EXPLICIT_LE } from "./_helpers/dicom/fixtures.js";
 
 /** The invented name planted next to every failure. Declared synthetic in the allow-list. */
 const FAMILY = "ZZFAMILY";

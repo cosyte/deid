@@ -13,7 +13,7 @@ import { serializeDicom } from "@cosyte/dicom";
 import { describe, expect, it } from "vitest";
 
 import { deidentifyDicom, deidentifyDicomBuffer } from "../../src/dicom/index.js";
-import { buildPhiDataset } from "./helpers/fixtures.js";
+import { buildPhiDataset } from "../_helpers/dicom/fixtures.js";
 
 describe("a run given no cross-file UID cache states that the scope is the single call", () => {
   it("declares the single-call scope on the dataset entry point", () => {

@@ -25,7 +25,7 @@ import {
   type DeidManifestEntry,
   type UnexaminedResidual,
 } from "../src/index.js";
-import { checkProperty } from "./helpers/property.js";
+import { checkProperty } from "./_helpers/property.js";
 
 const C = SAFE_HARBOR_CATEGORIES;
 const CODES = DEID_DISPOSITION_CODES;

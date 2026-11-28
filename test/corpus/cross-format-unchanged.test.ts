@@ -41,7 +41,7 @@ import { deidentifyFhir } from "../../src/fhir/index.js";
 import { deidentifyX12String } from "../../src/x12/index.js";
 import { deidentifyTelecomString } from "../../src/ncpdp/index.js";
 import { deidentifyDicom } from "../../src/dicom/index.js";
-import { buildPhiDataset } from "../dicom/helpers/fixtures.js";
+import { buildPhiDataset } from "../_helpers/dicom/fixtures.js";
 
 const FIX = (fmt: string, file: string): string =>
   readFileSync(join(import.meta.dirname, "..", "fixtures", fmt, file), "utf8");

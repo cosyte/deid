@@ -494,7 +494,7 @@ function resolveSpecifier(fromFile: string, spec: string): string[] {
  * THERE IS NO EXEMPTION, AND THE ABSENCE IS THE RULE. `ncpdp` had two exemptions and a rename
  * walked through both. The cost of having none is paid once in the repo rather than in this file:
  * a module that is not a test may not import a PUBLISHED ENTRY POINT, and this repo had exactly
- * one, the child-process probe `test/helpers/run-date-shift.ts`, which now imports the two source
+ * one, the child-process probe `test/_helpers/run-date-shift.ts`, which now imports the two source
  * modules it actually exercises (`src/context.ts`, `src/transforms/date-shift.ts`) instead of
  * reaching them through the root entry. Same function objects, same proof, out of the subject
  * without an exemption existing for anything else to use.
@@ -508,7 +508,7 @@ function resolveSpecifier(fromFile: string, spec: string): string[] {
  * seven specifiers repaired to `../src/...` is RED. A move that breaks the file's own imports is
  * the DELETE case in the limits below wearing different clothes, not a rename this rule sees. What
  * is genuinely closed is the rename that keeps the file working AND keeps its specifiers in a form
- * this resolves: any depth under `test/`, any name, any directory, including the `test/helpers/`
+ * this resolves: any depth under `test/`, any name, any directory, including the `test/_helpers/`
  * route that is `ncpdp`'s largest documented hole, and including a symlinked path to the same file.
  * Rewriting the specifiers themselves is a different move and is in the limits.
  */
@@ -1019,7 +1019,7 @@ if (failures.length > 0) {
       "percent at all.\n\n" +
       "  THE FIX IS TO MAKE THEM RUN. If a module is a TEST, widen the selection. If it genuinely " +
       "is NOT\n  a test, it must stop importing a PUBLISHED ENTRY POINT and import the source " +
-      "module it actually\n  needs instead, which is what test/helpers/run-date-shift.ts does. " +
+      "module it actually\n  needs instead, which is what test/_helpers/run-date-shift.ts does. " +
       "There is deliberately no\n  exemption to qualify for and no list to add a name to: every " +
       "module that imports the package's\n  published surface runs, whatever it is called and " +
       "wherever it lives.\n\n" +

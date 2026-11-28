@@ -22,8 +22,8 @@ import {
   type FoldableReport,
 } from "../../src/dicom/fold.js";
 import { deidentifyDicom, deidentifyDicomBuffer } from "../../src/dicom/index.js";
-import { buildDicom } from "./helpers/build-dicom.js";
-import { pad, TS_EXPLICIT_LE } from "./helpers/fixtures.js";
+import { buildDicom } from "../_helpers/dicom/build-dicom.js";
+import { pad, TS_EXPLICIT_LE } from "../_helpers/dicom/fixtures.js";
 
 /** The planted text: a name, so a leak of any part of it is plain to see. */
 const PLANTED = "ZZDOE^ZZJANE";

@@ -44,7 +44,7 @@ import { deidentifyFhir } from "../../src/fhir/index.js";
 import { deidentifyX12String } from "../../src/x12/index.js";
 import { deidentifyTelecomString } from "../../src/ncpdp/index.js";
 import { deidentifyDicom } from "../../src/dicom/index.js";
-import { buildDicom } from "../dicom/helpers/build-dicom.js";
+import { buildDicom } from "../_helpers/dicom/build-dicom.js";
 
 /** The one synthetic marker every case plants in an identifier position. Never a real-looking value. */
 const MARKER = "ZZLOCUSMARKERZZ";

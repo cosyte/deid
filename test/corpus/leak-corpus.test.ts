@@ -56,8 +56,8 @@ import { deidentifyFhir } from "../../src/fhir/index.js";
 import { deidentifyX12String } from "../../src/x12/index.js";
 import { deidentifyTelecomString } from "../../src/ncpdp/index.js";
 import { deidentifyDicom } from "../../src/dicom/index.js";
-import { ALL_SENTINELS, buildPhiDataset, CLINICAL, UID } from "../dicom/helpers/fixtures.js";
-import { checkProperty } from "../helpers/property.js";
+import { ALL_SENTINELS, buildPhiDataset, CLINICAL, UID } from "../_helpers/dicom/fixtures.js";
+import { checkProperty } from "../_helpers/property.js";
 
 const FIX = (fmt: string, file: string): string =>
   readFileSync(join(import.meta.dirname, "..", "fixtures", fmt, file), "utf8");

@@ -23,7 +23,7 @@ import {
   defineDeidPolicy,
   type GenericLocus,
 } from "../../src/index.js";
-import { checkProperty } from "../helpers/property.js";
+import { checkProperty } from "../_helpers/property.js";
 
 const C = SAFE_HARBOR_CATEGORIES;
 const RESEARCH = defineDeidPolicy({ name: "research", transforms: { [C.DATES]: "date-shift" } });
