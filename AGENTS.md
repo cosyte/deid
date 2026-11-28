@@ -71,6 +71,10 @@ pnpm check:no-internal-refs
   on every commit and in CI, and it is a floor, not proof.
 - `docs-content/api/` is generated from the TSDoc of every entry point in `exports`. After a change
   to a public export or its comment, run `pnpm docs:reference` and commit the pages.
+- `release/public-api.json` and `release/public-api-<subpath>.json` record the export surface of
+  the root and each of the six format subpaths, and `test/scripts/api-surface.test.ts` fails when a
+  fresh build differs. After an intended change, run `pnpm build`, then
+  `pnpm api-surface --all --write`, and review the diff.
 - A change to anything in the npm tarball (`src/`, `README.md`, or a `package.json` field npm
   shows) adds a changeset (`pnpm changeset`). `.changeset/README.md` says how to write one.
 - A floor in `quality-floor.json` only rises. Raise it with `pnpm quality:raise` after a full
