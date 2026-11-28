@@ -3185,7 +3185,7 @@ The shifted date at the original precision, or `null` if it could not be parsed.
 
 #### Throws
 
-[DeidError](#deiderror) with code `DEID_NO_KEY` if the context has no per-patient scope.
+A `DeidError` with code `DEID_NO_KEY` if the context has no per-patient scope.
 
 #### Example
 
