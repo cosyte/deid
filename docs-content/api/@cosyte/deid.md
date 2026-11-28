@@ -2861,7 +2861,7 @@ SAFE_HARBOR_PROFILE.standard; // => "safe-harbor"
 
 ### VERSION
 
-> `const` **VERSION**: `string` = `"0.2.14"`
+> `const` **VERSION**: `string` = `"0.2.15"`
 
 Library version string, written from `package.json#version` by the `version` script at release.
 

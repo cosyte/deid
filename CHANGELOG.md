@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.15
+
+### Patch Changes
+
+- 1a38297: `deidentify(model)` now takes its options argument as optional: called with a model alone, it applies the built-in Safe Harbor policy, exactly as `deidentify(model, {})` does; before, the second argument was required, and leaving it out threw a `TypeError`.
+
+  A keyed policy still needs a key context, and still refuses with `DEID_NO_KEY` without one.
+
+- 8d5ddf1: The README and the doc comments now describe the output without naming a compliance status.
+
+  The README and the comments on `OUTPUT_LABEL` and the package entry points say the output is labelled as transformed per the configured policy, never "de-identified", and that whether it meets a regulation is always the consumer's determination. No code changes.
+
+- 96001f8: The FHIR R4 and X12 005010 reference tables the `@cosyte/deid/fhir` and `@cosyte/deid/x12` adapters check against moved to one folder inside the package, and their contents are unchanged: every adapter keeps, removes, and blocks exactly what it did before.
+- 0235465: The README's Status section now says that every release is a patch, a breaking one included, and that its changelog entry says what a caller must change, so a consumer should pin an exact version; it used to say that a breaking change raises the minor version.
+
+  The install example now uses `npm install --save-exact`.
+
+- 178c924: The six format subpaths (`@cosyte/deid/hl7`, `/ccda`, `/fhir`, `/x12`, `/ncpdp`, and `/dicom`) now resolve their types under TypeScript's older `node10` module resolution, and every CommonJS export is a plain writable property.
+
+  `package.json` now maps each subpath in `typesVersions`, so a project whose `moduleResolution` is `node` or `node10`, which does not read `exports`, gets each subpath's declarations instead of none. Before, the CommonJS build of each entry point exposed the exports it shares with the other entry points (such as `SAFE_HARBOR_CATEGORIES` and `OUTPUT_LABEL`) as getters, so `vi.spyOn` and `jest.spyOn` threw on them; they are now writable data properties, as in a one-file build. The ESM build is unchanged. The tarball now also carries `TRADEMARKS.md`.
+
+- 1fad236: The doc comment of `dateShift` now names the error it throws in the TSDoc form `@throws {DeidError}`, so an editor reads the type from the tag; the sentence still says it is a `DeidError` with code `DEID_NO_KEY`.
+- 35eaf1c: `VERSION` is now declared in the root entry instead of being re-exported from an internal module, and its doc comment says the release's `version` script writes it from `package.json`. Its value, its `string` type, and the import (`import { VERSION } from "@cosyte/deid"`) are unchanged.
+
 ## 0.2.14
 
 ### Patch Changes
