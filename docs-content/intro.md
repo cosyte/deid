@@ -30,8 +30,8 @@ in prose (free text is blocked unless you bring your own redactor), and it is no
 the actual-knowledge condition and any Expert Determination stay with the organization that
 releases the data.
 
-> **Status:** `0.1`, published to npm. Below 1.0, a breaking change raises the minor version and
-> the changelog says what broke. This release ships the **format-agnostic core** (policy engine,
+> **Status:** the 0.2 line, published to npm. Every release is a patch, a breaking one included,
+> and its changelog entry says what a caller must change, so pin an exact version. This release ships the **format-agnostic core** (policy engine,
 > five transforms, 18-category Safe Harbor model, fail-closed rule, value-free manifest) **plus six
 > format bindings**: HL7 v2 (`@cosyte/deid/hl7`), C-CDA (`@cosyte/deid/ccda`),
 > FHIR R4 (`@cosyte/deid/fhir`), X12 EDI (`@cosyte/deid/x12`), NCPDP Telecom (`@cosyte/deid/ncpdp`) and
