@@ -10,8 +10,12 @@ description: "Run a DICOM file through @cosyte/dicom's metadata pass, keep UIDs 
 The `@cosyte/deid/dicom` adapter is the DICOM binding of the de-identification core, and the one adapter
 that **delegates rather than reimplements**. `@cosyte/dicom` already ships the **PS3.15 Annex E**
 de-identification (the Basic Application Level Confidentiality Profile), so this adapter **orchestrates**
-that pass under the unified policy and **folds its value-free report into the unified manifest**. It never
-re-does Annex E.
+that pass under the unified policy and **folds its report into the unified manifest**. It never re-does
+Annex E. That report is not value-free: a tag in it can come off the wire as four bytes of a value, or out
+of a hand-built dataset as any string. So every tag and sequence-context segment taken from it is held to
+the shape `@cosyte/dicom` composes (eight hex digits, an odd group for a private tag, `TAG[index]` for a
+segment), and one that fails reads `<withheld>` with the position of its report entry
+(`<withheld>[0] PrivateTag`).
 
 > **`@cosyte/dicom` is an optional peer dependency.** Install it alongside `@cosyte/deid` to use this
 > subpath. The adapter reaches DICOM data only through `@cosyte/dicom`'s own `parseDicom` / `deidentify` /

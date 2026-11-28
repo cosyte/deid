@@ -144,7 +144,7 @@ describe("deidentifyDicom, the File Meta group", () => {
 });
 
 describe("deidentifyDicom, a tag a hand-built dataset spells out of shape", () => {
-  it("removes a private element whose tag is not eight hex digits and prints the tag as given", () => {
+  it("removes a private element whose tag is not eight hex digits and withholds the tag", () => {
     const priv = retagged(element("00091001", "LO", "ZZPRIVATEVALUE"), "0009100");
     const { manifest, dataset } = deidentifyDicom(
       new Dataset({
@@ -155,7 +155,10 @@ describe("deidentifyDicom, a tag a hand-built dataset spells out of shape", () =
     );
     expect(dataset.has("0009100")).toBe(false);
     expect(manifest).toEqual([
-      expect.objectContaining({ locus: "0009100 PrivateTag", disposition: "removed" }),
+      expect.objectContaining({
+        locus: `${WITHHELD_LOCUS_TOKEN}[0] PrivateTag`,
+        disposition: "removed",
+      }),
     ]);
   });
 });

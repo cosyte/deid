@@ -68,9 +68,9 @@ never the surrogate, the key, or the offset itself.
 The **locus** needs one more sentence, because it is the one field built out of the document rather
 than chosen by the library. A per-format adapter names a locus using the identifier at that position:
 an HL7 v2 segment id, a C-CDA element name, a FHIR element name, an X12 segment or transaction-set id,
-an NCPDP segment code. When the input is malformed, an upstream parser may report something at one of
-those positions that is not an identifier at all, and on an unrecognized narrative line that content
-can be clinical prose. Each identifier is therefore checked against the
+an NCPDP segment code, a DICOM tag or sequence-context segment. When the input is malformed, an
+upstream parser may report something at one of those positions that is not an identifier at all, and
+on an unrecognized narrative line that content can be clinical prose. Each identifier is therefore checked against the
 shape its position promises before it is used; one that does not match is refused outright and the
 locus reads `WITHHELD_LOCUS_TOKEN` (`<withheld>`) plus a structural index, so two refused positions
 stay distinguishable and nothing is silently dropped. An X12 segment id is held to more than its
@@ -82,9 +82,10 @@ position. An HL7 v2 segment id, an X12 segment or transaction-set id, and an NCP
 three characters with no separator and no whitespace, so the residue there is a narrative line whose
 entire content is three letters, which is indistinguishable from a real segment id. A C-CDA element
 name and a FHIR element name are bounded at 64 and 65 characters, so an unspaced token that long is
-still echoed at those positions. No whitespace passes any of the six, which is what keeps prose out,
-but "no whitespace" is not "no content". So treat a manifest as safe to log, and treat a run producing
-`<withheld>` loci as a signal that the input was not what it claimed to be. Never log the input model
+still echoed at those positions. A DICOM tag is eight hex digits, which is four bytes: a tag fabricated
+from four bytes of a value spells them in hex and is echoed. No whitespace passes any of these shapes,
+which is what keeps prose out, but "no whitespace" is not "no content". So treat a manifest as safe
+to log, and treat a run producing `<withheld>` loci as a signal that the input was not what it claimed to be. Never log the input model
 or the raw document; it carries protected health information.
 
 > **If you have `0.0.2` installed, upgrade.** In `0.0.2` and earlier those identifiers were interpolated

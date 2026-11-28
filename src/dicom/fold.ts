@@ -24,7 +24,7 @@ import { SAFE_HARBOR_CATEGORIES, type SafeHarborCategory } from "../categories.j
 import { DEID_DISPOSITION_CODES, type DeidDispositionCode } from "../codes.js";
 import { ManifestBuilder, type DeidManifestEntry } from "../manifest.js";
 import type { TransformName } from "../policy.js";
-import { WITHHELD_LOCUS_TOKEN } from "../derived-token.js";
+import { isWithheldToken, safeLocusToken, WITHHELD_LOCUS_TOKEN } from "../derived-token.js";
 import {
   enumerateOrFail,
   failUnenumerableStructure,
@@ -153,29 +153,75 @@ export function classifyDicomCategory(keyword: string, applied: AppliedAction): 
   return SAFE_HARBOR_CATEGORIES.OTHER_UNIQUE_ID;
 }
 
-/** Format a tag `"00100010"` as `"(0010,0010)"`. A malformed tag is passed through unchanged. */
+/**
+ * Format a tag `"00100010"` as `"(0010,0010)"`, and anything that is not eight hex digits as
+ * {@link WITHHELD_LOCUS_TOKEN}: a tag can come off the wire or out of a hand-built dataset as any
+ * string, and a locus or a refusal message never prints one we cannot bound.
+ */
 function formatTag(tag: string): string {
-  return /^[0-9A-Fa-f]{8}$/.test(tag)
-    ? `(${tag.slice(0, 4).toLowerCase()},${tag.slice(4, 8).toLowerCase()})`
-    : tag;
+  return isWithheldToken(safeLocusToken(tag, "dicomTag"))
+    ? WITHHELD_LOCUS_TOKEN
+    : `(${tag.slice(0, 4).toLowerCase()},${tag.slice(4, 8).toLowerCase()})`;
+}
+
+/** Join an already-bounded tag token, a keyword and a context path: `[ctx/…]/(gggg,eeee) Keyword`. */
+function joinLocus(tagToken: string, keyword: string, contextPath?: readonly string[]): string {
+  const prefix = contextPath && contextPath.length > 0 ? `${contextPath.join("/")}/` : "";
+  const kw = keyword.length > 0 ? ` ${keyword}` : "";
+  return `${prefix}${tagToken}${kw}`;
 }
 
 /**
- * Build the value-free locus string for an attribute: `[ctx/…]/(gggg,eeee) Keyword`.
- *
- * **None of these three is document-derived, which is why no shape bound is applied here** (the sibling
- * adapters all bound theirs, see `../derived-token.ts`). `@cosyte/dicom` composes the report this reads:
- * the tag is normalised to eight uppercase hex digits by the parser, the keyword is a string from a
- * static table, and a sequence-context entry is a structurally-composed `TAG[index]`. A shape test here
- * cannot reach any input byte, and a first attempt at one refused every sequence-context entry (they
- * carry brackets) and two genuine Part 6 attribute names longer than 64 characters, on spec-clean files.
- * If a bound is ever wanted here, calibrate it against that real contract rather than against the shape
- * a keyword "ought" to have.
+ * Build the locus of a position this module walked itself. Each context segment here was composed by
+ * {@link walkDataset} around a tag {@link formatTag} already bounded, so none is tested again. A
+ * withheld tag carries no position here: the residual inventory counts per locus and flags a withheld
+ * one, rather than keeping a row per position.
  */
 function formatLocus(tag: string, keyword: string, contextPath?: readonly string[]): string {
-  const prefix = contextPath && contextPath.length > 0 ? `${contextPath.join("/")}/` : "";
-  const kw = keyword.length > 0 ? ` ${keyword}` : "";
-  return `${prefix}${formatTag(tag)}${kw}`;
+  return joinLocus(formatTag(tag), keyword, contextPath);
+}
+
+/**
+ * A refused token from the report, with the position of the report entry it came from, so two refused
+ * entries never share a manifest row.
+ */
+function withheldAt(position: number): string {
+  return `${WITHHELD_LOCUS_TOKEN}[${String(position)}]`;
+}
+
+/**
+ * Build the locus of one report attribute: `[ctx/…]/(gggg,eeee) Keyword`.
+ *
+ * **The report is not value-free, so its tags are bounded here.** `@cosyte/dicom`'s own types say each
+ * `TAG` half of a context segment is read off the wire with no table behind it: on a file whose Value
+ * Lengths disagree with its bytes it can be four bytes of a value, and a hand-built dataset can carry
+ * any string as a tag. A segment must be `TAG[index]` exactly as the peer composes it, and the tag
+ * eight hex digits; one that is not reads `<withheld>[n]`, `n` this attribute's position in the report
+ * (see {@link withheldAt}), never a prefix or a length of what was refused. The keyword
+ * is a string from the peer's static table and is not bounded: a first attempt at a bound here refused
+ * every context segment (they carry brackets) and two genuine Part 6 attribute names longer than 64
+ * characters, on spec-clean files, and these shapes are calibrated against the peer's real contract.
+ */
+function attributeLocus(attr: ReportAttribute, position: number): string {
+  const tag = formatTag(attr.tag);
+  const context = (attr.contextPath ?? []).map((segment) =>
+    isWithheldToken(safeLocusToken(segment, "dicomContextSegment"))
+      ? withheldAt(position)
+      : segment,
+  );
+  return joinLocus(isWithheldToken(tag) ? withheldAt(position) : tag, attr.keyword, context);
+}
+
+/**
+ * Build the locus of one removed private tag: `(gggg,eeee) PrivateTag`. The peer composes each from
+ * four bytes of the source, so one that is not eight hex digits with an odd group, the shape of every
+ * private tag, reads `<withheld>[n]`, `n` its position in `removedPrivateTags`.
+ */
+function privateTagLocus(tag: string, position: number): string {
+  const token = isWithheldToken(safeLocusToken(tag, "dicomPrivateTag"))
+    ? withheldAt(position)
+    : formatTag(tag);
+  return `${token} PrivateTag`;
 }
 
 /**
@@ -186,46 +232,49 @@ function formatLocus(tag: string, keyword: string, contextPath?: readonly string
  * Retain option kept the attribute. A sequence kept so its items could be walked (a `U` the wire sends as
  * `SQ`) is omitted, because its items are reported on their own. Removed private tags are recorded as
  * redactions under the catch-all category (they are removed unless a known-safe retain list keeps them).
+ * A tag or context segment that does not have the shape the peer composes reads withheld, with the
+ * entry's position (see {@link attributeLocus}).
  *
- * @param report - The value-free report returned by `@cosyte/dicom`'s `deidentify`.
+ * @param report - The report returned by `@cosyte/dicom`'s `deidentify`. It is not value-free: its tags
+ *   and context segments are bounded before they reach a locus.
  * @returns The manifest entries in locus order, counts aggregated.
  * @internal
  */
 export function foldReport(report: FoldableReport): readonly DeidManifestEntry[] {
   const builder = new ManifestBuilder();
 
-  for (const attr of report.attributes) {
+  report.attributes.forEach((attr, position) => {
     if (attr.applied === "kept") {
       if (attr.action === "K") {
         builder.add({
           category: classifyDicomCategory(attr.keyword, attr.applied),
           transform: "retain",
-          locus: formatLocus(attr.tag, attr.keyword, attr.contextPath),
+          locus: attributeLocus(attr, position),
           disposition: "retained",
           code: DEID_DISPOSITION_CODES.DEID_RESIDUAL_RETAINED,
         });
       }
-      continue;
+      return;
     }
     const mapped = APPLIED_MAP[attr.applied];
     builder.add({
       category: classifyDicomCategory(attr.keyword, attr.applied),
       transform: mapped.transform,
-      locus: formatLocus(attr.tag, attr.keyword, attr.contextPath),
+      locus: attributeLocus(attr, position),
       disposition: mapped.disposition,
       code: mapped.code,
     });
-  }
+  });
 
-  for (const tag of report.removedPrivateTags) {
+  report.removedPrivateTags.forEach((tag, position) => {
     builder.add({
       category: SAFE_HARBOR_CATEGORIES.OTHER_UNIQUE_ID,
       transform: "redact",
-      locus: `${formatTag(tag)} PrivateTag`,
+      locus: privateTagLocus(tag, position),
       disposition: "removed",
       code: DEID_DISPOSITION_CODES.DEID_CATEGORY_REMOVED,
     });
-  }
+  });
 
   return builder.build();
 }
@@ -317,7 +366,7 @@ export interface EnumerableDataset {
  * entry there would hide a real attribute rather than a self-signature.
  *
  * @param dataset - The dataset the Annex E pass returned.
- * @param report - The value-free report it returned alongside.
+ * @param report - The report it returned alongside. Its tags are only matched here, never printed.
  * @returns The unexamined residual positions, aggregated by locus, in dataset order.
  * @throws {@link DeidError} `DEID_POSITIONS_UNENUMERABLE` when a dataset, a sequence item or the File
  *   Meta group will not yield its positions: the pass fails rather than emit a zero or a partial count,
@@ -476,8 +525,8 @@ const ROOT_DATASET_STRUCTURE = "dataset";
  * not yield its elements fails the pass with the typed `DEID_POSITIONS_UNENUMERABLE` rather than
  * escaping as the peer's own error or leaving a partial count behind. The structure named is the
  * innermost one that refused: the nested call raises first, and `enumerateOrFail` passes an existing
- * `DeidError` outward unchanged. The token is the same structurally-composed context path a locus
- * carries, so nothing document-derived reaches the message.
+ * `DeidError` outward unchanged. The token is the same context path a locus carries, each tag in it
+ * bounded by {@link formatTag}, so no tag we cannot bound reaches the message.
  */
 function walkDataset(
   dataset: EnumerableDataset,
@@ -503,15 +552,6 @@ function walkDataset(
       });
     });
   });
-}
-
-/**
- * The bounded token naming one element in a refusal: its `(gggg,eeee)` form when the tag is eight hex
- * digits, and {@link WITHHELD_LOCUS_TOKEN} otherwise, since a hand-built element can carry any string
- * as its tag and a refusal message never prints one we cannot bound.
- */
-function refusalTagToken(tag: string): string {
-  return /^[0-9A-Fa-f]{8}$/.test(tag) ? formatTag(tag) : WITHHELD_LOCUS_TOKEN;
 }
 
 /**
@@ -541,7 +581,7 @@ function checkValueBytes(dataset: EnumerableDataset, context: readonly string[])
   const structure = context.length > 0 ? context.join("/") : ROOT_DATASET_STRUCTURE;
   enumerateOrFail(structure, () => {
     dataset.elements().forEach((element) => {
-      const token = refusalTagToken(element.tag);
+      const token = formatTag(element.tag);
       if (!ArrayBuffer.isView(element.rawBytes)) {
         failUnenumerableStructure([...context, token].join("/"));
       }

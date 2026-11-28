@@ -1,22 +1,25 @@
 /**
  * **Bounding for identifiers read out of a document before they enter a manifest locus.**
  *
- * Five of the six per-format adapters build a `locus` by interpolating an identifier they read from the
- * input: an HL7 v2 segment id, a CDA element local name **and attribute name**, a FHIR element name and
- * `resourceType`, an X12 segment id and `ST-01`, an NCPDP segment code and field id. Those all *claim*
- * to be identifiers, but nothing
- * upstream is obliged to make them so: when a parser cannot recognize the structure at that position it
- * hands back whatever bytes stood there, and on an unrecognized narrative line that is clinical prose.
+ * Every per-format adapter builds a `locus` by interpolating an identifier it read from the input: an
+ * HL7 v2 segment id, a CDA element local name **and attribute name**, a FHIR element name and
+ * `resourceType`, an X12 segment id and `ST-01`, an NCPDP segment code and field id, and a DICOM tag,
+ * private tag and sequence-context segment. Those all *claim* to be identifiers, but nothing upstream is
+ * obliged to make them so: when a parser cannot recognize the structure at that position it hands back
+ * whatever bytes stood there, and on an unrecognized narrative line that is clinical prose.
  * Interpolating it unbounded writes document content into the value-free manifest, and from there into
  * the Expert-Determination support report.
  *
- * **The DICOM adapter is deliberately absent from that list**, and the reason is worth stating so it is
- * not "fixed" later. Its locus is built from `@cosyte/dicom`'s de-identification report, not from bytes
- * it reads: the tag is normalised to eight uppercase hex digits by the parser, the keyword is a string
- * from a static table, and a sequence-context entry is a structurally-composed `TAG[index]`. None of the
- * three is document-derived, so a shape test there buys nothing and costs real accuracy. A first version
- * of this module applied one anyway, against an invented contract, and it refused every sequence-context
- * entry and two genuine attribute names on spec-clean input.
+ * **The DICOM tags arrive through `@cosyte/dicom`'s de-identification report, and that report is not
+ * value-free.** Its own types say so: a removed private tag and each `TAG` half of a sequence-context
+ * entry are read off the wire with no table behind them, so on a file whose Value Lengths disagree with
+ * its bytes they can be four bytes of somebody's value, and a dataset a caller builds by hand can carry
+ * any string at all as a tag. So the DICOM adapter bounds them as every other adapter bounds its own.
+ * The shapes are the ones the peer composes (`joinTag`'s eight hex digits, and `TAG[index]` with the
+ * item's array index), so a report from a well-formed file passes through unchanged. A first version of
+ * this module once refused every sequence-context entry and two genuine attribute names on spec-clean
+ * input, against an invented contract: the shapes here are calibrated against the real one, and the
+ * attribute keyword, a string from the peer's static table, is not bounded.
  *
  * **This bound is deliberately local to `@cosyte/deid`.** A parser that bounds its own diagnostics
  * protects its own diagnostics; it does not protect a consumer that reads its model and builds a
@@ -41,10 +44,10 @@
  *
  * A forged token that happens to match the shape is still returned, and the residue is only ever as
  * narrow as the shape actually written below, not as narrow as this paragraph would like it to be.
- * Four of the six are genuinely tiny: `hl7SegmentId`, `x12SegmentId`, `x12TransactionSetId` and
+ * Four of the first six are genuinely tiny: `hl7SegmentId`, `x12SegmentId`, `x12TransactionSetId` and
  * `ncpdpCode` admit at most three characters with no separator and no whitespace, so the worst case
  * there is a narrative line whose entire content is `JQD`, which is indistinguishable from a segment
- * identifier. The residue of `xmlName` is the widest of the six for a second reason as well: it is
+ * identifier. The residue of `xmlName` is the widest of the first six for a second reason as well: it is
  * applied at **two** kinds of position, an element's local name and an attribute's name, and an
  * attribute name is the one a schema constrains least. The other two, `xmlName` and `fhirElementName`,
  * are materially larger:
@@ -52,6 +55,11 @@
  * `_`, so a single unspaced 64-character token is echoed. No whitespace passes either of them, which is
  * what keeps prose out, but "no whitespace" is not "no content" and this package therefore makes no
  * absolute "a locus never carries document content" claim anywhere.
+ *
+ * The three DICOM shapes admit hex digits, and a context segment adds its bracketed decimal index, so
+ * no letter outside `A` to `F` and no whitespace passes. But eight hex digits are exactly four bytes:
+ * a tag fabricated from four bytes of a value spells those bytes in hex and is echoed. That residue is
+ * the peer's, disclosed on its report, and no shape test can tell it from a real tag.
  *
  * @packageDocumentation
  */
@@ -121,6 +129,22 @@ const DERIVED_TOKEN_SHAPES = {
    * alphanumeric characters (`01`, `AM`, `C4`, `D2`).
    */
   ncpdpCode: /^[A-Za-z0-9]{2}$/,
+  /**
+   * A DICOM tag as `@cosyte/dicom` keys an element (PS3.5 §7.1.1): a 16-bit group and a 16-bit element
+   * number, eight hex digits. Either case passes, as the peer's own lookups fold case.
+   */
+  dicomTag: /^[0-9A-Fa-f]{8}$/,
+  /**
+   * A DICOM private tag (PS3.5 §7.8.1): a tag whose group number is odd, which is the test the peer
+   * applies before it removes one.
+   */
+  dicomPrivateTag: /^[0-9A-Fa-f]{3}[13579BDFbdf][0-9A-Fa-f]{4}$/,
+  /**
+   * One sequence-context segment as `@cosyte/dicom` composes it, `TAG[index]`: the sequence's tag and
+   * the item's index. The index is `String()` of an array index, so it has no leading zero and at
+   * most ten digits.
+   */
+  dicomContextSegment: /^[0-9A-Fa-f]{8}\[(?:0|[1-9][0-9]{0,9})\]$/,
 } as const;
 
 /**
