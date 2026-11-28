@@ -18,18 +18,21 @@ a `changelog` generator, so a release writes its own version heading and its own
 - **The first sentence becomes the public release bullet**, so make it stand on its own, and keep
   internal identifiers out of it.
 
-Add a changeset for every meaningful change:
+Add a changeset for every change to something in the npm tarball: `src/`, `README.md`, or a
+`package.json` field npm shows. A change to `docs-content/`, tests, CI, or scripts gets none, and an
+empty changeset is never written:
 
 ```bash
 pnpm changeset
 ```
 
-Pick the bump type from what the change does to the published package. On the `0.1.x` ladder:
+Pick **patch**, always: an addition, a fix, a new export or code, and a breaking change are all
+patches. A minor or a major is never picked here. The summary says, for a user of the package, what
+the change did before and what it does now.
 
-- **minor** for anything a consumer gains: a newly exported symbol, a new option, a new stable
-  code, or a new published artifact they can use. It takes `0.1.x` to `0.2.0`.
-- **patch** for a fix, for documentation of a surface that already ships, and for contributor-only
-  tooling. It takes `0.1.0` to `0.1.1`.
-- **major** only when you mean to declare `1.0.0`. Before that, a breaking change is a **minor**,
-  and the break has to be spelled out in the summary, because the number alone tells a consumer on
-  a `0.x` release nothing.
+- **The first sentence is at most 400 characters.** The release refuses a longer one after the
+  version pull request has merged, so a long sentence costs a revert.
+- **A change a caller must act on** (a renamed or removed export or code, a narrowed input) adds a
+  paragraph that opens `What a caller must change:` and says what to edit. A change that needs
+  nothing from callers carries no marker at all. Adding a warning or error code needs nothing from
+  callers.

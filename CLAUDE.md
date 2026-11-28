@@ -39,7 +39,7 @@ never reaches the manifest, a diagnostic, or a log. Scrubbing a clinical value i
 - Never rename a workflow job or move a step out of the job that runs it: the ruleset names job
   contexts, so a rename or a moved step drops the requirement in silence (#16).
 - The changeset summary is the changelog entry: never hand-edit `CHANGELOG.md` (#42); its first
-  sentence stays under 200 characters and reads on its own without identifiers (#15, #22).
+  sentence is at most 400 characters and reads on its own without identifiers (#15, #22).
 - Public text carries no item ids, phase words, ADR numbers or private paths, keeps every JSDoc
   `@example`, and claims only what the code blocks: never "de-identified" (#21, #71).
 - `release.yml` keeps all four grants, or every release fails at startup (#12, #53).
