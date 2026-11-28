@@ -75,23 +75,14 @@
     "phi-scan-overrides.md",
     "TRADEMARKS.md"
   ],
-  "accountedTarballFiles": [
-    "CHANGELOG.md",
-    "dist"
-  ],
+  "accountedTarballFiles": ["CHANGELOG.md", "dist"],
   "sourceDocComments": {
     "enabled": true,
-    "paths": [
-      "src/*.ts",
-      "src/**/*.ts"
-    ]
+    "paths": ["src/*.ts", "src/**/*.ts"]
   },
   "sourceStringLiterals": {
     "enabled": true,
-    "paths": [
-      "src/*.ts",
-      "src/**/*.ts"
-    ]
+    "paths": ["src/*.ts", "src/**/*.ts"]
   },
   "extraSamples": {
     "internal-identifier": {
@@ -170,9 +161,7 @@
         "source": "\\b(?:the|each)\\s+(?:(?!(?:of|in|on|between|per|for|to|with|at)\\s)[\\w-]+\\s+){0,2}slices?\\b(?!\\s+(?:thickness|location|spacing|position|interval|order|number|index|gap|count|data|pixel|orientation|plane|direction|width|vector|sensitivity|progression|factor))",
         "flags": "i"
       },
-      "positives": [
-        "The last slice adds the helper, and each slice moves one module"
-      ],
+      "positives": ["The last slice adds the helper, and each slice moves one module"],
       "negatives": [
         "The slice thickness and the number of slices are DICOM attributes, each slice location is too, and the phase of the clinical study, the phase of illness and each phase of the trial are the reader words this rule must not touch",
         "The slice thickness and the number of slices are DICOM attributes, each slice location is too; tag.slice(0, 4) and digits.slice(0, 3) are TypeScript; and the phase of the clinical study, the phase of illness and each phase of the trial are the reader words this rule must not touch",
@@ -187,9 +176,7 @@
         "source": "\\b(?<!study )(?<!clinical )(?<!trial )(?<!acute )(?<!chronic )(?<!luteal )(?<!follicular )(?<!liquid )(?<!gas )(?<=[A-Za-z]-)phases?[ -](?!of\\b|with\\b|in\\b|out\\b|the\\b|and\\b|is\\b|for\\b|to\\b|(?:I{1,3}|IV)\\s+(?:trial|stud|clinical|oncolog))[A-Za-z0-9]+[a-z]?\\b|\\b(?<!study )(?<!clinical )(?<!trial )(?<!acute )(?<!chronic )(?<!luteal )(?<!follicular )(?<!liquid )(?<!gas )phases?[ -](?=(?:identifier|start|end|evaluability|number|where|are|was|were|during|at)\\b)[A-Za-z0-9]+[a-z]?\\b",
         "flags": "i"
       },
-      "positives": [
-        "The connect-phase socket shipped, and the phase was closed"
-      ],
+      "positives": ["The connect-phase socket shipped, and the phase was closed"],
       "negatives": [
         "A Phase III oncology trial and a Phase II study reported in an OBX; the clinical phases of a treatment programme; the acute phase reactant; luteal phase and follicular phase dosing; the liquid phase of a specimen; the adapter stays in phase with the source document and is out of phase",
         "A Phase III oncology trial and a Phase II study reported in an OBX; the clinical phases of a treatment programme; the acute phase reactant; luteal phase dosing; the liquid phase of a specimen; the adapter stays in phase with the source document and is out of phase",

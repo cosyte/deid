@@ -42,7 +42,7 @@ import {
   fhirRepeatingElementsOf,
   fhirResourceStructure,
 } from "../../src/fhir/element-names.js";
-import { FHIR_ELEMENT_NAMES } from "../../src/fhir/generated/element-names.js";
+import { FHIR_ELEMENT_NAMES } from "../../src/generated/fhir-element-names.js";
 
 const ctx = createDeidContext({ key: "fhir-identifier-children-synthetic-key", patientId: "p" });
 

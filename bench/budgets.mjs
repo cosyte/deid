@@ -80,8 +80,10 @@ function attribution(cases) {
     const format = c.benchmark.slice(0, -END_TO_END.length);
     const p = parser.get(`${format}\n${c.size}`);
     if (p === undefined) continue;
-    const time = (x) => (x.throughput.status === "measured" ? x.throughput.medianMsPerOp : undefined);
-    const peak = (x) => (x.peak !== null && x.peak.status === "measured" ? x.peak.peakHeapBytes : undefined);
+    const time = (x) =>
+      x.throughput.status === "measured" ? x.throughput.medianMsPerOp : undefined;
+    const peak = (x) =>
+      x.peak !== null && x.peak.status === "measured" ? x.peak.peakHeapBytes : undefined;
     const share = (part, whole) =>
       part === undefined || whole === undefined ? "n/a" : `${((part / whole) * 100).toFixed(0)}%`;
     const cell = (v, f) => (v === undefined ? "not measured" : f(v));

@@ -22,7 +22,7 @@ import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { FHIR_PRIMITIVE_FORMATS } from "../../src/fhir/generated/primitive-formats.js";
+import { FHIR_PRIMITIVE_FORMATS } from "../../src/generated/fhir-primitive-formats.js";
 
 const FHIR_SRC = join(import.meta.dirname, "../../src/fhir");
 

@@ -86,7 +86,8 @@ export function telecomLines(text) {
 /** De-identify every transmission of an NCPDP Telecom batch and write each back, one a line. */
 export function deidentifyTelecomBatch(pkg, text) {
   const out = [];
-  for (const line of telecomLines(text)) out.push(pkg.deidNcpdp.deidentifyTelecomString(line).telecom);
+  for (const line of telecomLines(text))
+    out.push(pkg.deidNcpdp.deidentifyTelecomString(line).telecom);
   return `${out.join("\n")}\n`;
 }
 
@@ -136,7 +137,8 @@ export const FORMATS = [
       { label: "Bundle of 10,000, 5.8 MiB", inputs: 1, build: (i) => fhirBundle(i, 10_000) },
     ],
     endToEnd: (pkg) => (text) => pkg.deidFhir.deidentifyFhirJson(text).json,
-    parserAlone: (pkg) => (text) => pkg.fhir.serializeResource(pkg.fhir.parseResource(text).resource),
+    parserAlone: (pkg) => (text) =>
+      pkg.fhir.serializeResource(pkg.fhir.parseResource(text).resource),
     parse: (pkg, text) => pkg.fhir.parseResource(text).resource,
     adapter: (pkg) => (resource) => pkg.deidFhir.deidentifyFhir(resource).manifest.length,
   },

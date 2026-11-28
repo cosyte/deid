@@ -4,7 +4,7 @@
  * from well-formed input. So, for every position the shape table keeps and every code position the
  * locus rules route on, this reads which data element the 005010 segment definition puts there
  * (`test/fixtures/x12/segments-005010.json`) and requires the position to keep every code of that
- * element's complete list (`src/x12/code-lists.ts`) and to remove a value that is no code. It also
+ * element's complete list (`src/generated/x12-code-lists.ts`) and to remove a value that is no code. It also
  * requires every code a role or reference table routes on to be a real code, so no route is dead, and
  * every code the `@cosyte/x12` library's own code tables name at a position to be kept there.
  *
@@ -27,7 +27,7 @@ import {
 } from "@cosyte/x12";
 import { describe, expect, it } from "vitest";
 
-import { X12_CODE_LIST_ELEMENTS, x12CodeList } from "../../src/x12/code-lists.js";
+import { X12_CODE_LIST_ELEMENTS, x12CodeList } from "../../src/generated/x12-code-lists.js";
 import {
   X12_ELEMENT_SHAPES,
   type X12ElementShape,

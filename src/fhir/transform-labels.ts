@@ -26,7 +26,10 @@ import {
   type FhirProperty,
 } from "@cosyte/fhir";
 
-import { FHIR_ELEMENT_ALIASES, FHIR_REQUIRED_ELEMENTS } from "./generated/required-elements.js";
+import {
+  FHIR_ELEMENT_ALIASES,
+  FHIR_REQUIRED_ELEMENTS,
+} from "../generated/fhir-required-elements.js";
 
 /**
  * The `meta.security` coding the FHIR adapter writes, under `transformLabels`, on every resource the

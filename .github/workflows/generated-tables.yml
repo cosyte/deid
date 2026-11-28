@@ -1,0 +1,59 @@
+name: Generated tables
+
+# The tables under `src/generated/` and the segment definitions in
+# `test/fixtures/x12/segments-005010.json` are written by `pnpm generate:fhir` and
+# `pnpm generate:x12` from published sources and committed as written. This runs both generators
+# and fails when what they write differs from what is committed, so a hand edit, or a source that
+# moved under its pin, is found within a week.
+#
+# The FHIR sources are pinned by SHA-256 in the scripts, so a changed file fails the generator
+# itself. The X12 data dictionary is a set of web pages with no published checksum, so the diff is
+# the check; the retrieval date it writes is the one line that may differ.
+#
+# Not a required check: it reads the network, and it runs on a schedule, on demand, and on a pull
+# request that changes a generator or a table.
+
+on:
+  schedule:
+    # Monday 08:23 UTC. An odd minute: GitHub delays scheduled runs at the start of every hour.
+    - cron: "23 8 * * 1"
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/fhir-element-names.ts"
+      - "scripts/fhir-required-elements.ts"
+      - "scripts/x12-code-lists.ts"
+      - "src/generated/**"
+      - "test/fixtures/x12/segments-005010.json"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Regenerate the FHIR tables
+        run: pnpm generate:fhir
+      - name: Regenerate the X12 code lists and segment definitions
+        run: pnpm generate:x12
+      - name: The committed tables are what the generators write
+        run: |
+          set -euo pipefail
+          git diff --stat
+          git diff --exit-code -I 'retrieved [0-9]{4}-[0-9]{2}-[0-9]{2} from' -I '"retrieved": "[0-9]{4}-[0-9]{2}-[0-9]{2}"' -- src/generated test/fixtures/x12
