@@ -59,6 +59,7 @@
   "surfacePaths": [
     "README.md",
     "LICENSE",
+    "TRADEMARKS.md",
     "docs-content"
   ],
   "accountedTarballFiles": [

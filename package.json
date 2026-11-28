@@ -121,10 +121,33 @@
     },
     "./package.json": "./package.json"
   },
+  "typesVersions": {
+    "*": {
+      "hl7": [
+        "./dist/hl7/index.d.ts"
+      ],
+      "ccda": [
+        "./dist/ccda/index.d.ts"
+      ],
+      "fhir": [
+        "./dist/fhir/index.d.ts"
+      ],
+      "x12": [
+        "./dist/x12/index.d.ts"
+      ],
+      "ncpdp": [
+        "./dist/ncpdp/index.d.ts"
+      ],
+      "dicom": [
+        "./dist/dicom/index.d.ts"
+      ]
+    }
+  },
   "files": [
     "dist",
     "README.md",
     "LICENSE",
+    "TRADEMARKS.md",
     "CHANGELOG.md"
   ],
   "peerDependencies": {
@@ -225,7 +248,7 @@
     "@cosyte/script-utils": "^0.1.12",
     "@cosyte/test-utils": "^0.1.5",
     "@cosyte/tsconfig": "^0.1.2",
-    "@cosyte/tsup-config": "^0.1.3",
+    "@cosyte/tsup-config": "^0.1.5",
     "@cosyte/vitest-config": "^0.1.6",
     "@cosyte/x12": "^0.1.13",
     "@stryker-mutator/core": "10.1.1",

@@ -47,7 +47,7 @@ never reaches the manifest, a diagnostic, or a log. Scrubbing a clinical value i
   before the fix, and vitest's `include` is never narrowed nor the suite skipped (#23, #49).
 - `pnpm phi-scan` follows nothing, keeps `--no-renames` and `--diff-filter=AMTU`, reads what git
   carries, and exits 1 for hits only (#33, #34, #38, #47); widen a recogniser red to green (#34).
-- `pnpm attw` is `cosyte-attw` with `scripts/attw.exclude`, never bare attw (exits 0 untyped, #31).
+- `pnpm attw` is `cosyte-attw` on its default profile, never bare attw (exits 0 untyped, #31).
 - `pnpm smoke` takes its subpaths from `package.json` `exports`, never from a list (#18).
 - Job names in `ci.yml` and `smoke.yml` are required contexts, and a required job gates its steps:
   renaming one or moving a step out of `verify` drops it from the ruleset in silence (#16).
