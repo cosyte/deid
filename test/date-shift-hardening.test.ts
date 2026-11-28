@@ -1,5 +1,5 @@
 /**
- * Release-hardening tests for the two date-shift nits fixed in DEID-10:
+ * Release-hardening tests for two date-shift defects, both fixed:
  *
  * 1. **ISO-datetime timezone dependence.** The shift must be a pure calendar-date operation: the
  *    time-of-day and zone travel through verbatim, so the same input yields the same output on every

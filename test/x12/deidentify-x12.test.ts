@@ -145,8 +145,7 @@ describe("X12 structured behavior", () => {
     });
     expect(classifyRefQualifier("F8")).toEqual({ kind: "retain" });
     expect(classifyRefQualifier("ZZ")).toEqual({ kind: "block" });
-    // REF*1H (CHAMPUS/TRICARE beneficiary id) is the individual's: PHI, not a retained admin reference
-    // (the DEID-5 refuter finding).
+    // REF*1H (CHAMPUS/TRICARE beneficiary id) is the individual's: PHI, not a retained admin reference.
     expect(classifyRefQualifier("1H")).toEqual({
       kind: "phi",
       category: C.HEALTH_PLAN_BENEFICIARY,

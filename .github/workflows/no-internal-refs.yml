@@ -1,14 +1,17 @@
 name: Public-surface gate
 
-# No internal project bookkeeping on a surface a consumer reads: item identifiers, phase and wave
-# language, ADR numbers, internal paths and traceability markers belong in the changeset, the
-# commit, the PR and the umbrella's plans, never in README.md, docs-content/, the npm description
-# and keywords, the doc comments that compile into the shipped type declarations, or a disposition message a consumer reads in their logs.
+# No internal project bookkeeping anywhere in this public repository: item, decision and standard
+# identifiers, tracking row ids, phase, plan and wave names, decision record numbers, private
+# repository names and paths, session ids and traceability markers. Every tracked file here is
+# public, so none of them may appear in a reader's words or a maintainer's.
 #
 # The scan is `pnpm check:no-internal-refs`, the shared gate from `@cosyte/script-utils`
-# (`cosyte-internal-refs`, ST34). This repository keeps only its axes, rules and self-test samples
-# in `scripts/internal-refs.json`. The bin comes from the installed dependencies, so this calls the
-# INSTALLING variant of the shared gate workflow.
+# (`cosyte-internal-refs`). From its 0.1.16 release on, it always reads the changesets, CLAUDE.md,
+# AGENTS.md, the workflows, and every comment and string literal under `src/` and `test/`;
+# `scripts/internal-refs.json` adds this repository's own surface (the README, docs-content/, the
+# rest of `.github/`, `scripts/`, the root config files, `bench/` and `examples/`), its axes, three
+# extra rules and their self-test samples. The bin comes from the installed dependencies, so this
+# calls the INSTALLING variant of the shared gate workflow.
 #
 # THE JOB ID IS LOAD-BEARING. A called job's check run is named `<caller job id> / <inner job id>`,
 # so the job id `no-internal-refs` below publishes `no-internal-refs / public-surface`, the context
@@ -33,10 +36,10 @@ permissions:
 jobs:
   # The check-run context prefix. See the note above before touching this id.
   no-internal-refs:
-    # A published reference (ST37): a `workflows-*` release of cosyte/.github. Those releases
+    # A published reference: a `workflows-*` release of cosyte/.github. Those releases
     # are immutable, so the tag is locked to one commit, and every caller in this repository
     # moves to the next reference together.
-    uses: cosyte/.github/.github/workflows/gate-no-internal-refs-install.yml@c0db8d8e5927269820de4401b3b5ad6141854b76 # workflows-2026-11-08-c0db8d8e5927
+    uses: cosyte/.github/.github/workflows/gate-no-internal-refs-install.yml@ee3e8abed80294c3bb6bfcb4a6e54330be2df8b1 # workflows-2026-11-28-ee3e8abed802
     # No more than the scan needs: it installs and reads the tree.
     permissions:
       contents: read

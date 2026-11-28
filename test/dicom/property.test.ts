@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for the DICOM de-identification adapter (roadmap §Phase 6, §6).
+ * Property-based invariants for the DICOM de-identification adapter.
  *
  * The load-bearing invariants: **the de-id pass never throws** on arbitrary/adversarial synthetic
  * datasets; **no seeded sentinel ever survives** the serialized output (fail-closed under fuzzing);
