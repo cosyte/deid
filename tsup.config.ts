@@ -9,7 +9,7 @@ import { cosyteTsup } from "@cosyte/tsup-config";
  * the NCPDP adapter (`./ncpdp`), and the DICOM adapter (`./dicom`). Each parser is an **optional peer dep**
  * consumed only from its own subpath and marked `external` so it is never bundled: a consumer who only
  * de-identifies one format installs just that parser; the core stays third-party-dep-free. `@xmldom/xmldom`
- * is the C-CDA parser's own ratified XML substrate (ccda ADR 0001); the `/ccda` adapter uses only the DOM
+ * is the XML DOM the C-CDA parser is built on; the `/ccda` adapter uses only the DOM
  * objects `@cosyte/ccda` hands back (never a direct runtime import), and it is external here too. The
  * `/fhir`, `/x12`, `/ncpdp`, and `/dicom` adapters reach their data only through each parser's own exported
  * model/parse/serialize/deidentify surface, no direct third-party import. The `/dicom` adapter uniquely
