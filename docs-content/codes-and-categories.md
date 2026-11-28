@@ -19,7 +19,7 @@ nothing. Every message is a fixed sentence with no value, key or offset in it.
 
 | Code                          | Thrown when                                                                                                                                                                                                                                                                                                                    |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `EMPTY_INPUT`                 | the input model was null or undefined, or carried no locus list; or `deidentifyCcda` was handed a document that retains no source XML (one built by hand rather than by `parseCcda`) |
+| `EMPTY_INPUT`                 | the input model was null or undefined, or carried no locus list; or `deidentifyCcda` was handed `null`, `undefined`, or a document that retains no source XML (one built by hand rather than by `parseCcda`) |
 | `DEID_NO_KEY`                 | a keyed transform (`pseudonymize`, `hash`, `date-shift`) was required for a category in the model and no key was supplied (an empty key counts as none), or, for `date-shift`, no per-patient scope                                                                                                                            |
 | `DEID_POLICY_INVALID`         | a policy or profile that claims the `safe-harbor` label assigns a category a transform whose output is derived from that category's own value, or a name that is not a published transform; or a DICOM run names an Annex E option the adapter does not offer, names one twice, or names one under the `safe-harbor` label     |
 | `DEID_CONTEXT_INVALID`        | a context was configured with a parameter that would silently weaken the pass, such as a `maxShiftDays` that floors to 0                                                                                                                                                                                                       |
@@ -42,7 +42,9 @@ bytes of a DICOM file as hex), so the `DeidError` thrown in their place carries 
   when the parser counted it from the start of the buffer.
 
 `deidentifyCcda` reads twice under `@cosyte/ccda`'s default limits: the document's source XML
-(`DEID_INPUT_UNPARSEABLE` if it fails, as a document parsed with looser `limits` can), then its own
+(`DEID_INPUT_UNPARSEABLE` if it fails, as a document parsed with looser `limits` can, and so can one
+parsed with the default limits that lies near the byte cap, since the document's `toString()`
+re-serializes it and escaping can make the text longer), then its own
 output (`DEID_OUTPUT_INVALID` if it fails, as a document parsed with the default limits can when keyed
 surrogates make the output larger than the input). Both carry `parserCode`.
 

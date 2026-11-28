@@ -300,10 +300,17 @@ describe("deidentifyCcda, on output its parser refuses", () => {
       );
     }
   });
+
+  it("refuses a plain object, read through its own toString, as XML its parser will not read", () => {
+    expectRefusal(
+      thrown(() => deidentifyCcda({} as unknown as CcdaDocument)),
+      { code: UNPARSEABLE, parserCode: "NOT_WELL_FORMED_XML", label: "C-CDA" },
+    );
+  });
 });
 
 describe("the output re-read", () => {
-  it("returns what the re-read returns, and refuses with no parser code for an unknown one", () => {
+  it("returns what the re-read returns, and refuses keeping a known parser code", () => {
     const known = knownCodes({ A_CODE: "A_CODE" });
     expect(rereadOrRefuse("ccda", known, () => 7)).toBe(7);
     const err = thrown(() =>
@@ -320,6 +327,17 @@ describe("the output re-read", () => {
       "the C-CDA parser refused the de-identified output, so no document is returned; the parser's " +
         "own error is not passed on, because it can carry bytes of the document",
     );
+  });
+});
+
+describe("the output re-read, on a code no registry holds", () => {
+  it("refuses with no parser code", () => {
+    const err = thrown(() =>
+      rereadOrRefuse("ccda", knownCodes({ A_CODE: "A_CODE" }), () => {
+        throw Object.assign(new Error(PLANTED), { code: FAMILY });
+      }),
+    );
+    expectRefusal(err, { code: FATAL_CODES.DEID_OUTPUT_INVALID, label: "C-CDA" });
   });
 });
 

@@ -68,8 +68,9 @@ where in your buffer it stopped. To see the parser's full diagnostic, call the p
 
 From `deidentifyCcda`, the code is `DEID_INPUT_UNPARSEABLE` when the document's source XML fails a
 re-read under `@cosyte/ccda`'s default limits, and `DEID_OUTPUT_INVALID` when the de-identified
-output fails it. A document parsed with the default limits can fail the second: a keyed surrogate is
-64 characters, so a document near the 30,000,000-byte cap can grow past it.
+output fails it. A document parsed with the default limits and lying near the 30,000,000-byte cap
+can fail either: the document's `toString()` re-serializes it and escaping can make the text longer,
+and a keyed surrogate is 64 characters, so the output can be longer still.
 
 ## What the manifest is safe to log, and the one thing to know about the locus
 
