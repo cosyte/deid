@@ -7,7 +7,8 @@ Confidentiality Profile: tag-level removal of Patient Name/ID/BirthDate, institu
 dates and the enumerated Annex E attributes; consistent Study/Series/SOP-Instance **UID remapping** so
 relationships survive; private-tag removal; and the "Patient Identity Removed = YES" + De-identification
 Method metadata). This adapter **orchestrates** that pass under the unified policy and **folds its
-value-free report into the unified manifest**: it never re-does Annex E.
+report into the unified manifest**: it never re-does Annex E. The report is not value-free, so every tag
+taken from it is held to a tag's shape first.
 
 **`@cosyte/dicom` is an optional peer dependency**, consumed only from this subpath: a consumer who only
 de-identifies DICOM installs it alongside `@cosyte/deid`; the core stays third-party-dep-free. The adapter
@@ -631,7 +632,8 @@ warnings.some((w) => w.code === INPUT_METHOD_CODE_SEQUENCE_DROPPED_CODE);
 
 De-identify a parsed DICOM dataset under a policy (Safe Harbor by default). Delegates the tag-level work to
 `@cosyte/dicom`'s PS3.15 Annex E `deidentify` (Basic Application Level Confidentiality Profile), then folds
-its value-free report into the unified manifest. The input dataset is **never mutated**: a fresh
+its report into the unified manifest, holding every tag taken from it to a tag's shape: one that fails
+reads `<withheld>` with its position. The input dataset is **never mutated**: a fresh
 de-identified Dataset is returned.
 
 The output is **"Safe-Harbor-transformed per the configured policy"**: it is not certified de-identified,

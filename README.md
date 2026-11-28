@@ -541,8 +541,11 @@ than one Patient or Claim segment is refused the same way: the second may be ano
 
 The `@cosyte/deid/dicom` adapter **delegates rather than reimplements**: [`@cosyte/dicom`](https://github.com/cosyte/dicom)
 already ships the **PS3.15 Annex E** de-identification (the Basic Application Level Confidentiality
-Profile), so this adapter orchestrates that pass under the unified policy and folds its value-free report
-into the unified manifest. `@cosyte/dicom` is an **optional peer dependency**.
+Profile), so this adapter orchestrates that pass under the unified policy and folds its report into the
+unified manifest. That report is not value-free: a tag in it can come off the wire as four bytes of a
+value, or out of a hand-built dataset as any string, so every tag and sequence-context segment taken from
+it is held to the shape `@cosyte/dicom` composes, and one that fails reads `<withheld>` with its position.
+`@cosyte/dicom` is an **optional peer dependency**.
 
 ```ts
 import { parseDicom } from "@cosyte/dicom";
