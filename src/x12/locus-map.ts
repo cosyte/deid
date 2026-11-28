@@ -27,7 +27,7 @@
  * Every **code position** these classifiers read (`NM1-01` / `N1-01`, `NM1-08` / `N1-03`, `REF-01`) and
  * the `N4` state and country are kept only when they hold a recognized code, exactly as written (see
  * {@link isRecognizedX12Code}): a code the complete 005010 code list of the position's data element
- * holds (`./code-lists.js`). A classifier reads such a code only after it passed that check. A real code
+ * holds (`../generated/x12-code-lists.js`). A classifier reads such a code only after it passed that check. A real code
  * a classifier has no route for is kept, and the party's name and identifier, or the reference's value,
  * fail closed, because the code alone does not say whose they are. Anything that is not a code for the
  * element fails closed too, the code position included: a missing element separator shifts an
@@ -48,7 +48,7 @@
  */
 
 import { SAFE_HARBOR_CATEGORIES, type SafeHarborCategory } from "../categories.js";
-import { x12CodeList } from "./code-lists.js";
+import { x12CodeList } from "../generated/x12-code-lists.js";
 import { COUNTRY_CODES, STATE_OR_PROVINCE_CODES } from "./element-shapes.js";
 import {
   classifyPartyRole,

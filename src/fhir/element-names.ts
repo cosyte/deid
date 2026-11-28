@@ -1,5 +1,5 @@
 /**
- * The element names FHIR R4 defines, read from the generated table (`./generated/element-names.js`):
+ * The element names FHIR R4 defines, read from the generated table (`../generated/fhir-element-names.js`):
  * which keys a resource, a datatype or a backbone element may carry, and what each one holds. The
  * extractor reads it to find a key R4 does not define, which it blocks at any depth.
  *
@@ -15,7 +15,7 @@
  * @internal
  */
 
-import { FHIR_ELEMENT_BASES, FHIR_ELEMENT_NAMES } from "./generated/element-names.js";
+import { FHIR_ELEMENT_BASES, FHIR_ELEMENT_NAMES } from "../generated/fhir-element-names.js";
 
 /** The structure name that stands for any resource, read by its own `resourceType`. @internal */
 export const ANY_RESOURCE = "Resource";

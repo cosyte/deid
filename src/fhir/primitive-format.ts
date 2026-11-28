@@ -1,6 +1,6 @@
 /**
  * The format FHIR R4 defines for each primitive type, read from the generated table
- * (`./generated/primitive-formats.js`): whether a primitive's value fits the type R4 gives its
+ * (`../generated/fhir-primitive-formats.js`): whether a primitive's value fits the type R4 gives its
  * position, and whether a code at an element R4 binds, required, to a value set it defines is one of
  * that set's codes. The extractor reads it to find a value that does not fit, which it blocks.
  *
@@ -36,7 +36,7 @@ import {
   FHIR_REQUIRED_BINDINGS,
   FHIR_REQUIRED_CODE_SETS,
   type FhirFormattedPrimitive,
-} from "./generated/primitive-formats.js";
+} from "../generated/fhir-primitive-formats.js";
 
 /** What a scan step returns when the text at its place does not fit it. */
 const FAIL = -1;

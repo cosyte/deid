@@ -28,7 +28,7 @@ import {
   FHIR_REQUIRED_BINDINGS,
   FHIR_REQUIRED_CODE_SETS,
   FHIR_UNCARRIED_REQUIRED_BINDINGS,
-} from "../../src/fhir/generated/primitive-formats.js";
+} from "../../src/generated/fhir-primitive-formats.js";
 
 const ctx = createDeidContext({ key: "primitive-formats-synthetic-hmac", patientId: "p" });
 

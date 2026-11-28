@@ -32,7 +32,7 @@ import { fitsFhirFormat, isFhirPatternSpace } from "../../src/fhir/primitive-for
 import {
   FHIR_PRIMITIVE_FORMATS,
   type FhirFormattedPrimitive,
-} from "../../src/fhir/generated/primitive-formats.js";
+} from "../../src/generated/fhir-primitive-formats.js";
 import { checkProperty } from "../helpers/property.js";
 
 const ctx = createDeidContext({ key: "primitive-format-linear-synthetic", patientId: "p" });

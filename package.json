@@ -196,6 +196,8 @@
     "mutate": "cosyte-mutate",
     "mutate:full": "cosyte-mutate full",
     "examples": "tsx scripts/run-examples.ts",
+    "generate:fhir": "tsx scripts/fhir-element-names.ts && tsx scripts/fhir-required-elements.ts",
+    "generate:x12": "tsx scripts/x12-code-lists.ts",
     "clean": "rm -rf dist coverage",
     "pack:docs": "cosyte-process pack-docs",
     "pack:docs:release": "tsx scripts/performance-numbers.ts release docs-content/performance.md; cosyte-process pack-docs; status=$?; git checkout -- docs-content/performance.md; exit $status",
