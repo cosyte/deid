@@ -9,9 +9,10 @@
  * un-locatable identifier is blocked, never passed through as safe.
  *
  * **Honesty line (governs the whole library).** Results are **"Safe-Harbor-transformed per the
- * configured policy"**, never "de-identified" and never "HIPAA-compliant". Safe Harbor is implemented
- * mechanically; the §164.514(b)(2)(ii) actual-knowledge condition is the consumer's; Expert
- * Determination (§164.514(b)(1)) is *supported*, never *rendered* or certified here.
+ * configured policy"**, never "de-identified", and never a claim that the output meets a regulation:
+ * that determination is always the consumer's. Safe Harbor is implemented mechanically; the
+ * §164.514(b)(2)(ii) actual-knowledge condition is the consumer's; Expert Determination
+ * (§164.514(b)(1)) is *supported*, never *rendered* or certified here.
  *
  * The root entry ships the **format-agnostic core**: the policy engine, the five transforms, the
  * 18-category Safe Harbor model, the fail-closed rule, and the value-free manifest: tested against a

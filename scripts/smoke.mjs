@@ -131,6 +131,16 @@ async function run() {
     check(typeof esm[s.fn] === "function", `ESM ${s.name}: missing export ${s.fn}`);
     const cjs = require(dist(s.cjs));
     check(typeof cjs[s.fn] === "function", `CJS ${s.name}: missing export ${s.fn}`);
+    // Every CommonJS export is a writable data property, as a one-file build has it, so a caller's
+    // `vi.spyOn` or `jest.spyOn` can stub it. With `splitting` on, the build re-exports the shared
+    // chunk's bindings as getters unless `plainCjsExports` rewrites them.
+    for (const key of Object.keys(cjs)) {
+      const descriptor = Object.getOwnPropertyDescriptor(cjs, key);
+      check(
+        descriptor !== undefined && "value" in descriptor && descriptor.writable === true,
+        `CJS ${s.name}: export ${key} is not a writable data property`,
+      );
+    }
   }
 
   // 2) Shared-core chunk: a root-created context is honored by the /hl7 adapter (tsup `splitting`).
