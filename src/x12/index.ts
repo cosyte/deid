@@ -55,10 +55,11 @@
  * @module @cosyte/deid/x12
  */
 
-import { parseX12, type X12Interchange } from "@cosyte/x12";
+import { FATAL_CODES as X12_FATAL_CODES, parseX12, type X12Interchange } from "@cosyte/x12";
 
 import { deidentify, type DeidOptions } from "../deidentify.js";
 import { type DeidManifestEntry } from "../manifest.js";
+import { knownCodes, readOrRefuse } from "../peer-error.js";
 import { type UnexaminedResidual } from "../residual.js";
 import { applyX12 } from "./apply.js";
 import { extractX12Loci } from "./extract.js";
@@ -137,6 +138,9 @@ export function deidentifyX12(
  * @param raw - Raw X12 interchange text.
  * @param options - The policy and key context (see {@link deidentifyX12}).
  * @returns The de-identified X12 string and the value-free manifest.
+ * @throws {@link "@cosyte/deid".DeidError} `DEID_INPUT_UNPARSEABLE` when `parseX12` refuses the
+ *   text. Its `X12ParseError` is never passed on, since its `snippet` holds characters of the
+ *   input: the parser's code is on `parserCode`.
  * @example
  * ```ts
  * import { deidentifyX12String } from "@cosyte/deid/x12";
@@ -148,8 +152,14 @@ export function deidentifyX12(
  * ```
  */
 export function deidentifyX12String(raw: string, options: DeidOptions = {}): X12DeidResult {
-  return deidentifyX12(parseX12(raw), options);
+  return deidentifyX12(
+    readOrRefuse("x12", X12_PARSE_CODES, () => parseX12(raw)),
+    options,
+  );
 }
+
+/** Every code an `X12ParseError` can carry. */
+const X12_PARSE_CODES: ReadonlySet<string> = knownCodes(X12_FATAL_CODES);
 
 export {
   PROVIDER_ENTITY_CODES,

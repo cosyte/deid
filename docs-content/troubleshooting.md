@@ -57,6 +57,15 @@ an element's `rawBytes` is read through an accessor, which a spread copy does no
 element through the `Element` constructor from `@cosyte/dicom` instead, passing
 `rawBytes: element.rawBytes` with its other fields.
 
+## A string or byte entry point threw `DEID_INPUT_UNPARSEABLE`
+
+The format's parser refused the input, so there was nothing to de-identify ([`DEID_INPUT_UNPARSEABLE`](./codes-and-categories.md#fatal-codes)).
+The error is a `DeidError`, never the parser's own error class (`DicomParseError`, `Hl7ParseError`,
+`X12ParseError` and the others), because some of those carry raw bytes of the input. Read
+`err.parserCode` for the parser's reason and, from `deidentifyDicomBuffer`, `err.byteOffset` for
+where in your buffer it stopped. To see the parser's full diagnostic, call the parser yourself
+(`parseDicom`, `parseHL7`, ...) on the same input, and treat its `snippet` as patient data.
+
 ## What the manifest is safe to log, and the one thing to know about the locus
 
 Error messages carry **no PHI**: every message this library raises is a fixed sentence, and no value,

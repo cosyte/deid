@@ -46,14 +46,24 @@
  * @module @cosyte/deid/ccda
  */
 
-import { parseCcda, parseSecureXml, resolveLimits, type CcdaDocument } from "@cosyte/ccda";
+import {
+  FATAL_CODES as CCDA_FATAL_CODES,
+  parseCcda,
+  parseSecureXml,
+  resolveLimits,
+  type CcdaDocument,
+} from "@cosyte/ccda";
 
 import { deidentify, type DeidOptions } from "../deidentify.js";
 import { DeidError, FATAL_CODES } from "../codes.js";
 import { type DeidManifestEntry } from "../manifest.js";
+import { knownCodes, readOrRefuse } from "../peer-error.js";
 import { type UnexaminedResidual } from "../residual.js";
 import { applyCcda } from "./apply.js";
 import { extractCcdaLoci } from "./extract.js";
+
+/** Every code a `CcdaParseError` can carry. */
+const CCDA_PARSE_CODES: ReadonlySet<string> = knownCodes(CCDA_FATAL_CODES);
 
 /** The conservative XML declaration prepended when the serialized root carries none. @internal */
 const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>';
@@ -98,7 +108,10 @@ export interface CcdaDeidResult {
  *   transform with no context is a fatal `DEID_NO_KEY`, never an unkeyed fallback.
  * @returns The de-identified document and the value-free manifest.
  * @throws {@link DeidError} `EMPTY_INPUT` when the document carries no serializable `ClinicalDocument`
- *   root; `DEID_NO_KEY` when a keyed transform is required but no key context was supplied.
+ *   root; `DEID_NO_KEY` when a keyed transform is required but no key context was supplied;
+ *   `DEID_INPUT_UNPARSEABLE` when the document's source XML does not pass a re-read under the
+ *   parser's default safety limits (a document parsed with looser `limits` can fail it). The
+ *   parser's own error is never passed on: its code is on `parserCode`.
  * @example
  * ```ts
  * import { parseCcda } from "@cosyte/ccda";
@@ -134,9 +147,11 @@ interface CcdaTransformedXml {
  * local to this call, so it is unreachable once the call returns.
  */
 function transformCcdaXml(source: string, options: DeidOptions): CcdaTransformedXml {
-  const dom = parseSecureXml(source, resolveLimits(undefined), () => {
-    /* de-id re-parses spec-clean source; parse warnings are not part of the de-id contract */
-  });
+  const dom = readOrRefuse("ccda", CCDA_PARSE_CODES, () =>
+    parseSecureXml(source, resolveLimits(undefined), () => {
+      /* de-id re-parses spec-clean source; parse warnings are not part of the de-id contract */
+    }),
+  );
   const root = dom.documentElement;
   /* v8 ignore if -- parseSecureXml refuses a source with no root element (NOT_WELL_FORMED_XML) before it returns, so it never hands back a document without one; kept so a parser that ever did is refused, not walked */
   if (root === null) {

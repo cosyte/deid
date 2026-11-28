@@ -84,11 +84,17 @@
  * @module @cosyte/deid/hl7
  */
 
-import { parseHL7, type Hl7Message } from "@cosyte/hl7";
+import {
+  FATAL_CODES as HL7_FATAL_CODES,
+  parseHL7,
+  WARNING_CODES as HL7_WARNING_CODES,
+  type Hl7Message,
+} from "@cosyte/hl7";
 
 import { DeidError, FATAL_CODES } from "../codes.js";
 import { deidentify, type DeidOptions } from "../deidentify.js";
 import { type DeidManifestEntry } from "../manifest.js";
+import { knownCodes, readOrRefuse } from "../peer-error.js";
 import { type UnexaminedResidual } from "../residual.js";
 import { applyHl7 } from "./apply.js";
 import { extractHl7Loci } from "./extract.js";
@@ -177,7 +183,10 @@ export function deidentifyHl7(msg: Hl7Message, options: DeidOptions = {}): Hl7De
  * @returns The de-identified wire on `hl7`, the transformed message and the value-free manifest.
  * @throws {@link DeidError} `DEID_OUTPUT_INVALID` when the transformed message does not round-trip
  *   through its parser; `DEID_NO_KEY` when a keyed transform is required but no key context was
- *   supplied; `DEID_FORMAT_UNSUPPORTED` when the text holds more than one `MSH` segment. Whatever `parseHL7` throws for text it cannot read is thrown as it is.
+ *   supplied; `DEID_FORMAT_UNSUPPORTED` when the text holds more than one `MSH` segment;
+ *   `DEID_INPUT_UNPARSEABLE` when `parseHL7` refuses the text. Its `Hl7ParseError` is never passed
+ *   on, since its `snippet` holds the first characters of the message: the parser's code is on
+ *   `parserCode`.
  * @example
  * ```ts
  * import { deidentifyHl7String } from "@cosyte/deid/hl7";
@@ -189,8 +198,14 @@ export function deidentifyHl7(msg: Hl7Message, options: DeidOptions = {}): Hl7De
  * ```
  */
 export function deidentifyHl7String(raw: string, options: DeidOptions = {}): Hl7DeidResult {
-  return deidentifyHl7(parseHL7(raw), options);
+  return deidentifyHl7(
+    readOrRefuse("hl7", HL7_PARSE_CODES, () => parseHL7(raw)),
+    options,
+  );
 }
+
+/** Every code an `Hl7ParseError` can carry: a fatal, or an escalated warning. */
+const HL7_PARSE_CODES: ReadonlySet<string> = knownCodes(HL7_FATAL_CODES, HL7_WARNING_CODES);
 
 /**
  * The diagnostic for a parsed message that carries more than one `MSH` segment. Fixed text this

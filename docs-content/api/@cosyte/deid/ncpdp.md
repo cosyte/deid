@@ -524,7 +524,8 @@ The de-identified Telecom string and the value-free manifest.
   document, which on an NCPDP surface is ePrescribing SCRIPT: it is refused before it is parsed,
   so no partial output exists to return; and when the transmission carries more than one
   transaction, or a Patient or Claim segment more than once, which is refused before anything is
-  extracted.
+  extracted; `DEID_INPUT_UNPARSEABLE` when `parseTelecom` refuses the text. Its own error is
+  never passed on: the parser's code is on `parserCode`.
 
 #### Example
 

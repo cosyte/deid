@@ -107,7 +107,12 @@ Redacts through `String(...)` and template interpolation.
 ### DeidError
 
 The error thrown on a [FATAL\_CODES](#fatal_codes) condition. Carries a stable `code`; its `message` is
-safe to log: it **never** contains PHI (no value, no key, no offset).
+safe to log: it **never** contains PHI (no value, no key, no date-shift offset).
+
+It is the only error this library throws. An error raised by a format's parser is never passed on
+and never kept as a `cause`: it becomes a `DeidError` carrying `DEID_INPUT_UNPARSEABLE` (or, for
+the delegated DICOM pass, `DEID_FORMAT_UNSUPPORTED` or `DEID_POLICY_INVALID`), with the parser's
+code in [DeidError.parserCode](#parsercode) when that code is one the parser publishes.
 
 #### Example
 
@@ -131,7 +136,7 @@ try {
 
 ##### Constructor
 
-> **new DeidError**(`code`, `message`): [`DeidError`](#deiderror)
+> **new DeidError**(`code`, `message`, `detail?`): [`DeidError`](#deiderror)
 
 ###### Parameters
 
@@ -147,6 +152,19 @@ The [FatalCode](#fatalcode) classifying this fatal.
 
 A PHI-free explanation safe to log.
 
+###### detail?
+
+The parser's code and the byte offset, when this error stands in for a parser's
+  error. A field left out is not set at all.
+
+###### byteOffset?
+
+`number`
+
+###### parserCode?
+
+`string`
+
 ###### Returns
 
 [`DeidError`](#deiderror)
@@ -157,11 +175,28 @@ A PHI-free explanation safe to log.
 
 #### Properties
 
+##### byteOffset?
+
+> `readonly` `optional` **byteOffset?**: `number`
+
+Where in the caller's own buffer the parser stopped, as a zero-based byte index, when the
+parser counted it from the start of that buffer. Only `deidentifyDicomBuffer` sets it. A
+position, never a value from the input.
+
 ##### code
 
 > `readonly` **code**: [`FatalCode`](#fatalcode)
 
 The stable fatal code.
+
+##### parserCode?
+
+> `readonly` `optional` **parserCode?**: `string`
+
+The code the format's parser threw with, when this error stands in for a parser's error and that
+code is a member of the parser's published code registry (such as `"NOT_DICOM_PART_10"` from
+`@cosyte/dicom` or `"NO_MSH_SEGMENT"` from `@cosyte/hl7`). Absent otherwise. A fixed identifier,
+never a value from the input.
 
 ***
 
@@ -2241,6 +2276,24 @@ The message names the **format** and the parser-surface reason, both fixed text 
 owns. It carries no value read from the document, no key and no offset, and the pass returns no
 transformed document, no manifest and no partial output of any kind. The fatal set is
 additions-only.
+
+##### DEID\_INPUT\_UNPARSEABLE
+
+> `readonly` **DEID\_INPUT\_UNPARSEABLE**: `"DEID_INPUT_UNPARSEABLE"` = `"DEID_INPUT_UNPARSEABLE"`
+
+The format's own parser (the `@cosyte/*` peer an adapter reads through) **refused the input**, so
+there is no document to de-identify. It is thrown by an entry point that takes text or bytes
+(`deidentifyHl7String`, `deidentifyX12String`, `deidentifyTelecomString`, `deidentifyFhirJson`,
+`deidentifyDicomBuffer`) and by `deidentifyCcda`, which re-reads the document's own source XML
+under the parser's default safety limits.
+
+The parser's error is **never passed on**, neither thrown nor kept as a `cause`: some parser
+errors carry raw bytes of the input for debugging (the first characters of a message, or 16
+bytes of a DICOM file as hex), and a de-identifier's error must not carry a value. The
+[DeidError](#deiderror) carries a fixed message naming the format, this code, the parser's own code in
+`parserCode` when that code is a member of the parser's published code registry, and, for DICOM,
+the `byteOffset` into the caller's own buffer when the parser counted it from the start of the
+input. The fatal set is additions-only.
 
 ##### DEID\_KEY\_TOO\_SHORT
 

@@ -871,7 +871,10 @@ The de-identified wire on `hl7`, the transformed message and the value-free mani
 
 DeidError `DEID_OUTPUT_INVALID` when the transformed message does not round-trip
   through its parser; `DEID_NO_KEY` when a keyed transform is required but no key context was
-  supplied; `DEID_FORMAT_UNSUPPORTED` when the text holds more than one `MSH` segment. Whatever `parseHL7` throws for text it cannot read is thrown as it is.
+  supplied; `DEID_FORMAT_UNSUPPORTED` when the text holds more than one `MSH` segment;
+  `DEID_INPUT_UNPARSEABLE` when `parseHL7` refuses the text. Its `Hl7ParseError` is never passed
+  on, since its `snippet` holds the first characters of the message: the parser's code is on
+  `parserCode`.
 
 #### Example
 
