@@ -1545,7 +1545,7 @@ describe.skipIf(ON_WINDOWS)(
     it("reads a header whose MSH-2 is too short for the strict anchor (a detection REGRESSION guard)", () => {
       // `MSH|^|…`: one encoding character. The strict anchor that derives
       // non-default delimiters rejects it; falling back to the HL7 defaults is
-      // what keeps it scanned, and an earlier draft of this slice lost it.
+      // what keeps it scanned, and an earlier draft of this check lost it.
       const root = makeRepo();
       writeFileSync(
         join(root, "test", "fixtures", "short-enc.hl7"),
@@ -2114,7 +2114,7 @@ describe.skipIf(ON_WINDOWS)(
     });
 
     it("...and no ROOT-SCOPED route reaches that path, declaration struck or not", () => {
-      // The state this slice closes, shown with shipped code rather than a rebuilt
+      // The state the fix closes, shown with shipped code rather than a rebuilt
       // variant: `--staged` judges scope with the same `isUnderScanRoot` the walk
       // uses, so with the declaration struck and the manifest STAGED it is still
       // green -- the path is outside every root. All mode reds on the same tree.

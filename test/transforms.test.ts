@@ -1,5 +1,5 @@
 /**
- * Unit tests for the five transforms, including the roadmap's **mandatory** accuracy gates:
+ * Unit tests for the five transforms, including the **mandatory** accuracy gates:
  * ZIP-000 threshold, age-90 aggregation, unsalted-hash reversibility (proving the keyed path is not
  * reversible without the key), and date-shift interval preservation.
  *

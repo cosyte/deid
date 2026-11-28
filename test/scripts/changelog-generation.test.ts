@@ -367,7 +367,7 @@ function shapeViolation(text: string): string | undefined {
  * The header block of the archived half: from its heading down to its first entry section.
  *
  * The heading is located as a WHOLE LINE, not with `indexOf`. A changeset summary may quote it
- * (this slice's own does), and a quoted copy inside a release section sits above the real heading,
+ * (the changeset that added this check does), and a quoted copy inside a release section sits above the real heading,
  * so a substring search would slice a few characters out of generated output and the future-tense
  * guard below would silently stop reading the preamble it exists to protect. A whole-line match
  * cannot collide: `getReleaseLine` prefixes the first line of every summary with `- ` and indents
@@ -425,7 +425,7 @@ describe("the archived history is frozen", () => {
    * WHY A DIGEST AND NOT A SHAPE RULE. Every other case here compares the archive a release
    * PRODUCED against the archive in the working tree, which is exactly the comparison a
    * hand-edit cancels out of: edit the committed file and both sides move together, and the
-   * whole suite stays green while the defect this slice exists to remove walks straight back
+   * whole suite stays green while the defect this check exists to remove walks straight back
    * in. Nothing else in this repository can see that. This is the one assertion whose other
    * side is a constant.
    *

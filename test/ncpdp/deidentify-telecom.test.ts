@@ -122,7 +122,7 @@ describe("NCPDP Telecom structured + fail-closed behavior", () => {
     expect(manifest.some((e) => e.locus === "99/ZZ" && e.disposition === "blocked")).toBe(true);
   });
 
-  it("fails closed on an UNMAPPED identifier field inside a PHI segment (the DEID-5 leak fix)", () => {
+  it("fails closed on an UNMAPPED identifier field inside a PHI segment", () => {
     const { telecom, manifest } = deidentifyTelecomString(loadRaw(), { context: ctx });
     // A Patient e-mail (HN), an alternate patient id (CW), and a Medigap id (2A) are not in the scrub
     // map: before the fix they rode through; now each is blocked.

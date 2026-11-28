@@ -2,7 +2,7 @@ name: Release
 
 # Thin caller of the shared release pipeline: Changesets -> npm publish through npm trusted
 # publishing (OIDC, with provenance; the publish uses no npm token) -> docs artifacts -> GitHub
-# release -> repository_dispatch to cosyte/docs. Uses the DOCS_REPO_DISPATCH_TOKEN and
+# release -> repository_dispatch to the docs site's repository. Uses the DOCS_REPO_DISPATCH_TOKEN and
 # RELEASE_PR_TOKEN secrets (passed via `secrets: inherit`), the second so the "Version Packages"
 # pull request it opens runs its checks. The trusted publisher registered for this package on
 # npmjs.com names this repository, this file (`release.yml`) and the `release` environment, so

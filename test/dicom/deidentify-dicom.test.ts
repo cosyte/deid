@@ -1,5 +1,5 @@
 /**
- * DICOM de-identification adapter tests (`@cosyte/deid/dicom`, roadmap §Phase 6).
+ * DICOM de-identification adapter tests (`@cosyte/deid/dicom`).
  *
  * The two headline gates: the **leak test** (every seeded sentinel is gone from the serialized output,
  * zero survivors) and the **over-scrub test** (clinical/technical values survive byte-identical). Plus:

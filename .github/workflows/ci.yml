@@ -59,13 +59,13 @@ jobs:
   # + require of `dist/index.*`) and cannot see a broken subpath, a missing export, or an HL7 leak.
   #
   # Universal gates from the shared pipeline (typecheck, lint, format, test, coverage, build, attw,
-  # dual ESM/CJS smoke, actionlint) on its default Node matrix, 22, 24 and 26 (ST15: we claim only
+  # dual ESM/CJS smoke, actionlint) on its default Node matrix, 22, 24 and 26 (we claim only
   # the lines CI runs). Repo-specific extra jobs (e.g. an examples smoke, a starter-kit build) are
   # added on top of this caller, never instead of it. This repository's own PHI scanner
   # (scripts/phi-scan.ts, with field-level detection for each format) runs as the shared pipeline's
   # optional PHI-scan step.
   #
-  # Called at a published reference, never `@main` (ST37): a `workflows-*` release of cosyte/.github.
+  # Called at a published reference, never `@main`: a `workflows-*` release of cosyte/.github.
   # Those releases are immutable, so the tag names one commit and cannot be moved, and every caller
   # in this repository moves to the next one together, by hand. A job that calls a reusable workflow
   # cannot carry `timeout-minutes`; the shared jobs set their own.
@@ -141,8 +141,8 @@ jobs:
       - name: Run every example
         run: pnpm examples
 
-  # The house checks on this repository's documents and its catalog entry, from @cosyte/script-utils
-  # (RD1, RD2, PF1): the README against the house skeleton and npm's size limit
+  # The house checks on this repository's documents and its catalog entry, from
+  # @cosyte/script-utils: the README against the house skeleton and npm's size limit
   # (`pnpm check:readme`), the CLAUDE.md card against its spec (`pnpm check:claude-card`), and the
   # package description against the catalog that ships in script-utils (`pnpm check:catalog`), and
   # the script wiring against @cosyte/process (`pnpm check:process`). The last step checks the docs:
