@@ -339,10 +339,13 @@ The de-identified document and the value-free manifest.
 #### Throws
 
 DeidError `EMPTY_INPUT` when the document carries no serializable `ClinicalDocument`
-  root; `DEID_NO_KEY` when a keyed transform is required but no key context was supplied;
-  `DEID_INPUT_UNPARSEABLE` when the document's source XML does not pass a re-read under the
-  parser's default safety limits (a document parsed with looser `limits` can fail it). The
-  parser's own error is never passed on: its code is on `parserCode`.
+  root, or retains no source XML (one built by hand rather than by `parseCcda`); `DEID_NO_KEY`
+  when a keyed transform is required but no key context was supplied; `DEID_INPUT_UNPARSEABLE`
+  when the document's source XML does not pass a re-read under the parser's default safety limits
+  (a document parsed with looser `limits` can fail it); `DEID_OUTPUT_INVALID` when the
+  de-identified XML does not pass the parser's default limits, which a document parsed under
+  those same limits can also fail, since a keyed surrogate (64 characters) can make the output
+  larger than the input. The parser's own error is never passed on: its code is on `parserCode`.
 
 #### Example
 

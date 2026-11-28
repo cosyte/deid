@@ -66,6 +66,11 @@ The error is a `DeidError`, never the parser's own error class (`DicomParseError
 where in your buffer it stopped. To see the parser's full diagnostic, call the parser yourself
 (`parseDicom`, `parseHL7`, ...) on the same input, and treat its `snippet` as patient data.
 
+From `deidentifyCcda`, the code is `DEID_INPUT_UNPARSEABLE` when the document's source XML fails a
+re-read under `@cosyte/ccda`'s default limits, and `DEID_OUTPUT_INVALID` when the de-identified
+output fails it. A document parsed with the default limits can fail the second: a keyed surrogate is
+64 characters, so a document near the 30,000,000-byte cap can grow past it.
+
 ## What the manifest is safe to log, and the one thing to know about the locus
 
 Error messages carry **no PHI**: every message this library raises is a fixed sentence, and no value,

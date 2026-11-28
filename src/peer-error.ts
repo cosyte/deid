@@ -84,3 +84,31 @@ export function readOrRefuse<T>(
     );
   }
 }
+
+/**
+ * Re-read a pass's own output with the format's parser, and refuse with `DEID_OUTPUT_INVALID` if it
+ * throws: the output is never handed back as a document its own parser will not read.
+ *
+ * @param format - The format being read: it picks the fixed label the message names.
+ * @param known - The parser's published codes ({@link knownCodes}).
+ * @param reread - The parse of the pass's output.
+ * @returns What `reread` returns.
+ * @throws {@link DeidError} `DEID_OUTPUT_INVALID` when `reread` throws anything.
+ * @internal
+ */
+export function rereadOrRefuse<T>(
+  format: PeerFormat,
+  known: ReadonlySet<string>,
+  reread: () => T,
+): T {
+  try {
+    return reread();
+  } catch (err) {
+    throw new DeidError(
+      FATAL_CODES.DEID_OUTPUT_INVALID,
+      `the ${PARSER_LABELS[format]} parser refused the de-identified output, so no document is ` +
+        "returned; the parser's own error is not passed on, because it can carry bytes of the document",
+      { parserCode: parserCodeOf(err, known) },
+    );
+  }
+}

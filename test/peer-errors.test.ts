@@ -15,17 +15,23 @@ import { Buffer } from "node:buffer";
 import { inspect } from "node:util";
 
 import { describe, expect, it } from "vitest";
-import { parseCcda } from "@cosyte/ccda";
+import { CcdaDocument, DEFAULT_LIMITS, parseCcda } from "@cosyte/ccda";
 import { Dataset, DicomParseError, OFFSET_FRAMES } from "@cosyte/dicom";
 
-import { DeidError, FATAL_CODES } from "../src/index.js";
+import {
+  createDeidContext,
+  defineDeidPolicy,
+  DeidError,
+  FATAL_CODES,
+  SAFE_HARBOR_CATEGORIES,
+} from "../src/index.js";
 import { deidentifyCcda } from "../src/ccda/index.js";
 import { deidentifyDicom, deidentifyDicomBuffer } from "../src/dicom/index.js";
 import { deidentifyFhirJson } from "../src/fhir/index.js";
 import { deidentifyHl7String } from "../src/hl7/index.js";
 import { deidentifyTelecomString } from "../src/ncpdp/index.js";
 import { deidentifyX12String } from "../src/x12/index.js";
-import { knownCodes, parserCodeOf, readOrRefuse } from "../src/peer-error.js";
+import { knownCodes, parserCodeOf, readOrRefuse, rereadOrRefuse } from "../src/peer-error.js";
 import { delegateOrRefuse, dicomInputOffset } from "../src/dicom/peer-errors.js";
 import { buildDicom } from "./dicom/helpers/build-dicom.js";
 import { buildPhiDataset, pad, TS_EXPLICIT_LE } from "./dicom/helpers/fixtures.js";
@@ -243,6 +249,73 @@ describe("deidentifyCcda, on a document its own re-read refuses", () => {
     expectRefusal(
       thrown(() => deidentifyCcda(doc)),
       { code: UNPARSEABLE, parserCode: "ELEMENT_DEPTH_LIMIT_EXCEEDED", label: "C-CDA" },
+    );
+  });
+});
+
+describe("deidentifyCcda, on output its parser refuses", () => {
+  it(
+    "refuses output that a keyed surrogate grew past the size cap the input was under",
+    { timeout: 60_000 },
+    () => {
+      // Thousands of one-character record numbers, each replaced by a 64-character surrogate, beside
+      // a comment that brings the input just under the parser's default byte cap.
+      const ids = `<id root="2.16.840.1.113883.19.5" extension="${FAMILY.slice(0, 1)}"/>`.repeat(
+        30_000,
+      );
+      const head = `<?xml version="1.0" encoding="UTF-8"?><ClinicalDocument xmlns="urn:hl7-org:v3"><recordTarget><patientRole>${ids}</patientRole></recordTarget><!--${PLANTED}`;
+      const tail = "--></ClinicalDocument>";
+      const fill = DEFAULT_LIMITS.maxInputBytes - 600_000 - head.length - tail.length;
+      const xml = head + "x".repeat(fill) + tail;
+      expect(xml.length).toBeLessThan(DEFAULT_LIMITS.maxInputBytes);
+      const policy = defineDeidPolicy({
+        name: "keyed",
+        transforms: { [SAFE_HARBOR_CATEGORIES.MRN]: "pseudonymize" },
+      });
+      const context = createDeidContext({ key: "peer-error-test-key-synthetic-01" });
+      const err = thrown(() => deidentifyCcda(parseCcda(xml), { policy, context }));
+      expectRefusal(err, {
+        code: FATAL_CODES.DEID_OUTPUT_INVALID,
+        parserCode: "INPUT_SIZE_LIMIT_EXCEEDED",
+        label: "C-CDA",
+      });
+    },
+  );
+
+  it("refuses a document built by hand, which retains no source XML", () => {
+    const parsed = parseCcda(
+      '<?xml version="1.0" encoding="UTF-8"?><ClinicalDocument xmlns="urn:hl7-org:v3"/>',
+    );
+    // Every field the parser set, and no source XML: the spread does not copy the private one.
+    const fields: object = { ...parsed };
+    const handBuilt = new CcdaDocument(fields as ConstructorParameters<typeof CcdaDocument>[0]);
+    expect(() => handBuilt.toString()).toThrow();
+    for (const doc of [handBuilt, null as unknown as CcdaDocument]) {
+      expectRefusal(
+        thrown(() => deidentifyCcda(doc)),
+        { code: FATAL_CODES.EMPTY_INPUT, label: "parseCcda" },
+      );
+    }
+  });
+});
+
+describe("the output re-read", () => {
+  it("returns what the re-read returns, and refuses with no parser code for an unknown one", () => {
+    const known = knownCodes({ A_CODE: "A_CODE" });
+    expect(rereadOrRefuse("ccda", known, () => 7)).toBe(7);
+    const err = thrown(() =>
+      rereadOrRefuse("ccda", known, () => {
+        throw Object.assign(new Error(PLANTED), { code: "A_CODE" });
+      }),
+    );
+    expectRefusal(err, {
+      code: FATAL_CODES.DEID_OUTPUT_INVALID,
+      parserCode: "A_CODE",
+      label: "C-CDA",
+    });
+    expect((err as DeidError).message).toBe(
+      "the C-CDA parser refused the de-identified output, so no document is returned; the parser's " +
+        "own error is not passed on, because it can carry bytes of the document",
     );
   });
 });
