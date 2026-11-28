@@ -215,7 +215,7 @@
     "@changesets/cli": "2.31.0",
     "@cosyte/bench": "^0.1.1",
     "@cosyte/ccda": "^0.1.11",
-    "@cosyte/dicom": "^0.1.13",
+    "@cosyte/dicom": "^0.1.17",
     "@cosyte/eslint-config": "^0.1.4",
     "@cosyte/fhir": "^0.1.13",
     "@cosyte/hl7": "^0.1.12",
