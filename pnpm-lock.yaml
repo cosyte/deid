@@ -1,7 +1,7 @@
 lockfileVersion: '9.0'
 
 settings:
-  autoInstallPeers: false
+  autoInstallPeers: true
   excludeLinksFromLockfile: false
 
 overrides:
@@ -28,8 +28,8 @@ importers:
         specifier: ^0.1.11
         version: 0.1.11(fast-check@4.10.2)
       '@cosyte/dicom':
-        specifier: ^0.1.13
-        version: 0.1.13
+        specifier: ^0.1.17
+        version: 0.1.17(fast-check@4.10.2)
       '@cosyte/eslint-config':
         specifier: ^0.1.4
         version: 0.1.4(eslint@10.14.0)(typescript@5.9.3)
@@ -419,9 +419,14 @@ packages:
       fast-check:
         optional: true
 
-  '@cosyte/dicom@0.1.13':
-    resolution: {integrity: sha512-5AwnJc6Ps0r2/qz7ohrfj3i+xQ/ACuo3yWWvdksQMowMqWvOHezG3tJCMjUw5Ax6OfSrq4odfd7wfxDbo1x2fA==}
+  '@cosyte/dicom@0.1.17':
+    resolution: {integrity: sha512-oC+YcYAHlXk6rsauw1I+at0Wum3GHg7TtidVuAE252s5bmPv0AYCIxMjWic0vaALLpR40qCeA5iQxc3D15DbJw==}
     engines: {node: '>=22.0.0'}
+    peerDependencies:
+      fast-check: ^4.0.0
+    peerDependenciesMeta:
+      fast-check:
+        optional: true
 
   '@cosyte/eslint-config@0.1.4':
     resolution: {integrity: sha512-o3qNe5RY+iRtA//OD3pokJmZ6lyQnr2FBZeWy6hhc9z39IpW3wINE5WHyqUuWfpzZOOy61s2zR5nIh4+ld061w==}
@@ -3313,7 +3318,9 @@ snapshots:
     optionalDependencies:
       fast-check: 4.10.2
 
-  '@cosyte/dicom@0.1.13': {}
+  '@cosyte/dicom@0.1.17(fast-check@4.10.2)':
+    optionalDependencies:
+      fast-check: 4.10.2
 
   '@cosyte/eslint-config@0.1.4(eslint@10.14.0)(typescript@5.9.3)':
     dependencies:

@@ -35,7 +35,7 @@
  *      (OBX-5 / NTE-3 narrative), C-CDA narrative `<text>` blocks and `<id>`
  *      extensions, X12 free-text / retained-segment residuals, NCPDP SCRIPT (XML,
  *      de-id deferred), and FHIR / DICOM have NO structured detector yet: add one
- *      with each format's phase (roadmap §7, the eventual union scanner). Add
+ *      with each format's adapter, and eventually in one shared scanner. Add
  *      positive tests proving each new detector CATCHES real names / DOBs / ids.
  *
  *   ⚠  AND THE GAPS THAT ARE ABOUT THE *CONTAINER*, NOT THE FORMAT. Every detector
@@ -1593,7 +1593,7 @@ function scanHl7Structured(
 }
 
 // ---------------------------------------------------------------------------
-// C-CDA structured, header-element PHI detection (the deid-specific gate, DEID-3)
+// C-CDA structured, header-element PHI detection (the deid-specific gate)
 // ---------------------------------------------------------------------------
 
 // C-CDA header person-PHI elements whose *text* must be a declared-synthetic token. Scoped to the
@@ -1657,7 +1657,7 @@ function scanCcdaStructured(path: string, content: string, allow: AllowList, hit
 }
 
 // ---------------------------------------------------------------------------
-// X12 005010 structured, element-level PHI detection (the deid-specific gate, DEID-5)
+// X12 005010 structured, element-level PHI detection (the deid-specific gate)
 // ---------------------------------------------------------------------------
 
 // X12 NM1-01 entity codes whose NM1-03..04 name + NM1-09 id are the covered individual's PHI. Mirrors
@@ -1826,7 +1826,7 @@ function scanX12Segment(
 }
 
 // ---------------------------------------------------------------------------
-// NCPDP Telecom structured, field-level PHI detection (the deid-specific gate, DEID-5)
+// NCPDP Telecom structured, field-level PHI detection (the deid-specific gate)
 // ---------------------------------------------------------------------------
 
 // NCPDP Telecom 2-character field ids that carry patient / cardholder / prescriber PHI. Field ids are
@@ -2034,22 +2034,22 @@ function scanViews(
   //
   // NOTE: free-text narrative (OBX-5 / NTE-3) is NOT structurally checkable and is covered only by the
   // floor above (SSN/email) plus the synthetic-fixture discipline; per-format C-CDA/FHIR/X12/NCPDP/DICOM
-  // detectors land with their phases (roadmap §7, the eventual union scanner).
+  // detectors land with each format's adapter, and eventually in one shared scanner.
   scanHl7Structured(target.path, text, allow, hits, literalView);
 
-  // The deid-specific C-CDA gate (DEID-3): structured, header-element PHI detection. Runs on any CDA R2
+  // The deid-specific C-CDA gate: structured, header-element PHI detection. Runs on any CDA R2
   // document (HL7 v3 namespace) among src JSDoc snippets and test/fixtures: checks every header
   // person-name / address-part element and birthTime against the synthetic allow-list. A real name /
   // DOB in a C-CDA header is a hard hit. (Narrative body text and ids are the known gaps, covered by
-  // the floor + synthetic discipline, per the union-scanner roadmap.)
+  // the floor + synthetic discipline, until one shared scanner covers them.)
   scanCcdaStructured(target.path, text, allow, hits);
 
-  // The deid-specific X12 gate (DEID-5): structured, element-level PHI detection. Runs on any X12
+  // The deid-specific X12 gate: structured, element-level PHI detection. Runs on any X12
   // interchange (106-byte ISA head): checks the patient-entity NM1 name/id, DMG DOB, and PHI-qualified
   // REF value against the synthetic allow-list. Provider-entity NM1 names are retained and not checked.
   scanX12Structured(target.path, text, allow, hits);
 
-  // The deid-specific NCPDP Telecom gate (DEID-5): structured, field-id PHI detection. Runs on any
+  // The deid-specific NCPDP Telecom gate: structured, field-id PHI detection. Runs on any
   // control-char-framed Telecom transmission: checks each patient / cardholder / prescriber PHI field
   // value against the synthetic allow-list. (SCRIPT XML de-id is deferred, see src/ncpdp/index.ts.)
   scanTelecomStructured(target.path, text, allow, hits);
