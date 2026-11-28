@@ -34,6 +34,10 @@ export default cosyteTsup({
   // closed), but it broke the documented "one context, any subpath" DX. Splitting shares the single
   // registry across all seven entries. (tsup implements splitting for BOTH the esm and cjs outputs.)
   splitting: true,
+  // With splitting on, each CommonJS entry would re-export the shared chunk's bindings as getters
+  // that cannot be redefined, so `vi.spyOn` and `jest.spyOn` threw on them. This rewrites them as
+  // the writable data properties a one-file build has.
+  plainCjsExports: true,
   external: [
     "@cosyte/hl7",
     "@cosyte/ccda",
