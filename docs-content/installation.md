@@ -23,7 +23,7 @@ configuration.
 ## Install
 
 ```bash
-npm install @cosyte/deid
+npm install --save-exact @cosyte/deid
 ```
 
 ## Install the parser for each format you transform
@@ -46,7 +46,7 @@ admits every later 0.1 release. If npm reports a peer conflict, update the parse
 line, for example `npm install @cosyte/hl7@^0.1.8`.
 
 ```bash
-npm install @cosyte/deid @cosyte/hl7
+npm install --save-exact @cosyte/deid @cosyte/hl7
 ```
 
 ## Smoke test

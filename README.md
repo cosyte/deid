@@ -38,8 +38,8 @@ but **inverts the reflex**: where a parser is liberal on input, a de-identifier 
 
 ## Status
 
-The 0.2 line, published on npm. Below 1.0, a breaking change raises the minor version
-and the changelog says what broke. This release ships the **format-agnostic core** plus six format
+The 0.2 line, published on npm. Every release is a patch, a breaking one included, and its
+changelog entry says what a caller must change, so pin an exact version. This release ships the **format-agnostic core** plus six format
 bindings: the **HL7 v2 adapter** (`@cosyte/deid/hl7`), the **C-CDA adapter**
 (`@cosyte/deid/ccda`), the **FHIR R4 adapter** (`@cosyte/deid/fhir`), the **X12 EDI adapter**
 (`@cosyte/deid/x12`), the **NCPDP Telecom adapter** (`@cosyte/deid/ncpdp`), and the **DICOM
@@ -53,7 +53,7 @@ partial pass.
 ## Install
 
 ```bash
-npm install @cosyte/deid
+npm install --save-exact @cosyte/deid
 ```
 
 Node.js 22 or later, tested on 22, 24, and 26.
