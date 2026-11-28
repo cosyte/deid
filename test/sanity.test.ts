@@ -24,7 +24,7 @@ describe("toolchain sanity", () => {
 
   it("package exports VERSION matching package.json", () => {
     // Compared against package.json, never a hardcoded literal. `changeset version` bumps
-    // package.json alone, so a release that skipped `scripts/sync-version.mjs` (wired into the
+    // package.json alone, so a release that skipped `cosyte-process sync-version` (wired into the
     // `version` script) would publish a VERSION export that lies about the release. That is exactly
     // how 0.0.6 shipped exporting "0.0.0" - verified in the released tarball - while the two
     // shape-only assertions below stayed green throughout, which is why they were never enough.

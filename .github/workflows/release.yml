@@ -33,11 +33,17 @@ jobs:
       contents: write # create tags / the GitHub release
       id-token: write # npm provenance
       pull-requests: write # open the "Version Packages" PR
-    uses: cosyte/.github/.github/workflows/release.yml@c0db8d8e5927269820de4401b3b5ad6141854b76 # workflows-2026-11-08-c0db8d8e5927
+    uses: cosyte/.github/.github/workflows/release.yml@ee3e8abed80294c3bb6bfcb4a6e54330be2df8b1 # workflows-2026-11-28-ee3e8abed802
     with:
       package-name: "@cosyte/deid"
       # Fills the "Current numbers" section of docs-content/performance.md from the Bench run on the
       # release commit, in this checkout only, then packs the docs artifacts as `pnpm pack:docs` does
       # (scripts/performance-numbers.ts). It never fails the release over a missing number.
       pack-docs-cmd: "pnpm pack:docs:release"
+      # Before the publish, pack the package and check the tarball: every declared file and
+      # `exports` entry is in it, it installs into a clean directory, and each entry point loads.
+      run-package-checks: true
+      # Before the publish, run every `ts` and `js` sample under docs-content/ against that packed
+      # tarball, installed into a clean directory with the optional peers it names.
+      run-tarball-samples: true
     secrets: inherit

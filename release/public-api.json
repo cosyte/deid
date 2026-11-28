@@ -674,7 +674,7 @@
     {
       "name": "deidentify",
       "kind": "function",
-      "type": "(model: { readonly loci?: readonly GenericLocus[]; }, options: DeidOptions) => DeidResult",
+      "type": "(model: { readonly loci?: readonly GenericLocus[]; }, options?: DeidOptions) => DeidResult",
       "members": []
     },
     {

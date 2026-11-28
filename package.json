@@ -42,6 +42,7 @@
       "js-yaml@>=4.0.0 <4.3.2": "4.3.2",
       "js-yaml@>=3.0.0 <3.15.2": "3.15.2",
       "minimatch@>=10.0.0 <11.0.1": "11.0.1",
+      "qs@>=6.7.0 <6.16.1": "6.16.1",
       "typedoc>minimatch": "10.2.6"
     }
   },
@@ -121,10 +122,33 @@
     },
     "./package.json": "./package.json"
   },
+  "typesVersions": {
+    "*": {
+      "hl7": [
+        "./dist/hl7/index.d.ts"
+      ],
+      "ccda": [
+        "./dist/ccda/index.d.ts"
+      ],
+      "fhir": [
+        "./dist/fhir/index.d.ts"
+      ],
+      "x12": [
+        "./dist/x12/index.d.ts"
+      ],
+      "ncpdp": [
+        "./dist/ncpdp/index.d.ts"
+      ],
+      "dicom": [
+        "./dist/dicom/index.d.ts"
+      ]
+    }
+  },
   "files": [
     "dist",
     "README.md",
     "LICENSE",
+    "TRADEMARKS.md",
     "CHANGELOG.md"
   ],
   "peerDependencies": {
@@ -203,7 +227,7 @@
     "smoke": "node scripts/smoke.mjs",
     "attw": "cosyte-attw",
     "api-surface": "cosyte-api-surface",
-    "version": "changeset version && node scripts/sync-version.mjs && cosyte-docs-reference && cosyte-process format",
+    "version": "changeset version && cosyte-process sync-version && cosyte-docs-reference && cosyte-process format",
     "release": "changeset publish",
     "prepublishOnly": "pnpm clean && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm attw",
     "prepare": "command -v simple-git-hooks >/dev/null 2>&1 && simple-git-hooks 1>&2 || true"
@@ -216,7 +240,7 @@
     "@changesets/cli": "2.31.0",
     "@cosyte/bench": "^0.1.1",
     "@cosyte/ccda": "^0.1.11",
-    "@cosyte/dicom": "^0.1.13",
+    "@cosyte/dicom": "^0.1.17",
     "@cosyte/eslint-config": "^0.1.4",
     "@cosyte/fhir": "^0.1.13",
     "@cosyte/hl7": "^0.1.12",
@@ -226,7 +250,7 @@
     "@cosyte/script-utils": "^0.1.16",
     "@cosyte/test-utils": "^0.1.5",
     "@cosyte/tsconfig": "^0.1.2",
-    "@cosyte/tsup-config": "^0.1.3",
+    "@cosyte/tsup-config": "^0.1.5",
     "@cosyte/vitest-config": "^0.1.6",
     "@cosyte/x12": "^0.1.13",
     "@stryker-mutator/core": "10.1.1",
