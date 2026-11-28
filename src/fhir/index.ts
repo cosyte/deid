@@ -134,10 +134,17 @@
  * @module @cosyte/deid/fhir
  */
 
-import { parseResource, serializeResource, type FhirComplex, type FhirIssue } from "@cosyte/fhir";
+import {
+  FATAL_CODES as FHIR_FATAL_CODES,
+  parseResource,
+  serializeResource,
+  type FhirComplex,
+  type FhirIssue,
+} from "@cosyte/fhir";
 
 import { deidentify, type DeidOptions } from "../deidentify.js";
 import { type DeidManifestEntry } from "../manifest.js";
+import { knownCodes, readOrRefuse } from "../peer-error.js";
 import { type UnexaminedResidual } from "../residual.js";
 import { applyFhir } from "./apply.js";
 import { type FhirEmbeddedContentKind } from "./embedded-content.js";
@@ -285,6 +292,8 @@ export function deidentifyFhir(
  * @param json - Raw FHIR JSON text.
  * @param options - The policy and key context (see {@link deidentifyFhir}).
  * @returns The transformed resource, its serialized JSON, and the value-free manifest.
+ * @throws {@link "@cosyte/deid".DeidError} `DEID_INPUT_UNPARSEABLE` when `parseResource` refuses
+ *   the text. Its own error is never passed on: the parser's code is on `parserCode`.
  * @example
  * ```ts
  * import { deidentifyFhirJson } from "@cosyte/deid/fhir";
@@ -299,10 +308,13 @@ export function deidentifyFhirJson(
   json: string,
   options: FhirDeidOptions = {},
 ): FhirDeidResult & { readonly json: string } {
-  const { resource, issues } = parseResource(json);
+  const { resource, issues } = readOrRefuse("fhir", FHIR_PARSE_CODES, () => parseResource(json));
   const result = deidentifyFhir(resource, { ...options, parseIssues: issues });
   return { ...result, json: serializeResource(result.document) };
 }
+
+/** Every code a `FhirCodecError` can carry. */
+const FHIR_PARSE_CODES: ReadonlySet<string> = knownCodes(FHIR_FATAL_CODES);
 
 export {
   PERSON_RESOURCE_TYPES,

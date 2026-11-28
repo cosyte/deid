@@ -46,14 +46,24 @@
  * @module @cosyte/deid/ccda
  */
 
-import { parseCcda, parseSecureXml, resolveLimits, type CcdaDocument } from "@cosyte/ccda";
+import {
+  FATAL_CODES as CCDA_FATAL_CODES,
+  parseCcda,
+  parseSecureXml,
+  resolveLimits,
+  type CcdaDocument,
+} from "@cosyte/ccda";
 
 import { deidentify, type DeidOptions } from "../deidentify.js";
 import { DeidError, FATAL_CODES } from "../codes.js";
 import { type DeidManifestEntry } from "../manifest.js";
+import { knownCodes, readOrRefuse, rereadOrRefuse } from "../peer-error.js";
 import { type UnexaminedResidual } from "../residual.js";
 import { applyCcda } from "./apply.js";
 import { extractCcdaLoci } from "./extract.js";
+
+/** Every code a `CcdaParseError` can carry. */
+const CCDA_PARSE_CODES: ReadonlySet<string> = knownCodes(CCDA_FATAL_CODES);
 
 /** The conservative XML declaration prepended when the serialized root carries none. @internal */
 const XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8"?>';
@@ -98,7 +108,17 @@ export interface CcdaDeidResult {
  *   transform with no context is a fatal `DEID_NO_KEY`, never an unkeyed fallback.
  * @returns The de-identified document and the value-free manifest.
  * @throws {@link DeidError} `EMPTY_INPUT` when the document carries no serializable `ClinicalDocument`
- *   root; `DEID_NO_KEY` when a keyed transform is required but no key context was supplied.
+ *   root, retains no source XML (one built by hand rather than by `parseCcda`), or is `null` or
+ *   `undefined`. Any other value is read through its own `toString()`: one that does not yield
+ *   well-formed C-CDA XML, such as a plain object, is `DEID_INPUT_UNPARSEABLE`; `DEID_NO_KEY`
+ *   when a keyed transform is required but no key context was supplied; `DEID_INPUT_UNPARSEABLE`
+ *   when the document's source XML does not pass a re-read under the parser's default safety limits
+ *   (a document parsed with looser `limits` can fail it, and so can one parsed with the default
+ *   limits that lies near the byte cap, since `toString()` re-serializes it and escaping can make the
+ *   text longer); `DEID_OUTPUT_INVALID` when the
+ *   de-identified XML does not pass the parser's default limits, which a document parsed under
+ *   those same limits can also fail, since a keyed surrogate (64 characters) can make the output
+ *   larger than the input. The parser's own error is never passed on: its code is on `parserCode`.
  * @example
  * ```ts
  * import { parseCcda } from "@cosyte/ccda";
@@ -113,13 +133,33 @@ export interface CcdaDeidResult {
  */
 export function deidentifyCcda(doc: CcdaDocument, options: DeidOptions = {}): CcdaDeidResult {
   // The parser retains the source XML; re-parsing it yields a fresh DOM independent of the caller's
-  // model, so nothing the caller holds is ever mutated. `toString()` throws only for a hand-constructed
-  // document (never one from parseCcda): a documented, acceptable precondition.
-  const { xml, manifest, unexaminedResiduals } = transformCcdaXml(doc.toString(), options);
+  // model, so nothing the caller holds is ever mutated.
+  const { xml, manifest, unexaminedResiduals } = transformCcdaXml(sourceOf(doc), options);
   // The tree the pass edited was built and dropped inside `transformCcdaXml`, so nothing here holds
   // it while the parser reads the output: it can be collected during that second parse rather than
-  // after it.
-  return { document: parseCcda(xml), manifest, unexaminedResiduals };
+  // after it. The output can be larger than the input (a keyed surrogate is 64 characters), so it can
+  // pass the parser's size cap that the input was under: that is refused, never thrown raw.
+  const document = rereadOrRefuse("ccda", CCDA_PARSE_CODES, () => parseCcda(xml));
+  return { document, manifest, unexaminedResiduals };
+}
+
+/** The refusal for a document that retains no source XML. Fixed text this library owns. */
+const NO_SOURCE_MESSAGE =
+  "de-identify requires a C-CDA document produced by parseCcda, which retains its source XML; " +
+  "this one has none to read";
+
+/**
+ * The source XML a document retains. `CcdaDocument.toString()` throws a bare `Error` for a document
+ * built by hand rather than by `parseCcda`, and `null` or `undefined` has no such method at all: both
+ * are refused with this library's own error, carrying no text of the peer's. Any other value is read
+ * through its own `toString()`, and the re-read that follows refuses what is not C-CDA XML.
+ */
+function sourceOf(doc: CcdaDocument): string {
+  try {
+    return doc.toString();
+  } catch {
+    throw new DeidError(FATAL_CODES.EMPTY_INPUT, NO_SOURCE_MESSAGE);
+  }
 }
 
 /** What {@link transformCcdaXml} hands back: the transformed XML and what the pass recorded. */
@@ -134,9 +174,11 @@ interface CcdaTransformedXml {
  * local to this call, so it is unreachable once the call returns.
  */
 function transformCcdaXml(source: string, options: DeidOptions): CcdaTransformedXml {
-  const dom = parseSecureXml(source, resolveLimits(undefined), () => {
-    /* de-id re-parses spec-clean source; parse warnings are not part of the de-id contract */
-  });
+  const dom = readOrRefuse("ccda", CCDA_PARSE_CODES, () =>
+    parseSecureXml(source, resolveLimits(undefined), () => {
+      /* de-id re-parses spec-clean source; parse warnings are not part of the de-id contract */
+    }),
+  );
   const root = dom.documentElement;
   /* v8 ignore if -- parseSecureXml refuses a source with no root element (NOT_WELL_FORMED_XML) before it returns, so it never hands back a document without one; kept so a parser that ever did is refused, not walked */
   if (root === null) {

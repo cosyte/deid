@@ -51,10 +51,11 @@
  * @module @cosyte/deid/ncpdp
  */
 
-import { parseTelecom, type TelecomTransaction } from "@cosyte/ncpdp/telecom";
+import { parseTelecom, TELECOM_FATAL_CODES, type TelecomTransaction } from "@cosyte/ncpdp/telecom";
 
 import { deidentify, type DeidOptions } from "../deidentify.js";
 import { type DeidManifestEntry } from "../manifest.js";
+import { knownCodes, readOrRefuse } from "../peer-error.js";
 import { type UnexaminedResidual } from "../residual.js";
 import { applyTelecom } from "./apply.js";
 import { extractTelecomLoci } from "./extract.js";
@@ -147,7 +148,8 @@ export function deidentifyTelecom(
  *   document, which on an NCPDP surface is ePrescribing SCRIPT: it is refused before it is parsed,
  *   so no partial output exists to return; and when the transmission carries more than one
  *   transaction, or a Patient or Claim segment more than once, which is refused before anything is
- *   extracted.
+ *   extracted; `DEID_INPUT_UNPARSEABLE` when `parseTelecom` refuses the text. Its own error is
+ *   never passed on: the parser's code is on `parserCode`.
  * @example
  * ```ts
  * import { deidentifyTelecomString } from "@cosyte/deid/ncpdp";
@@ -162,8 +164,14 @@ export function deidentifyTelecomString(raw: string, options: DeidOptions = {}):
   // Refuse before `parseTelecom` sees the bytes: a refusal that ran after a parse would already have
   // read the document it declines to handle.
   assertNotScriptText(raw);
-  return deidentifyTelecom(parseTelecom(raw), options);
+  return deidentifyTelecom(
+    readOrRefuse("ncpdp", TELECOM_PARSE_CODES, () => parseTelecom(raw)),
+    options,
+  );
 }
+
+/** Every code an `NcpdpTelecomParseError` can carry. */
+const TELECOM_PARSE_CODES: ReadonlySet<string> = knownCodes(TELECOM_FATAL_CODES);
 
 export {
   TELECOM_LOCUS_MAP,

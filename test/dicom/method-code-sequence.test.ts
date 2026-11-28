@@ -248,8 +248,9 @@ describe("fail closed: a declaration this run cannot verify returns nothing at a
     }
     // Nothing is returned, so no coded profile claim is made over a document that was never read.
     expect(returned).toBeUndefined();
-    expect(thrown).toBeInstanceOf(Error);
-    expect(thrown).not.toBeInstanceOf(DeidError);
+    // The parser's refusal, never the declaration check's: the read failed before anything was built.
+    expect(thrown).toBeInstanceOf(DeidError);
+    expect((thrown as DeidError).code).toBe(FATAL_CODES.DEID_INPUT_UNPARSEABLE);
   });
 });
 

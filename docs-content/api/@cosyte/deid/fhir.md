@@ -890,6 +890,11 @@ The policy and key context (see [deidentifyFhir](#deidentifyfhir)).
 
 The transformed resource, its serialized JSON, and the value-free manifest.
 
+#### Throws
+
+["@cosyte/deid".DeidError](../deid.md#deiderror) `DEID_INPUT_UNPARSEABLE` when `parseResource` refuses
+  the text. Its own error is never passed on: the parser's code is on `parserCode`.
+
 #### Example
 
 ```ts

@@ -339,7 +339,17 @@ The de-identified document and the value-free manifest.
 #### Throws
 
 DeidError `EMPTY_INPUT` when the document carries no serializable `ClinicalDocument`
-  root; `DEID_NO_KEY` when a keyed transform is required but no key context was supplied.
+  root, retains no source XML (one built by hand rather than by `parseCcda`), or is `null` or
+  `undefined`. Any other value is read through its own `toString()`: one that does not yield
+  well-formed C-CDA XML, such as a plain object, is `DEID_INPUT_UNPARSEABLE`; `DEID_NO_KEY`
+  when a keyed transform is required but no key context was supplied; `DEID_INPUT_UNPARSEABLE`
+  when the document's source XML does not pass a re-read under the parser's default safety limits
+  (a document parsed with looser `limits` can fail it, and so can one parsed with the default
+  limits that lies near the byte cap, since `toString()` re-serializes it and escaping can make the
+  text longer); `DEID_OUTPUT_INVALID` when the
+  de-identified XML does not pass the parser's default limits, which a document parsed under
+  those same limits can also fail, since a keyed surrogate (64 characters) can make the output
+  larger than the input. The parser's own error is never passed on: its code is on `parserCode`.
 
 #### Example
 

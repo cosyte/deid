@@ -702,6 +702,12 @@ DeidError `DEID_DECLARATION_UNNAMEABLE` when a profile or an Annex E option in p
 DeidError `DEID_OUTPUT_INVALID` when the coded declaration cannot be read back out of
   this run's own serialized output, so the pass cannot vouch for what a downstream reader will see.
 
+#### Throws
+
+DeidError `DEID_FORMAT_UNSUPPORTED` when `@cosyte/dicom`'s Annex E pass refuses the
+  dataset (an object under a JPIP Referenced Transfer Syntax), and `DEID_POLICY_INVALID` when it
+  refuses the `uidRoot`. Its own error is never passed on; its code is on `parserCode`.
+
 #### Example
 
 ```ts
@@ -751,7 +757,14 @@ The de-identified Part 10 bytes and the value-free audit.
 
 #### Throws
 
-DeidError `DEID_POLICY_INVALID` as [deidentifyDicom](#deidentifydicom) does.
+DeidError `DEID_INPUT_UNPARSEABLE` when `parseDicom` refuses the bytes. Its
+  `DicomParseError` is never passed on, since its `snippet` holds raw bytes of the file: the
+  `DeidError` carries the parser's code on `parserCode` and, when the parser counted it from the
+  start of the buffer, the `byteOffset`.
+
+#### Throws
+
+DeidError Every code [deidentifyDicom](#deidentifydicom) throws, for the same reasons.
 
 #### Example
 

@@ -68,6 +68,7 @@ import {
   removeBreedRegistration,
 } from "./breed-registration.js";
 import { removeCleanedSequences } from "./cleaned-sequences.js";
+import { DICOM_PARSE_CODES, delegateOrRefuse, dicomInputOffset } from "./peer-errors.js";
 import { resolveDicomOptions } from "./policy-map.js";
 import type {
   DicomBufferDeidResult,
@@ -76,6 +77,7 @@ import type {
   DicomDeidWarning,
 } from "./types.js";
 import { resolveUidReferentialIntegrity } from "./uid-scope.js";
+import { readOrRefuse } from "../peer-error.js";
 
 /**
  * Run the pass once: delegate Annex E, attach the coded declaration, and verify that this run's own
@@ -121,12 +123,14 @@ function runDicomPass(
   assertValueBytes(dataset);
   const inputCarriedMethodCodes = dataset.has(TAG_DEIDENTIFICATION_METHOD_CODE_SEQUENCE);
 
-  const delegated = dicomDeidentify(dataset, {
+  const delegateOptions: Parameters<typeof dicomDeidentify>[1] = {
     retain: resolved.retain,
     deidentificationMethod: resolved.deidentificationMethod,
     ...(resolved.uidRoot !== undefined ? { uidRoot: resolved.uidRoot } : {}),
     ...(resolved.uidMap !== undefined ? { uidMap: resolved.uidMap } : {}),
-  });
+  };
+  // The peer's own error is never passed on: its message can repeat an option the caller passed.
+  const delegated = delegateOrRefuse(() => dicomDeidentify(dataset, delegateOptions));
   // A sequence the pass cleaned still holds its items, free-text Code Meaning included: it is dropped
   // when the root is rebuilt below, and recorded removed, before anything is serialized or folded.
   const cleaned = removeCleanedSequences(delegated.dataset, delegated.report);
@@ -208,6 +212,9 @@ function runDicomPass(
  *   no naming term in CID 7050, so the coded declaration could only be an approximation.
  * @throws {@link DeidError} `DEID_OUTPUT_INVALID` when the coded declaration cannot be read back out of
  *   this run's own serialized output, so the pass cannot vouch for what a downstream reader will see.
+ * @throws {@link DeidError} `DEID_FORMAT_UNSUPPORTED` when `@cosyte/dicom`'s Annex E pass refuses the
+ *   dataset (an object under a JPIP Referenced Transfer Syntax), and `DEID_POLICY_INVALID` when it
+ *   refuses the `uidRoot`. Its own error is never passed on; its code is on `parserCode`.
  * @example
  * ```ts
  * import { parseDicom } from "@cosyte/dicom";
@@ -236,7 +243,11 @@ export function deidentifyDicom(dataset: Dataset, options: DicomDeidOptions = {}
  * @param options - The policy, the Annex E options to apply (none by default), and (for cross-file UID
  *   consistency) a shared `uidMap` / `uidRoot`.
  * @returns The de-identified Part 10 bytes and the value-free audit.
- * @throws {@link DeidError} `DEID_POLICY_INVALID` as {@link deidentifyDicom} does.
+ * @throws {@link DeidError} `DEID_INPUT_UNPARSEABLE` when `parseDicom` refuses the bytes. Its
+ *   `DicomParseError` is never passed on, since its `snippet` holds raw bytes of the file: the
+ *   `DeidError` carries the parser's code on `parserCode` and, when the parser counted it from the
+ *   start of the buffer, the `byteOffset`.
+ * @throws {@link DeidError} Every code {@link deidentifyDicom} throws, for the same reasons.
  * @example
  * ```ts
  * import { deidentifyDicomBuffer } from "@cosyte/deid/dicom";
@@ -249,7 +260,14 @@ export function deidentifyDicomBuffer(
   bytes: Buffer | Uint8Array | ArrayBuffer,
   options: DicomDeidOptions = {},
 ): DicomBufferDeidResult {
-  const { result, bytes: serialized } = runDicomPass(parseDicom(bytes), options, true);
+  // The parser's own error is never passed on: its `snippet` holds raw bytes of the file.
+  const dataset = readOrRefuse(
+    "dicom",
+    DICOM_PARSE_CODES,
+    () => parseDicom(bytes),
+    dicomInputOffset,
+  );
+  const { result, bytes: serialized } = runDicomPass(dataset, options, true);
   return Object.freeze({
     // Exactly the bytes the round-trip verification read the coded declaration back out of: the buffer
     // entry point never re-serializes, so it cannot hand back bytes that were never verified.
