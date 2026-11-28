@@ -152,9 +152,7 @@ function fhirPatientResource(i) {
       },
     ],
     maritalStatus: {
-      coding: [
-        { system: "http://terminology.hl7.org/CodeSystem/v3-MaritalStatus", code: "M" },
-      ],
+      coding: [{ system: "http://terminology.hl7.org/CodeSystem/v3-MaritalStatus", code: "M" }],
     },
     contact: [
       {
@@ -172,7 +170,9 @@ function fhirEncounter(i, k) {
   return {
     resourceType: "Encounter",
     id: `enc${pad(i, 8)}x${String(k)}`,
-    identifier: [{ system: "http://hospital.example/visit", value: `ZZVISIT${pad(i, 8)}${String(k)}` }],
+    identifier: [
+      { system: "http://hospital.example/visit", value: `ZZVISIT${pad(i, 8)}${String(k)}` },
+    ],
     status: "finished",
     class: {
       system: "http://terminology.hl7.org/CodeSystem/v3-ActCode",
@@ -230,7 +230,12 @@ export function fhirBundle(i, entries) {
     const resource = k % 4 === 0 ? fhirEncounter(i, k) : fhirObservation(i, k);
     entry.push({ fullUrl: `urn:uuid:${resource.id}`, resource });
   }
-  return JSON.stringify({ resourceType: "Bundle", id: `bundle${pad(i, 8)}`, type: "collection", entry });
+  return JSON.stringify({
+    resourceType: "Bundle",
+    id: `bundle${pad(i, 8)}`,
+    type: "collection",
+    entry,
+  });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -560,7 +565,21 @@ const EXPLICIT_VR_LE = "1.2.840.10008.1.2.1";
 const CT_IMAGE_STORAGE = "1.2.840.10008.5.1.4.1.1.2";
 const ENHANCED_CT_IMAGE_STORAGE = "1.2.840.10008.5.1.4.1.1.2.1";
 const IMPLEMENTATION_CLASS_UID = "2.25.1000000000000000000000000000001";
-const LONG_FORM = new Set(["OB", "OD", "OF", "OL", "OV", "OW", "SQ", "SV", "UC", "UN", "UR", "UT", "UV"]);
+const LONG_FORM = new Set([
+  "OB",
+  "OD",
+  "OF",
+  "OL",
+  "OV",
+  "OW",
+  "SQ",
+  "SV",
+  "UC",
+  "UN",
+  "UR",
+  "UT",
+  "UV",
+]);
 const NUL_PADDED = new Set(["UI", "OB", "OD", "OF", "OL", "OV", "OW", "UN"]);
 
 function uid(kind, i) {
@@ -623,7 +642,11 @@ function sequence(tag, items) {
 }
 
 function code(value, scheme, meaning) {
-  return [text("00080100", "SH", value), text("00080102", "SH", scheme), text("00080104", "LO", meaning)];
+  return [
+    text("00080100", "SH", value),
+    text("00080102", "SH", scheme),
+    text("00080104", "LO", meaning),
+  ];
 }
 
 function part10(sopClassUid, sopInstanceUid, body) {
@@ -666,7 +689,10 @@ function pixelData(i, frames, side) {
       const dx = x - side / 2;
       const dy = y - side / 2;
       const inside = dx * dx + dy * dy < (side * side * 5) / 50;
-      frame.writeUInt16LE((inside ? 1_000 : 0) + ((x * 3 + y * 5 + i * 7) & 0x3ff), 2 * (y * side + x));
+      frame.writeUInt16LE(
+        (inside ? 1_000 : 0) + ((x * 3 + y * 5 + i * 7) & 0x3ff),
+        2 * (y * side + x),
+      );
     }
   }
   const all = Buffer.allocUnsafe(frame.length * frames);
@@ -785,7 +811,9 @@ export function ctImage(i, side = 512) {
 function perFrameItem(f) {
   const z = (-f * 1.25).toFixed(2);
   return [
-    sequence("00209111", [[text("00189151", "DT", "20240115092500.000000"), ul("00209157", 1, f + 1)]]),
+    sequence("00209111", [
+      [text("00189151", "DT", "20240115092500.000000"), ul("00209157", 1, f + 1)],
+    ]),
     sequence("00209113", [[text("00200032", "DS", `-250\\-250\\${z}`)]]),
     sequence("00209116", [[text("00200037", "DS", "1\\0\\0\\0\\1\\0")]]),
     sequence("00289132", [[text("00281050", "DS", "40"), text("00281051", "DS", "400")]]),
@@ -798,7 +826,9 @@ function perFrameItem(f) {
  */
 export function enhancedCt(i, frames, side = 512) {
   const shared = [
-    sequence("00289110", [[text("00180050", "DS", "1.25"), text("00280030", "DS", "0.9765625\\0.9765625")]]),
+    sequence("00289110", [
+      [text("00180050", "DS", "1.25"), text("00280030", "DS", "0.9765625\\0.9765625")],
+    ]),
     sequence("00289145", [
       [text("00281052", "DS", "-1024"), text("00281053", "DS", "1"), text("00281054", "LO", "HU")],
     ]),
@@ -832,7 +862,10 @@ export function enhancedCt(i, frames, side = 512) {
     us("00280102", 11),
     us("00280103", 0),
     sequence("52009229", [shared]),
-    sequence("52009230", Array.from({ length: frames }, (_v, f) => perFrameItem(f))),
+    sequence(
+      "52009230",
+      Array.from({ length: frames }, (_v, f) => perFrameItem(f)),
+    ),
     element("7FE00010", "OW", pixelData(i, frames, side)),
   ];
   return part10(ENHANCED_CT_IMAGE_STORAGE, uid(6, i), body);

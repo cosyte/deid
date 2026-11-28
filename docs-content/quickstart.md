@@ -73,7 +73,12 @@ const context = createDeidContext({
 const { document, manifest } = deidentify(
   {
     loci: [
-      { path: "PID-3", kind: "identifier", category: SAFE_HARBOR_CATEGORIES.MRN, value: "ZZMRN001" },
+      {
+        path: "PID-3",
+        kind: "identifier",
+        category: SAFE_HARBOR_CATEGORIES.MRN,
+        value: "ZZMRN001",
+      },
     ],
   },
   profileOptions(LIMITED_DATA_SET_PROFILE, context),

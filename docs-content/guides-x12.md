@@ -83,25 +83,25 @@ how to pass one.
 X12 is a flat, ordered segment stream; the subscriber (2000B/2010BA) and patient (2000C/2010CA) loops are
 implicit, so the map keys off each **segment id** plus two **qualifier classifiers**.
 
-| Locus                                                            | Handling                                                                                                            |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **`NM1`**: subscriber / patient / dependent (`IL` / `QC` / `03`) | name (`NM1-03..07`) **removed**; id (`NM1-09`) routed by the `NM1-08` qualifier: SSN **removed**, member **removed** under Safe Harbor |
-| **`NM1`** / **`N1`**: the individual's employer (`36`, the plan sponsor `P5`, and in an `820` the premium payer `PR`) | name and id **removed**, on the same footing as a patient-side party: §164.514(b)(2)(i) removes the identifiers of the individual's **employers**, so an employer is not an unrelated organization |
-| **`NM1`**: recognized provider / organization (`85` / `82` / …)  | **retained**: provider identity is not the individual's PHI (mirrors the HL7 adapter's provider retention), and the **entity-identifier code** it was classified on is recorded, value-free, at the party's locus |
-| **`NM1`**: the Other Insured (`GB`), an 834 responsible person, an ambulance pick-up or drop-off location | name and id **removed** like the individual's: the 005010 TR3s use these codes for people around the individual and for places that can be the individual's own |
-| **`NM1`**: unknown entity code                                  | **fails closed**: name and id blocked (an unrecognized entity could be the patient); a real entity code no role table names is kept, its party's name and id are not |
-| **`N1`** (payer / provider org)                                 | **retained**; a patient-side or **unknown** party's name + id scrubbed / **fail closed** (same classification as `NM1`) |
-| **`SBR`** (subscriber)                                          | `SBR-03` group / policy number **removed** under Safe Harbor, `SBR-04` group name **removed**; relationship codes retained |
-| **`N3` / `N4`**                                                 | street + city **removed**; ZIP → safe 3-digit; state retained; an unmapped element (`N4-06` location id) **fails closed** |
-| **`DMG-02`**, **`DTP-03`**, **`DTM-02`**                        | dates → **year**; a `DMG-02` birth year that shows an age over 89 is **removed**                                    |
-| **`PER`**                                                       | contact name + communication numbers **removed**                                                                   |
-| **`REF`**                                                       | patient / member / group / SSN identifier **removed** under Safe Harbor; recognized admin/provider reference retained; **unknown qualifier fails closed** |
-| **Code positions** (`NM1-01` / `08`, `N1-01` / `03`, `REF-01`, `N4-02` / `04`) | a code of the element's complete 005010 list (entity code, identification code qualifier, `REF` qualifier, country), or a state or province, is kept as written; any other value **fails closed**: removed and recorded at its own position |
-| **`CLM-01` / `CLP-01`**                                         | patient account number **removed** under Safe Harbor (a consistent surrogate only under a preset that does not claim the label) |
-| **Free text** (`MSG-01`, `III-04`, `K3-01`, `NTE-02`)           | **fails closed**: blocked (coded siblings retained), never scrubbed by a naive pass                                |
-| **Clinical / financial** (`HI`, `SV*`, `SVC`, `AMT`, `CAS`, …)   | **retained**: diagnosis / procedure / revenue codes, amounts, quantities of their expected shape survive byte-identical |
-| **Every other position**, envelope included                     | kept only when it has the shape its position expects; any other value, and any position no rule names, **fails closed** |
-| Any **unmapped / unknown** segment                              | **fails closed**: removed whole, identifier included, each value recorded under a `<withheld>` segment id; `SE-01` counts it out |
+| Locus                                                                                                                 | Handling                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`NM1`**: subscriber / patient / dependent (`IL` / `QC` / `03`)                                                      | name (`NM1-03..07`) **removed**; id (`NM1-09`) routed by the `NM1-08` qualifier: SSN **removed**, member **removed** under Safe Harbor                                                                                                      |
+| **`NM1`** / **`N1`**: the individual's employer (`36`, the plan sponsor `P5`, and in an `820` the premium payer `PR`) | name and id **removed**, on the same footing as a patient-side party: §164.514(b)(2)(i) removes the identifiers of the individual's **employers**, so an employer is not an unrelated organization                                          |
+| **`NM1`**: recognized provider / organization (`85` / `82` / …)                                                       | **retained**: provider identity is not the individual's PHI (mirrors the HL7 adapter's provider retention), and the **entity-identifier code** it was classified on is recorded, value-free, at the party's locus                           |
+| **`NM1`**: the Other Insured (`GB`), an 834 responsible person, an ambulance pick-up or drop-off location             | name and id **removed** like the individual's: the 005010 TR3s use these codes for people around the individual and for places that can be the individual's own                                                                             |
+| **`NM1`**: unknown entity code                                                                                        | **fails closed**: name and id blocked (an unrecognized entity could be the patient); a real entity code no role table names is kept, its party's name and id are not                                                                        |
+| **`N1`** (payer / provider org)                                                                                       | **retained**; a patient-side or **unknown** party's name + id scrubbed / **fail closed** (same classification as `NM1`)                                                                                                                     |
+| **`SBR`** (subscriber)                                                                                                | `SBR-03` group / policy number **removed** under Safe Harbor, `SBR-04` group name **removed**; relationship codes retained                                                                                                                  |
+| **`N3` / `N4`**                                                                                                       | street + city **removed**; ZIP → safe 3-digit; state retained; an unmapped element (`N4-06` location id) **fails closed**                                                                                                                   |
+| **`DMG-02`**, **`DTP-03`**, **`DTM-02`**                                                                              | dates → **year**; a `DMG-02` birth year that shows an age over 89 is **removed**                                                                                                                                                            |
+| **`PER`**                                                                                                             | contact name + communication numbers **removed**                                                                                                                                                                                            |
+| **`REF`**                                                                                                             | patient / member / group / SSN identifier **removed** under Safe Harbor; recognized admin/provider reference retained; **unknown qualifier fails closed**                                                                                   |
+| **Code positions** (`NM1-01` / `08`, `N1-01` / `03`, `REF-01`, `N4-02` / `04`)                                        | a code of the element's complete 005010 list (entity code, identification code qualifier, `REF` qualifier, country), or a state or province, is kept as written; any other value **fails closed**: removed and recorded at its own position |
+| **`CLM-01` / `CLP-01`**                                                                                               | patient account number **removed** under Safe Harbor (a consistent surrogate only under a preset that does not claim the label)                                                                                                             |
+| **Free text** (`MSG-01`, `III-04`, `K3-01`, `NTE-02`)                                                                 | **fails closed**: blocked (coded siblings retained), never scrubbed by a naive pass                                                                                                                                                         |
+| **Clinical / financial** (`HI`, `SV*`, `SVC`, `AMT`, `CAS`, …)                                                        | **retained**: diagnosis / procedure / revenue codes, amounts, quantities of their expected shape survive byte-identical                                                                                                                     |
+| **Every other position**, envelope included                                                                           | kept only when it has the shape its position expects; any other value, and any position no rule names, **fails closed**                                                                                                                     |
+| Any **unmapped / unknown** segment                                                                                    | **fails closed**: removed whole, identifier included, each value recorded under a `<withheld>` segment id; `SE-01` counts it out                                                                                                            |
 
 ## The `REF` frontier
 
@@ -235,19 +235,19 @@ Each character kept carries 4 bits. For `n` distinct values under one key, the c
 share a surrogate is at most `n(n-1) / 2^(bits+1)`; the last column gives it for a billion distinct
 values.
 
-| Position | Data element | 005010 max | 004010 max | Bits kept (005010 / 004010) | Bound for 10^9 values |
-| --- | --- | --- | --- | --- | --- |
-| `REF-02`, `TRN-02`, `SBR-03` | 127 | 50 | 30 | 200 / 120 | 3.1e-43 / 3.8e-19 |
-| `CLM-01`, `CLP-01` | 1028 | 38 | 38 | 152 | 8.8e-29 |
-| `N1-02`, `SBR-04`, `PER-02` | 93 | 60 | 60 | 240 | 2.8e-55 |
-| `NM1-03` | 1035 | 60 | 35 | 240 / 140 | 2.8e-55 / 3.6e-25 |
-| `NM1-04` | 1036 | 35 | 25 | 140 / 100 | 3.6e-25 / 3.9e-13 |
-| `NM1-05` | 1037 | 25 | 25 | 100 | 3.9e-13 |
-| `NM1-09`, `N1-04` | 67 | 80 | 80 | 256, the whole digest | 4.3e-60 |
-| `PER-04`, `-06`, `-08` | 364 | 256 | 80 | 256, the whole digest | 4.3e-60 |
-| `NM1-06`, `NM1-07` | 1038, 1039 | 10 | 10 | none: removed | n/a |
-| `N4-03` | 116 | 15 | 15 | none: removed | n/a |
-| A date (`DMG-02`, `DTP-03`, `DTM-02`, a date in a retained segment) | its declared format | 8 to 17 | 8 to 17 | none: removed | n/a |
+| Position                                                            | Data element        | 005010 max | 004010 max | Bits kept (005010 / 004010) | Bound for 10^9 values |
+| ------------------------------------------------------------------- | ------------------- | ---------- | ---------- | --------------------------- | --------------------- |
+| `REF-02`, `TRN-02`, `SBR-03`                                        | 127                 | 50         | 30         | 200 / 120                   | 3.1e-43 / 3.8e-19     |
+| `CLM-01`, `CLP-01`                                                  | 1028                | 38         | 38         | 152                         | 8.8e-29               |
+| `N1-02`, `SBR-04`, `PER-02`                                         | 93                  | 60         | 60         | 240                         | 2.8e-55               |
+| `NM1-03`                                                            | 1035                | 60         | 35         | 240 / 140                   | 2.8e-55 / 3.6e-25     |
+| `NM1-04`                                                            | 1036                | 35         | 25         | 140 / 100                   | 3.6e-25 / 3.9e-13     |
+| `NM1-05`                                                            | 1037                | 25         | 25         | 100                         | 3.9e-13               |
+| `NM1-09`, `N1-04`                                                   | 67                  | 80         | 80         | 256, the whole digest       | 4.3e-60               |
+| `PER-04`, `-06`, `-08`                                              | 364                 | 256        | 80         | 256, the whole digest       | 4.3e-60               |
+| `NM1-06`, `NM1-07`                                                  | 1038, 1039          | 10         | 10         | none: removed               | n/a                   |
+| `N4-03`                                                             | 116                 | 15         | 15         | none: removed               | n/a                   |
+| A date (`DMG-02`, `DTP-03`, `DTM-02`, a date in a retained segment) | its declared format | 8 to 17    | 8 to 17    | none: removed               | n/a                   |
 
 - **A person's name is one value written into each name element it has** (`NM1-03` to `-07`), so it
   is cut to the shortest maximum among them: 35 characters for a last and a first name (25 in

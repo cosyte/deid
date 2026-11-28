@@ -70,9 +70,9 @@
  *     RATHER THAN COPIED FROM A SIBLING. Changesets runs the document it writes
  *     through Prettier unless `"prettier": false` turns the pass off, and the right
  *     answer differs per repo. THE DISCRIMINATOR IS THIS REPO'S OWN MARKDOWN
- *     FORMATTING SCOPE: there is no `.prettierignore` here AT ALL, and
- *     `format:check` globs `"*.{json,md,yml}"`, so root `CHANGELOG.md` is inside
- *     this repo's own formatting gate and its archived history is already
+ *     FORMATTING SCOPE: `.prettierignore` does not leave `CHANGELOG.md` out, and
+ *     `format:check` globs every JSON, Markdown, YAML, and script file in the tree, so root
+ *     `CHANGELOG.md` is inside this repo's own formatting gate and its archived history is already
  *     Prettier-canonical. Both arms are measured below. With the pass ON the
  *     archived history comes through BYTE IDENTICAL and the released document is
  *     accepted by `format:check`, so leaving it on costs nothing. With the pass OFF
@@ -148,15 +148,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -478,19 +470,22 @@ describe("CHANGELOG.md carries no hand-maintained Unreleased section", () => {
 });
 
 describe("the Prettier pass, derived from this repo rather than copied", () => {
-  it("leaves the release's Prettier pass on, because this repo's markdown IS Prettier-managed", () => {
-    // The discriminator, derived here rather than inherited from a sibling: there is no
-    // `.prettierignore` at all, and `format:check` globs root markdown, so `CHANGELOG.md` is
-    // inside this repo's own formatting gate. A repo whose `.prettierignore` lists `*.md` needs
-    // `"prettier": false` instead; the two behavioural arms below are what make that a
-    // measurement rather than a preference.
+  it("leaves the release's Prettier pass on, because this repo's markdown IS Prettier-managed", async () => {
+    // The discriminator, derived here rather than inherited from a sibling: `.prettierignore`
+    // does not leave `CHANGELOG.md` out, and `format:check` globs the whole tree, markdown
+    // included, so `CHANGELOG.md` is inside this repo's own formatting gate. A repo whose
+    // `.prettierignore` lists `*.md` needs `"prettier": false` instead; the two behavioural arms
+    // below are what make that a measurement rather than a preference.
     expect(config.prettier).toBeUndefined();
-    expect(existsSync(join(REPO_ROOT, ".prettierignore"))).toBe(false);
+    const info = await prettier.getFileInfo(CHANGELOG_PATH, {
+      ignorePath: join(REPO_ROOT, ".prettierignore"),
+    });
+    expect(info.ignored).toBe(false);
     // `format:check` delegates to `cosyte-process format --check`, so the globs it checks are
     // the shared baseline as `cosyte-process.config.json` overrides it, read through the same
     // functions the bin uses.
     expect(pkg.scripts?.["format:check"]).toBe("cosyte-process format --check");
-    expect(formatGlobs()).toContain("*.{json,md,yml}");
+    expect(formatGlobs()).toContain("**/*.{js,mjs,ts,json,md,yml,yaml}");
   });
 
   it("keeps the committed changelog Prettier-canonical, which is what makes leaving it on safe", async () => {
@@ -506,7 +501,7 @@ describe("the Prettier pass, derived from this repo rather than copied", () => {
     // touched, and this is where that becomes visible.
     const version = pkg.scripts?.["version"] ?? "";
     expect(version).toMatch(/&&\s*cosyte-process format\s*$/);
-    expect(formatGlobs()).toContain("*.{json,md,yml}");
+    expect(formatGlobs()).toContain("**/*.{js,mjs,ts,json,md,yml,yaml}");
   });
 });
 
