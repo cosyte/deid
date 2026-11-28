@@ -15,7 +15,7 @@ version: 2
 # parsers are optional peers installed for the tests as registry devDependencies, so this entry
 # watches the versions the tests exercise: `@cosyte/deid/dicom` delegates its pass to `@cosyte/dicom`,
 # and an upstream change arrives as a grouped bump that runs the DICOM suites before it lands.
-# `pnpm.overrides` pins esbuild and js-yaml above advisory ranges, and Dependabot does not manage
+# `pnpm.overrides` pins transitive packages above advisory ranges, and Dependabot does not manage
 # overrides: when a bump makes one redundant, remove it by hand.
 #
 # The cosyte/.github callers name a published `workflows-*` reference, which moves by hand with every
