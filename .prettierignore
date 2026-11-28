@@ -44,3 +44,8 @@ test/fixtures/
 # The export-surface records: `cosyte-api-surface --write` writes them in its own layout, and its
 # check compares a fresh build against them, so the formatter must never rewrite them.
 release/public-api*.json
+
+# Generated source: each `generate:*` script writes its file as committed, and the weekly
+# `generated-tables` workflow compares a fresh run byte for byte, so the formatter must never
+# rewrite it.
+src/generated/

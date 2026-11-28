@@ -11,12 +11,9 @@ import { DEFAULT_MUTATE, cosyteStryker, findBarrels } from "@cosyte/vitest-confi
 // The files mutated are the shared default, every `.ts` file under `src/` but tests, declarations,
 // fixtures, `generated/` folders and the barrels the shared config finds by reading `src/` (today
 // `src/index.ts` and `src/transforms/index.ts`; each adapter's `index.ts` holds the adapter itself
-// and is mutated), with one generated table left out by name: `src/x12/code-lists.ts`, which
-// `scripts/x12-code-lists.ts` writes from the published 005010 data dictionary and which is refreshed
-// by running that script, never by hand. `test/x12/code-lists.test.ts` holds it to the dictionary's
-// segment definitions.
+// and is mutated). The generated tables live in `src/generated/`, which the default leaves out.
 export default cosyteStryker({
-  mutate: [...DEFAULT_MUTATE, ...findBarrels().map((path) => `!${path}`), "!src/x12/code-lists.ts"],
+  mutate: [...DEFAULT_MUTATE, ...findBarrels().map((path) => `!${path}`)],
   // The suite without the tests that build the package, compile the examples or test the tooling
   // (see that file).
   vitestConfig: "vitest.mutation.config.ts",
