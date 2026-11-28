@@ -7,8 +7,8 @@
  */
 
 /**
- * The label the library applies to its output. Deliberately **not** "de-identified" /
- * "HIPAA-compliant": the certification is always the consumer's.
+ * The label the library applies to its output. Deliberately **not** "de-identified", and never a
+ * claim that the output meets a regulation: that determination is always the consumer's.
  *
  * @example
  * ```ts
