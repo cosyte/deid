@@ -1,5 +1,5 @@
 /**
- * Property-based conformance tests for the DEID-7 **longitudinal** layer: the corpus registry.
+ * Property-based conformance tests for the **longitudinal** layer: the corpus registry.
  *
  * The load-bearing longitudinal invariants, asserted over arbitrary corpora:
  * - **Cross-document consistency:** the same patient shifts by the same offset (same input date → same

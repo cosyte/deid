@@ -1,5 +1,5 @@
 /**
- * Tests for the **Expert-Determination support report** (roadmap §Phase 9).
+ * Tests for the **Expert-Determination support report**.
  *
  * The report **supports** a §164.514(b)(1) Expert Determination and must **never** render one. The
  * headline gates here are the **honesty boundary** (no "determination", no fabricated risk score) and

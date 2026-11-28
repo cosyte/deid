@@ -85,7 +85,7 @@ function warnsCountMismatch(tx: TelecomTransaction): boolean {
  * or Claim segment.
  *
  * @param tx - The parsed Telecom transmission an entry point was handed.
- * @throws {@link "@cosyte/deid".DeidError} `DEID_FORMAT_UNSUPPORTED` when it decoded more than one
+ * @throws {DeidError} A `DeidError` with code `DEID_FORMAT_UNSUPPORTED` when it decoded more than one
  *   transaction, declares more than one, carries the count-mismatch warning, or carries more than one
  *   Patient or Claim segment.
  * @internal Not exported from the package entry point.
@@ -128,7 +128,7 @@ const AT_MOST_ONCE: readonly string[] = [
  * transmission-level ones and its own.
  *
  * @param tx - The parsed Telecom transmission, already known to carry one transaction.
- * @throws {@link "@cosyte/deid".DeidError} `DEID_FORMAT_UNSUPPORTED` when a Patient or a Claim
+ * @throws {DeidError} A `DeidError` with code `DEID_FORMAT_UNSUPPORTED` when a Patient or a Claim
  *   segment appears more than once.
  */
 function assertOnePatientAndClaim(tx: TelecomTransaction): void {

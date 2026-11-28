@@ -210,8 +210,7 @@
  *   * A file whose only home is an untracked working tree. Invisible here and equally invisible to
  *     CI, which is the same thing being true twice rather than a hole.
  *
- * Run it locally with `pnpm check:test-selection` (also reached by `pnpm check`, which is on the
- * meta-repo's `scripts/verify.sh deid` ladder).
+ * Run it locally with `pnpm check:test-selection` (also reached by `pnpm check`).
  */
 
 import { spawnSync } from "node:child_process";

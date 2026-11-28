@@ -93,6 +93,32 @@ describe("deidentify, Safe Harbor per-category defaults", () => {
   });
 });
 
+describe("deidentify, called with no options", () => {
+  it("applies the Safe Harbor defaults, exactly as an empty options bag does", () => {
+    const model = {
+      loci: [
+        loc({ path: "PID-5", kind: "identifier", category: C.NAMES, value: "SENTINEL_NAME" }),
+        loc({ path: "PID-19", kind: "identifier", category: C.SSN, value: "SENTINEL_SSN" }),
+        loc({ path: "NTE-3", kind: "freetext", category: C.NAMES, value: "SENTINEL_TEXT" }),
+      ],
+    };
+    const bare = deidentify(model);
+    expect(bare.document.loci.map((l) => l.value)).toEqual([null, null, null]);
+    expect(bare).toEqual(deidentify(model, {}));
+    expect(JSON.stringify(bare)).not.toContain("SENTINEL");
+  });
+
+  it("still refuses a keyed transform with no key context", () => {
+    const policy = defineDeidPolicy({ name: "keyed", transforms: { [C.NAMES]: "pseudonymize" } });
+    const model = {
+      loci: [loc({ path: "PID-5", kind: "identifier", category: C.NAMES, value: "SENTINEL" })],
+    };
+    expect(() => deidentify(model, { policy })).toThrowError(
+      expect.objectContaining({ code: FATAL_CODES.DEID_NO_KEY }),
+    );
+  });
+});
+
 describe("deidentify, a dates-category locus whose kind is not a date", () => {
   const ctx = createDeidContext({ key: "engine-key-synthetic-hmac-key", patientId: "p1" });
 

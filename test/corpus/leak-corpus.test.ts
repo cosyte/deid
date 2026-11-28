@@ -1,5 +1,5 @@
 /**
- * The **consolidated leak / over-scrub corpus** (roadmap §Phase 10, §6): one CI-gating suite that
+ * The **consolidated leak / over-scrub corpus**: one CI-gating suite that
  * exercises the two headline gates across **all six** format adapters in a single place:
  *
  * - **Leak gate (must be ZERO):** after a de-id pass, sweep the *entire serialized output* AND the

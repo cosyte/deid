@@ -1,5 +1,5 @@
 /**
- * Engine tests for the **BYO (bring-your-own) free-text redaction interface** (roadmap §Phase 8).
+ * Engine tests for the **BYO (bring-your-own) free-text redaction interface**.
  *
  * The library ships the interface and the orchestration, never a detector. These tests pin the
  * fail-closed contract (no redactor / throw / nothing → block, never a leak), the consumer-asserted

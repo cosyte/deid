@@ -45,8 +45,8 @@ function deid(name: string, options = { context: ctx }) {
  * The patient / guardian / author / informant / custodian / encounter PHI sentinels seeded across the
  * header + narrative of `ccd.xml`. Every one must be GONE after a de-id pass. Retained-by-design values
  * (the clinical body's coded values, the body service date `20190505`, the drug name `ZZDRUGNAME`, the
- * dosing period) are deliberately not in this list (the clinical body is the over-scrub guard and the
- * documented Phase-3 boundary).
+ * dosing period) are deliberately not in this list (the clinical body is the over-scrub guard and a
+ * documented boundary: its coded values are retained by design).
  */
 const CCD_SENTINELS: readonly string[] = [
   "ZZMRNCCDA1",
@@ -93,7 +93,7 @@ const CCD_CLINICAL: readonly string[] = [
   "314076", // RxNorm medication code
   "ZZDRUGNAME", // drug material name, a body <name>, never a person: must survive the header sweep
   "PIVL_TS", // dosing-period datatype
-  "20190505", // in-entry service date, retained-by-design (Phase-3 clinical-body boundary)
+  "20190505", // in-entry service date, retained by design (the documented clinical-body boundary)
 ];
 
 describe("deidentifyCcda, the leak test (zero surviving header/narrative sentinels)", () => {
@@ -188,7 +188,7 @@ describe("deidentifyCcda, fail closed on narrative and unknown structure", () =>
     expect(narrative.every((m) => m.locus.endsWith("text"))).toBe(true);
   });
 
-  it("redacts section narrative <text> IN PLACE with a BYO redactor (§Phase 8), not just blocks it", () => {
+  it("redacts section narrative <text> IN PLACE with a BYO redactor, not just blocks it", () => {
     // The consumer supplies the detector; the library bundles none. Scrub the seeded sentinel.
     const redactor = ({ text }: { text: string }) => ({
       text: text.replace(/ZZNARRATIVEPHI/g, "[REDACTED]"),

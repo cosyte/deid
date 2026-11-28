@@ -64,7 +64,7 @@ export function parserCodeOf(err: unknown, known: ReadonlySet<string>): string |
  * @param offsetOf - For a parser whose offsets can index the caller's buffer, the offset safe to
  *   keep, or `undefined`.
  * @returns What `read` returns.
- * @throws {@link DeidError} `DEID_INPUT_UNPARSEABLE` when `read` throws anything.
+ * @throws {DeidError} A `DeidError` with code `DEID_INPUT_UNPARSEABLE` when `read` throws anything.
  * @internal
  */
 export function readOrRefuse<T>(
@@ -93,7 +93,7 @@ export function readOrRefuse<T>(
  * @param known - The parser's published codes ({@link knownCodes}).
  * @param reread - The parse of the pass's output.
  * @returns What `reread` returns.
- * @throws {@link DeidError} `DEID_OUTPUT_INVALID` when `reread` throws anything.
+ * @throws {DeidError} A `DeidError` with code `DEID_OUTPUT_INVALID` when `reread` throws anything.
  * @internal
  */
 export function rereadOrRefuse<T>(

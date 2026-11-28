@@ -9,7 +9,7 @@ import { cosyteTsup } from "@cosyte/tsup-config";
  * the NCPDP adapter (`./ncpdp`), and the DICOM adapter (`./dicom`). Each parser is an **optional peer dep**
  * consumed only from its own subpath and marked `external` so it is never bundled: a consumer who only
  * de-identifies one format installs just that parser; the core stays third-party-dep-free. `@xmldom/xmldom`
- * is the C-CDA parser's own ratified XML substrate (ccda ADR 0001); the `/ccda` adapter uses only the DOM
+ * is the XML DOM the C-CDA parser is built on; the `/ccda` adapter uses only the DOM
  * objects `@cosyte/ccda` hands back (never a direct runtime import), and it is external here too. The
  * `/fhir`, `/x12`, `/ncpdp`, and `/dicom` adapters reach their data only through each parser's own exported
  * model/parse/serialize/deidentify surface, no direct third-party import. The `/dicom` adapter uniquely
@@ -34,6 +34,10 @@ export default cosyteTsup({
   // closed), but it broke the documented "one context, any subpath" DX. Splitting shares the single
   // registry across all seven entries. (tsup implements splitting for BOTH the esm and cjs outputs.)
   splitting: true,
+  // With splitting on, each CommonJS entry would re-export the shared chunk's bindings as getters
+  // that cannot be redefined, so `vi.spyOn` and `jest.spyOn` threw on them. This rewrites them as
+  // the writable data properties a one-file build has.
+  plainCjsExports: true,
   external: [
     "@cosyte/hl7",
     "@cosyte/ccda",

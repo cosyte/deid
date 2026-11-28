@@ -59,13 +59,13 @@ jobs:
   # + require of `dist/index.*`) and cannot see a broken subpath, a missing export, or an HL7 leak.
   #
   # Universal gates from the shared pipeline (typecheck, lint, format, test, coverage, build, attw,
-  # dual ESM/CJS smoke, actionlint) on its default Node matrix, 22, 24 and 26 (ST15: we claim only
+  # dual ESM/CJS smoke, actionlint) on its default Node matrix, 22, 24 and 26 (we claim only
   # the lines CI runs). Repo-specific extra jobs (e.g. an examples smoke, a starter-kit build) are
   # added on top of this caller, never instead of it. This repository's own PHI scanner
   # (scripts/phi-scan.ts, with field-level detection for each format) runs as the shared pipeline's
   # optional PHI-scan step.
   #
-  # Called at a published reference, never `@main` (ST37): a `workflows-*` release of cosyte/.github.
+  # Called at a published reference, never `@main`: a `workflows-*` release of cosyte/.github.
   # Those releases are immutable, so the tag names one commit and cannot be moved, and every caller
   # in this repository moves to the next one together, by hand. A job that calls a reusable workflow
   # cannot carry `timeout-minutes`; the shared jobs set their own.
@@ -85,10 +85,9 @@ jobs:
   # - `verify` on Linux, Windows and macOS (`os` below), each on Node 22, 24 and 26. The contexts
   #   the ruleset names, `ci / verify (<22, 24>, ubuntu-latest)`, are still emitted verbatim; the
   #   Windows and macOS ones are new and not required yet.
-  # - `bun`: `pnpm test` under Bun. The `deno` job is not on yet: under Deno 2.9.8 every DICOM
-  #   write fails inside `@cosyte/dicom`'s `serializeDicom` (a RangeError from `Buffer.compare`),
-  #   so every DICOM case would be red there; the rest of the suite passes under Deno. Turn on
-  #   `run-deno` once that writer runs under Deno.
+  # - `bun` and `deno`: `pnpm test` under Bun, and under Deno with Node taken off PATH. The DICOM
+  #   cases need `@cosyte/dicom` 0.1.14 or later in the dev install: before it, `serializeDicom`
+  #   threw a RangeError from `Buffer.compare` under Deno.
   # - `coverage-ratchet`: the coverage run held to `quality-floor.json` by `cosyte-ratchet`, and on
   #   a pull request every changed line it counts held to having run.
   # - `mutation` (pull requests only): StrykerJS over the source files the pull request changed
@@ -98,18 +97,17 @@ jobs:
   # A job skipped by a condition satisfies a required context, so require any of these only while
   # its input below stays on.
   #
-  # This caller, `weekly-mutation.yml` and `nightly-properties.yml` are one release ahead of the
-  # others: the release of commit 398cd4ded647 is the first with every one of those jobs. Its name
-  # carries its date, which a PHI scan of a changed file can read as a date of service, so the
-  # comment names its commit instead. `release.yml` stays where it is: from this release on the
-  # shared release gates a publish on a recent weekly mutation result, and there is none until the
-  # first weekly run on `main`. The other callers move with the next change to them.
+  # Every caller in this repository names the same published reference, written as its full
+  # commit SHA with the reference name in a comment, and all of them move together. From that
+  # reference on, the shared release refuses a publish unless the latest `weekly-mutation.yml` run
+  # on `main` is green and at most 8 days old.
   ci:
-    uses: cosyte/.github/.github/workflows/ci.yml@398cd4ded647dddd9f2e220ceb042840f59e1426 # the release of 398cd4ded647
+    uses: cosyte/.github/.github/workflows/ci.yml@ee3e8abed80294c3bb6bfcb4a6e54330be2df8b1 # workflows-2026-11-28-ee3e8abed802
     with:
       os: '["ubuntu-latest", "windows-latest", "macos-latest"]'
       run-phi-scan: true
       run-bun: true
+      run-deno: true
       run-coverage-ratchet: true
       run-mutation: true
       run-scaling-gate: true
@@ -143,8 +141,8 @@ jobs:
       - name: Run every example
         run: pnpm examples
 
-  # The house checks on this repository's documents and its catalog entry, from @cosyte/script-utils
-  # (RD1, RD2, PF1): the README against the house skeleton and npm's size limit
+  # The house checks on this repository's documents and its catalog entry, from
+  # @cosyte/script-utils: the README against the house skeleton and npm's size limit
   # (`pnpm check:readme`), the CLAUDE.md card against its spec (`pnpm check:claude-card`), and the
   # package description against the catalog that ships in script-utils (`pnpm check:catalog`), and
   # the script wiring against @cosyte/process (`pnpm check:process`). The last step checks the docs:

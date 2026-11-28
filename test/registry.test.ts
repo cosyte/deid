@@ -1,5 +1,5 @@
 /**
- * Tests for the DEID-7 **corpus registry**: cross-document longitudinal consistency and the key
+ * Tests for the **corpus registry**: cross-document longitudinal consistency and the key
  * contract. The load-bearing guarantees: the same patient shifts by the same offset and the same
  * identifier maps to the same pseudonym across documents and runs; different inputs do not collide;
  * the key never leaks; and an absent key fails closed.
