@@ -22,8 +22,20 @@
  * @module @cosyte/deid
  */
 
-// ── The output label + version (own module, so internal modules read them without an index cycle).
-export { OUTPUT_LABEL, VERSION } from "./labels.js";
+// ── The output label (own module, so internal modules read it without an index cycle).
+export { OUTPUT_LABEL } from "./labels.js";
+
+/**
+ * Library version string, written from `package.json#version` by the `version` script at release.
+ *
+ * @example
+ * ```ts
+ * import { VERSION } from "@cosyte/deid";
+ *
+ * typeof VERSION; // => "string"
+ * ```
+ */
+export const VERSION: string = "0.2.14";
 
 // ── What a manifest locus prints in place of an identifier the adapter would not echo.
 export { WITHHELD_LOCUS_TOKEN } from "./derived-token.js";
