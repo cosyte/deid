@@ -75,7 +75,7 @@ function stable(value: unknown): string {
 }
 
 /** sha256 of text or bytes, shortened: identity is the assertion, not readability of the content. */
-function digest(data: string | Buffer): string {
+function digest(data: string | Uint8Array): string {
   return createHash("sha256").update(data).digest("hex").slice(0, 32);
 }
 
@@ -164,8 +164,8 @@ const NCPDP_INPUTS: readonly (readonly [string, string])[] = [
   ["claim shape 9", ncpdpClaim(9)],
 ];
 
-const DICOM_INPUTS: readonly (readonly [string, Buffer])[] = [
-  ["phi dataset", serializeDicom(buildPhiDataset())],
+const DICOM_INPUTS: readonly (readonly [string, Uint8Array])[] = [
+  ["phi dataset", serializeDicom(buildPhiDataset(), { normalize: true })],
   ["ct shape", ctImage(2, 16)],
   ["enhanced ct shape", enhancedCt(5, 3, 8)],
 ];
@@ -251,7 +251,10 @@ function corpusDigests(): Record<string, string> {
     });
     out[`dicom ${name} | default | deidentifyDicom`] = attempt(() => {
       const result = deidentifyDicom(parseDicom(bytes));
-      return [digest(serializeDicom(result.dataset)), rest(result, ["dataset"])].join(" ");
+      return [
+        digest(serializeDicom(result.dataset, { normalize: true })),
+        rest(result, ["dataset"]),
+      ].join(" ");
     });
   }
   return out;

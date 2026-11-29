@@ -18,8 +18,8 @@
 
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { buildInterchange, serializeX12, type InterchangeSpec } from "@cosyte/x12";
-import { interchangeSpec } from "@cosyte/x12/arbitraries";
+import { buildInterchange, serializeX12, type InterchangeInput } from "@cosyte/x12";
+import { interchangeInput } from "@cosyte/x12/arbitraries";
 
 import { createDeidContext, DeidError, FATAL_CODES } from "../../src/index.js";
 import { classifyRefQualifier, deidentifyX12String } from "../../src/x12/index.js";
@@ -181,7 +181,7 @@ const partyRunArb: fc.Arbitrary<PartyRun> = fc.record({
 });
 
 export const caseArb = fc.record({
-  spec: interchangeSpec({ maxGroups: 1, maxTransactions: 1, maxSegments: 4, maxElements: 6 }),
+  spec: interchangeInput({ maxGroups: 1, maxTransactions: 1, maxSegments: 4, maxElements: 6 }),
   stem: sentinelStem,
   placements: fc.array(placementArb, { minLength: 1, maxLength: 5 }),
   run: fc.option(partyRunArb, { nil: undefined }),
@@ -205,7 +205,7 @@ function sentinelValue(p: X12Placement, sentinel: string): string {
 
 /** Build the interchange text with each placement added to the first transaction set. */
 export function build(
-  spec: InterchangeSpec,
+  spec: InterchangeInput,
   stem: string,
   specs: readonly X12Placement[],
   run?: PartyRun,
@@ -257,7 +257,7 @@ export function build(
   const [group] = spec.groups;
   const [tx] = group?.transactions ?? [];
   if (group === undefined || tx === undefined) throw new Error("no transaction set");
-  const withAdded: InterchangeSpec = {
+  const withAdded: InterchangeInput = {
     ...spec,
     groups: [{ ...group, transactions: [{ ...tx, segments: [...tx.segments, ...added] }] }],
   };
@@ -566,7 +566,7 @@ function adminReferenceKept(
 /** One case through the property: build, check the sentinels are in the input, run, sweep. */
 export function checkCase(
   value: {
-    spec: InterchangeSpec;
+    spec: InterchangeInput;
     stem: string;
     placements: readonly X12Placement[];
     run?: PartyRun | undefined;

@@ -47,7 +47,11 @@ describe("Pixel Data is copied at most once", () => {
       bytes = deidentifyDicomBuffer(frames).bytes;
     });
     expect(copies).toBe(0);
-    expect(bytes.equals(serializeDicom(deidentifyDicom(parseDicom(frames)).dataset))).toBe(true);
+    expect(
+      bytes.equals(
+        serializeDicom(deidentifyDicom(parseDicom(frames)).dataset, { normalize: true }),
+      ),
+    ).toBe(true);
   });
 
   it("the dataset entry point never copies the value", () => {

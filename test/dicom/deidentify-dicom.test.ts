@@ -29,13 +29,14 @@ import {
   SENTINEL,
   TS_EXPLICIT_LE,
   UID,
+  latin1Text,
 } from "../_helpers/dicom/fixtures.js";
 import { buildDicom } from "../_helpers/dicom/build-dicom.js";
 
 /** Serialize a de-identified dataset to a latin1 string for the whole-output byte sweep. */
 function deidToText(ds: ReturnType<typeof buildPhiDataset>): string {
   const { dataset } = deidentifyDicom(ds);
-  return serializeDicom(dataset).toString("latin1");
+  return latin1Text(serializeDicom(dataset, { normalize: true }));
 }
 
 describe("the leak test, every sentinel is gone (zero survivors)", () => {
@@ -59,12 +60,19 @@ describe("the leak test, every sentinel is gone (zero survivors)", () => {
   });
 
   it("also removes sentinels through the buffer convenience entry (parse → deid → serialize)", () => {
-    const src = serializeDicom(buildPhiDataset());
+    const src = serializeDicom(buildPhiDataset(), { normalize: true });
     const { bytes } = deidentifyDicomBuffer(src);
     const out = bytes.toString("latin1");
     for (const sentinel of ALL_SENTINELS) {
       expect(out.includes(sentinel), `sentinel survived buffer path: ${sentinel}`).toBe(false);
     }
+  });
+
+  it("reads an ArrayBuffer as the same bytes a Buffer holds", () => {
+    const src = serializeDicom(buildPhiDataset(), { normalize: true });
+    const copy = new ArrayBuffer(src.byteLength);
+    new Uint8Array(copy).set(src);
+    expect(deidentifyDicomBuffer(copy).bytes.equals(deidentifyDicomBuffer(src).bytes)).toBe(true);
   });
 });
 
@@ -73,11 +81,7 @@ describe("the over-scrub test, clinical/technical values survive byte-identical"
     const { dataset } = deidentifyDicom(buildPhiDataset());
     // Assert on the actual element values (not a whole-stream substring), so a short value like
     // Modality "CT" cannot pass spuriously by matching bytes elsewhere.
-    const value = (tag: string) =>
-      dataset
-        .get(tag)
-        ?.rawBytes.toString("latin1")
-        .replace(/[\0 ]+$/, "");
+    const value = (tag: string) => latin1Text(dataset.get(tag)?.rawBytes)?.replace(/[\0 ]+$/, "");
     expect(value("00080060")).toBe(CLINICAL.modality); // Modality
     expect(value("00280004")).toBe(CLINICAL.photometric); // Photometric Interpretation
     expect(value("00080016")).toBe(CLINICAL.sopClassUid); // SOP Class UID (object type, not instance)
@@ -96,8 +100,8 @@ describe("consistent UID remapping, relationships survive", () => {
     const uidMap = new Map<string, string>();
     const a = deidentifyDicom(buildPhiDataset(), { uidMap });
     const b = deidentifyDicom(buildPhiDataset(), { uidMap });
-    const studyA = a.dataset.get("0020000D")?.rawBytes.toString("latin1");
-    const studyB = b.dataset.get("0020000D")?.rawBytes.toString("latin1");
+    const studyA = latin1Text(a.dataset.get("0020000D")?.rawBytes);
+    const studyB = latin1Text(b.dataset.get("0020000D")?.rawBytes);
     expect(studyA).toBeDefined();
     expect(studyA).toBe(studyB); // same original study UID → same replacement everywhere
     expect(studyA).not.toContain(UID.study); // and it is not the original
@@ -106,15 +110,15 @@ describe("consistent UID remapping, relationships survive", () => {
   it("is content-derived: two runs without a shared cache still agree", () => {
     const a = deidentifyDicom(buildPhiDataset());
     const b = deidentifyDicom(buildPhiDataset());
-    const seriesA = a.dataset.get("0020000E")?.rawBytes.toString("latin1");
-    const seriesB = b.dataset.get("0020000E")?.rawBytes.toString("latin1");
+    const seriesA = latin1Text(a.dataset.get("0020000E")?.rawBytes);
+    const seriesB = latin1Text(b.dataset.get("0020000E")?.rawBytes);
     expect(seriesA).toBe(seriesB);
   });
 
   it("gives distinct Study vs Series replacements (does not collapse the hierarchy)", () => {
     const { dataset } = deidentifyDicom(buildPhiDataset());
-    const study = dataset.get("0020000D")?.rawBytes.toString("latin1");
-    const series = dataset.get("0020000E")?.rawBytes.toString("latin1");
+    const study = latin1Text(dataset.get("0020000D")?.rawBytes);
+    const series = latin1Text(dataset.get("0020000E")?.rawBytes);
     expect(study).not.toBe(series);
   });
 
@@ -161,7 +165,7 @@ describe("the burned-in-annotation pixel hazard, flagged, never cleaned", () => 
   });
 
   it("propagates the hazard through the buffer entry", () => {
-    const src = serializeDicom(buildPhiDataset({ pixelData: true }));
+    const src = serializeDicom(buildPhiDataset({ pixelData: true }), { normalize: true });
     const result = deidentifyDicomBuffer(src);
     expect(result.burnedInAnnotationHazard).toBe(true);
     expect(result.metadataOnly).toBe(true);
@@ -248,16 +252,16 @@ describe("the category classifier (coarse audit label, fail-closed to (R))", () 
 describe("immutability and provenance metadata", () => {
   it("never mutates the input dataset", () => {
     const ds = buildPhiDataset();
-    const before = ds.get("00100010")?.rawBytes.toString("latin1");
+    const before = latin1Text(ds.get("00100010")?.rawBytes);
     deidentifyDicom(ds);
-    const after = ds.get("00100010")?.rawBytes.toString("latin1");
+    const after = latin1Text(ds.get("00100010")?.rawBytes);
     expect(after).toBe(before);
     expect(after).toContain("ZZSENTINELNAME");
   });
 
   it("inserts the Patient Identity Removed = YES marker on the output", () => {
     const { dataset } = deidentifyDicom(buildPhiDataset());
-    const flag = dataset.get("00120062")?.rawBytes.toString("latin1").trim();
+    const flag = latin1Text(dataset.get("00120062")?.rawBytes)?.trim();
     expect(flag).toBe("YES");
   });
 
@@ -280,7 +284,7 @@ describe("fail-safe on minimal / odd input", () => {
     const ds = buildPhiDataset({
       extra: [{ tag: "00431099", vr: "LO", value: pad("ZZSENTINELUNKNOWNPRIV") }],
     });
-    const out = serializeDicom(deidentifyDicom(ds).dataset).toString("latin1");
+    const out = latin1Text(serializeDicom(deidentifyDicom(ds).dataset, { normalize: true }));
     expect(out.includes("ZZSENTINELUNKNOWNPRIV")).toBe(false);
   });
 });

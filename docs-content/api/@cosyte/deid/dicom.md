@@ -758,9 +758,8 @@ The de-identified Part 10 bytes and the value-free audit.
 #### Throws
 
 DeidError `DEID_INPUT_UNPARSEABLE` when `parseDicom` refuses the bytes. Its
-  `DicomParseError` is never passed on, since its `snippet` holds raw bytes of the file: the
-  `DeidError` carries the parser's code on `parserCode` and, when the parser counted it from the
-  start of the buffer, the `byteOffset`.
+  `DicomParseError` is never passed on: the `DeidError` carries the parser's code on `parserCode`
+  and, when the parser counted it from the start of the buffer, the `byteOffset`.
 
 #### Throws
 

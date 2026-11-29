@@ -56,7 +56,13 @@ import { deidentifyFhir } from "../../src/fhir/index.js";
 import { deidentifyX12String } from "../../src/x12/index.js";
 import { deidentifyTelecomString } from "../../src/ncpdp/index.js";
 import { deidentifyDicom } from "../../src/dicom/index.js";
-import { ALL_SENTINELS, buildPhiDataset, CLINICAL, UID } from "../_helpers/dicom/fixtures.js";
+import {
+  ALL_SENTINELS,
+  buildPhiDataset,
+  CLINICAL,
+  UID,
+  latin1Text,
+} from "../_helpers/dicom/fixtures.js";
 import { checkProperty } from "../_helpers/property.js";
 
 const FIX = (fmt: string, file: string): string =>
@@ -1218,11 +1224,11 @@ function ccdaMissedCase(): CorpusCase {
 
 // ── DICOM (metadata-only, delegated PS3.15 Annex E) ───────────────────────────────────────────────
 function dicomCase(): CorpusCase {
-  const original = serializeDicom(buildPhiDataset()).toString("latin1");
+  const original = latin1Text(serializeDicom(buildPhiDataset(), { normalize: true }));
   const { dataset, manifest, unexaminedResiduals } = deidentifyDicom(buildPhiDataset());
   return {
     name: "dicom",
-    deidWire: serializeDicom(dataset).toString("latin1"),
+    deidWire: latin1Text(serializeDicom(dataset, { normalize: true })),
     manifest,
     unexaminedResiduals,
     originalWire: original,

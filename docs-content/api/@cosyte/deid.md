@@ -195,7 +195,7 @@ The stable fatal code.
 > `readonly` `optional` **parserCode?**: `string`
 
 The code the format's parser threw with, when this error stands in for a parser's error and that
-code is a member of the parser's published code registry (such as `"NOT_DICOM_PART_10"` from
+code is a member of the parser's published code registry (such as `"DICOM_NOT_PART_10"` from
 `@cosyte/dicom` or `"NO_MSH_SEGMENT"` from `@cosyte/hl7`). Absent otherwise. A fixed identifier,
 never a value from the input.
 

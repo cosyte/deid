@@ -25,7 +25,7 @@ import {
   type DicomAnnexEOption,
 } from "../../src/dicom/index.js";
 import { foldReport } from "../../src/dicom/fold.js";
-import { buildPhiDataset, pad } from "../_helpers/dicom/fixtures.js";
+import { buildPhiDataset, pad, latin1Text } from "../_helpers/dicom/fixtures.js";
 import type { BuildDicomSqElement } from "../_helpers/dicom/build-dicom.js";
 
 /** A policy that does not claim the reserved label. */
@@ -122,7 +122,7 @@ describe("Clean Descriptors under the safe-harbor label", () => {
   it("is refused under an explicit safe-harbor string and policy object", () => {
     for (const policy of ["safe-harbor", defineDeidPolicy({ name: "safe-harbor" })] as const) {
       const thrown = thrownBy(() =>
-        deidentifyDicomBuffer(serializeDicom(codedListDataset()), {
+        deidentifyDicomBuffer(serializeDicom(codedListDataset(), { normalize: true }), {
           policy,
           annexEOptions: ["CleanDescriptors"],
         }),
@@ -135,10 +135,13 @@ describe("Clean Descriptors under the safe-harbor label", () => {
 describe("Clean Descriptors under another policy removes the coded lists it cleans", () => {
   it("no Code Meaning or Code Value of a cleaned coded list reaches the bytes", () => {
     const options = { policy: RESEARCH, annexEOptions: ["CleanDescriptors"] as const };
-    const fromDataset = serializeDicom(
-      deidentifyDicom(codedListDataset(), options).dataset,
-    ).toString("latin1");
-    const fromBuffer = deidentifyDicomBuffer(serializeDicom(codedListDataset()), options).bytes;
+    const fromDataset = latin1Text(
+      serializeDicom(deidentifyDicom(codedListDataset(), options).dataset, { normalize: true }),
+    );
+    const fromBuffer = deidentifyDicomBuffer(
+      serializeDicom(codedListDataset(), { normalize: true }),
+      options,
+    ).bytes;
     for (const latin1 of [fromDataset, fromBuffer.toString("latin1")]) {
       for (const value of CODED_TEXT) {
         expect(latin1.includes(value), `survived: ${value}`).toBe(false);
@@ -190,7 +193,9 @@ describe("Clean Descriptors under another policy removes the coded lists it clea
   });
 
   it("with no option named, the same lists are removed by the Basic Profile, as before", () => {
-    const { bytes } = deidentifyDicomBuffer(serializeDicom(codedListDataset()));
+    const { bytes } = deidentifyDicomBuffer(
+      serializeDicom(codedListDataset(), { normalize: true }),
+    );
     const latin1 = bytes.toString("latin1");
     for (const value of CODED_TEXT) expect(latin1.includes(value), value).toBe(false);
   });
@@ -199,7 +204,7 @@ describe("Clean Descriptors under another policy removes the coded lists it clea
 describe("a cleaned coded list nested inside a kept sequence", () => {
   it("is refused, with no output, rather than released with its text", () => {
     const thrown = thrownBy(() =>
-      deidentifyDicomBuffer(serializeDicom(nestedCodedListDataset()), {
+      deidentifyDicomBuffer(serializeDicom(nestedCodedListDataset(), { normalize: true }), {
         policy: RESEARCH,
         annexEOptions: ["CleanDescriptors"],
       }),
@@ -216,7 +221,9 @@ describe("a cleaned coded list nested inside a kept sequence", () => {
   });
 
   it("is removed by the Basic Profile when no option is named", () => {
-    const { bytes } = deidentifyDicomBuffer(serializeDicom(nestedCodedListDataset()));
+    const { bytes } = deidentifyDicomBuffer(
+      serializeDicom(nestedCodedListDataset(), { normalize: true }),
+    );
     expect(bytes.toString("latin1").includes(FAKE.nestedMeaning)).toBe(false);
   });
 });

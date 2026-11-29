@@ -128,7 +128,7 @@ describe("deidentifyDicomBuffer, on bytes the DICOM parser refuses", () => {
     const bytes = Buffer.concat([Buffer.from(PLANTED, "latin1"), Buffer.alloc(16)]);
     expectRefusal(
       thrown(() => deidentifyDicomBuffer(bytes)),
-      { code: UNPARSEABLE, parserCode: "NOT_DICOM_PART_10", byteOffset: 0, label: "DICOM" },
+      { code: UNPARSEABLE, parserCode: "DICOM_NOT_PART_10", byteOffset: 0, label: "DICOM" },
     );
   });
 
@@ -140,14 +140,14 @@ describe("deidentifyDicomBuffer, on bytes the DICOM parser refuses", () => {
     ]);
     expectRefusal(
       thrown(() => deidentifyDicomBuffer(bytes)),
-      { code: UNPARSEABLE, parserCode: "INVALID_FILE_META", byteOffset: 132, label: "DICOM" },
+      { code: UNPARSEABLE, parserCode: "DICOM_INVALID_FILE_META", byteOffset: 132, label: "DICOM" },
     );
   });
 
   it("refuses an empty buffer", () => {
     expectRefusal(
       thrown(() => deidentifyDicomBuffer(new Uint8Array(0))),
-      { code: UNPARSEABLE, parserCode: "EMPTY_INPUT", byteOffset: 0, label: "DICOM" },
+      { code: UNPARSEABLE, parserCode: "DICOM_EMPTY_INPUT", byteOffset: 0, label: "DICOM" },
     );
   });
 });
@@ -165,7 +165,7 @@ describe("deidentifyDicom, when the delegated Annex E pass refuses", () => {
       thrown(() => deidentifyDicom(jpip)),
       {
         code: FATAL_CODES.DEID_FORMAT_UNSUPPORTED,
-        parserCode: "UNSUPPORTED_TRANSFER_SYNTAX",
+        parserCode: "DICOM_DEIDENT_UNSUPPORTED_TRANSFER_SYNTAX",
         label: "Annex E",
       },
     );
@@ -174,7 +174,11 @@ describe("deidentifyDicom, when the delegated Annex E pass refuses", () => {
   it("refuses a UID root the pass cannot use, without repeating it", () => {
     expectRefusal(
       thrown(() => deidentifyDicom(buildPhiDataset(), { uidRoot: PLANTED })),
-      { code: FATAL_CODES.DEID_POLICY_INVALID, parserCode: "INVALID_OPTIONS", label: "uidRoot" },
+      {
+        code: FATAL_CODES.DEID_POLICY_INVALID,
+        parserCode: "DICOM_DEIDENT_INVALID_OPTIONS",
+        label: "uidRoot",
+      },
     );
   });
 
@@ -182,7 +186,11 @@ describe("deidentifyDicom, when the delegated Annex E pass refuses", () => {
     const bytes = buildDicom({ transferSyntax: TS_EXPLICIT_LE, elements: [] });
     expectRefusal(
       thrown(() => deidentifyDicomBuffer(bytes, { uidRoot: `2.25.${FAMILY}` })),
-      { code: FATAL_CODES.DEID_POLICY_INVALID, parserCode: "INVALID_OPTIONS", label: "uidRoot" },
+      {
+        code: FATAL_CODES.DEID_POLICY_INVALID,
+        parserCode: "DICOM_DEIDENT_INVALID_OPTIONS",
+        label: "uidRoot",
+      },
     );
   });
 });
@@ -378,11 +386,10 @@ describe("the parser code a refusal keeps", () => {
 describe("the DICOM byte offset a refusal keeps", () => {
   const at = (offset: number, frame: string): DicomParseError =>
     new DicomParseError(
-      "INVALID_FILE_META",
+      "DICOM_INVALID_FILE_META",
       "fixed",
       offset,
       frame as typeof OFFSET_FRAMES.INPUT,
-      "",
     );
 
   it("keeps an offset counted from the start of the caller's buffer", () => {

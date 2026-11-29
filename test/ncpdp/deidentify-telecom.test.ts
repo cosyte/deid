@@ -184,9 +184,9 @@ describe("NCPDP Telecom manifest + immutability + fatal", () => {
 
   it("never mutates the input transaction", () => {
     const tx = parseTelecom(loadRaw());
-    const before = serializeTelecom(tx);
+    const before = serializeTelecom(tx, { normalize: true });
     deidentifyTelecom(tx, { context: ctx });
-    expect(serializeTelecom(tx)).toBe(before);
+    expect(serializeTelecom(tx, { normalize: true })).toBe(before);
   });
 
   it("throws DEID_NO_KEY when a keyed transform is required but no key context is supplied", () => {

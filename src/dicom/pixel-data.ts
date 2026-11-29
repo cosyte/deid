@@ -59,7 +59,7 @@ interface PixelDataSplit {
   /** The dataset with a two-byte Pixel Data value: where its file differs places the element. */
   readonly probe: Dataset;
   /** The Pixel Data value, as the dataset holds it (never copied here). */
-  readonly value: Buffer;
+  readonly value: Uint8Array;
   /** The bytes the empty Pixel Data element is written as, which must end the header-only file. */
   readonly emptyElement: Buffer;
 }
@@ -149,8 +149,8 @@ function endsWithPixelData(head: Buffer, probe: Buffer, emptyElement: Buffer): b
 }
 
 /**
- * What the declaration check reads: the file as `serializeDicom` writes it, or, when the shape
- * allows, that file with the Pixel Data value left out. Everything in front of Pixel Data is the same
+ * What the declaration check reads: the file as `serializeDicom` writes it normalized, or, when the
+ * shape allows, that file with the Pixel Data value left out. Everything in front of Pixel Data is the same
  * bytes either way, and the declaration is in front of it.
  *
  * @param dataset - The de-identified dataset to write.
@@ -161,14 +161,24 @@ function endsWithPixelData(head: Buffer, probe: Buffer, emptyElement: Buffer): b
  */
 export function writeDicom(dataset: Dataset, whole: boolean): Buffer {
   const split = splitPixelData(dataset);
-  if (split === undefined) return serializeDicom(dataset);
-  const head = serializeDicom(split.headerOnly);
-  const probe = serializeDicom(split.probe);
-  if (!endsWithPixelData(head, probe, split.emptyElement)) return serializeDicom(dataset);
+  if (split === undefined) return serialize(dataset);
+  const head = serialize(split.headerOnly);
+  const probe = serialize(split.probe);
+  if (!endsWithPixelData(head, probe, split.emptyElement)) return serialize(dataset);
   if (!whole) return head;
   const out = Buffer.allocUnsafe(head.length + split.value.length);
   head.copy(out, 0);
   out.writeUInt32LE(split.value.length, head.length - 4);
-  split.value.copy(out, head.length);
+  out.set(split.value, head.length);
   return out;
+}
+
+/**
+ * The dataset as `serializeDicom` writes it normalized: every Data Set in ascending tag order,
+ * odd-length values padded and retired group lengths left out. That is the file this pass has always
+ * written, and the form the checks above compare. The bytes are viewed as a `Buffer`, never copied.
+ */
+function serialize(dataset: Dataset): Buffer {
+  const bytes = serializeDicom(dataset, { normalize: true });
+  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 }

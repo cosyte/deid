@@ -79,9 +79,9 @@ function dataset(
 }
 
 /** What a write produced: its bytes, or the name of what it threw. */
-function outcome(write: () => Buffer): string {
+function outcome(write: () => Uint8Array): string {
   try {
-    return write().toString("hex");
+    return Buffer.from(write()).toString("hex");
   } catch (error) {
     return `threw ${(error as Error).name}`;
   }
@@ -169,12 +169,14 @@ describe("writeDicom writes exactly what serializeDicom writes", () => {
   for (const [name, build] of shapes) {
     it(`${name}: the whole file`, () => {
       const ds = build();
-      expect(outcome(() => writeDicom(ds, true))).toBe(outcome(() => serializeDicom(ds)));
+      expect(outcome(() => writeDicom(ds, true))).toBe(
+        outcome(() => serializeDicom(ds, { normalize: true })),
+      );
     });
 
     it(`${name}: the bytes in front of the value are the file's own`, () => {
       const ds = build();
-      const full = outcome(() => serializeDicom(ds));
+      const full = outcome(() => serializeDicom(ds, { normalize: true }));
       const head = outcome(() => writeDicom(ds, false));
       if (full.startsWith("threw")) {
         expect(head).toBe(full);
@@ -198,13 +200,17 @@ describe("writeDicom writes exactly what serializeDicom writes", () => {
       ],
     });
     const { bytes } = deidentifyDicomBuffer(file);
-    expect(bytes.equals(serializeDicom(deidentifyDicom(parseDicom(file)).dataset))).toBe(true);
+    expect(
+      bytes.equals(serializeDicom(deidentifyDicom(parseDicom(file)).dataset, { normalize: true })),
+    ).toBe(true);
   });
 
   it("the fast shapes really are written without the value", () => {
     const ds = dataset([{ tag: "7FE00010", vr: "OW", value: pixels(256) }]);
-    expect(writeDicom(ds, false).length).toBe(serializeDicom(ds).length - 256);
+    expect(writeDicom(ds, false).length).toBe(serializeDicom(ds, { normalize: true }).length - 256);
     const implicit = dataset([{ tag: "7FE00010", vr: "OW", value: pixels(256) }], TS_IMPLICIT_LE);
-    expect(writeDicom(implicit, false).length).toBe(serializeDicom(implicit).length - 256);
+    expect(writeDicom(implicit, false).length).toBe(
+      serializeDicom(implicit, { normalize: true }).length - 256,
+    );
   });
 });

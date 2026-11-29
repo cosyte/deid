@@ -182,7 +182,9 @@ export const FORMATS = [
     endToEnd: (pkg) => (text) => deidentifyTelecomBatch(pkg, text),
     parserAlone: (pkg) => (text) =>
       `${telecomLines(text)
-        .map((line) => pkg.ncpdp.serializeTelecom(pkg.ncpdp.parseTelecom(line)))
+        .map((line) =>
+          pkg.ncpdp.serializeTelecom(pkg.ncpdp.parseTelecom(line), { normalize: true }),
+        )
         .join("\n")}\n`,
     parse: (pkg, text) => telecomLines(text).map((line) => pkg.ncpdp.parseTelecom(line)),
     adapter: (pkg) => (transactions) => {
@@ -200,7 +202,8 @@ export const FORMATS = [
       { label: "Enhanced CT, 200 frames, 100 MiB", inputs: 1, build: (i) => enhancedCt(i, 200) },
     ],
     endToEnd: (pkg) => (bytes) => pkg.deidDicom.deidentifyDicomBuffer(bytes).bytes,
-    parserAlone: (pkg) => (bytes) => pkg.dicom.serializeDicom(pkg.dicom.parseDicom(bytes)),
+    parserAlone: (pkg) => (bytes) =>
+      pkg.dicom.serializeDicom(pkg.dicom.parseDicom(bytes), { normalize: true }),
     parse: (pkg, bytes) => pkg.dicom.parseDicom(bytes),
     adapter: (pkg) => (dataset) => pkg.deidDicom.deidentifyDicom(dataset).manifest.length,
   },

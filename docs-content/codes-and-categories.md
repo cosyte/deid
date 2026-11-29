@@ -31,12 +31,12 @@ nothing. Every message is a fixed sentence with no value, key or offset in it.
 | `DEID_KEY_TOO_SHORT`          | an HMAC key or an explicit date-shift seed is shorter than 16 bytes (128 bits), counted on the bytes the HMAC uses                                                                                                                                                                                                             |
 | `DEID_INPUT_UNPARSEABLE`      | the format's parser refused the input: the text or bytes handed to `deidentifyHl7String`, `deidentifyX12String`, `deidentifyTelecomString`, `deidentifyFhirJson` or `deidentifyDicomBuffer`, or the source XML `deidentifyCcda` re-reads under the parser's default limits. The parser's own error is not passed on; see below |
 
-Another library's error never leaves a pass. Some parser errors carry raw bytes of the input for
-debugging (a `snippet` with the first characters of an HL7 v2 message or an X12 interchange, or 16
-bytes of a DICOM file as hex), so the `DeidError` thrown in their place carries none of it and no
+Another library's error never leaves a pass. A parser error can carry raw bytes of the input for
+debugging (a `snippet` with the first characters of an HL7 v2 message), so the `DeidError` thrown in
+their place carries none of it and no
 `cause`. It carries two fields beside `code`, each set only when it has something to carry:
 
-- `parserCode`: the parser's own code (such as `NOT_DICOM_PART_10` or `NO_MSH_SEGMENT`), kept only
+- `parserCode`: the parser's own code (such as `DICOM_NOT_PART_10` or `NO_MSH_SEGMENT`), kept only
   when it is a member of a code registry the parser publishes.
 - `byteOffset`: for `deidentifyDicomBuffer` only, where in your buffer the parser stopped, kept only
   when the parser counted it from the start of the buffer.

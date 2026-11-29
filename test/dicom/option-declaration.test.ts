@@ -24,7 +24,7 @@ import {
   resolveMethodDeclaration,
 } from "../../src/dicom/method-codes.js";
 import { resolveDicomOptions } from "../../src/dicom/policy-map.js";
-import { buildPhiDataset } from "../_helpers/dicom/fixtures.js";
+import { buildPhiDataset, latin1Text } from "../_helpers/dicom/fixtures.js";
 
 /** The two pixel options: work a metadata-only pass does not do, so never applied. */
 const PIXEL_OPTION_CODE_VALUES = ["113101", "113102"];
@@ -88,7 +88,7 @@ describe("a withheld option is never written into (0012,0064)", () => {
     // Non-vacuity: there really are withheld options, and their terms really are absent from the bytes.
     const withheld = optionDeclarations.filter((d) => d.status === "withheld");
     expect(withheld.length).toBe(12);
-    const serialized = serializeDicom(dataset).toString("latin1");
+    const serialized = latin1Text(serializeDicom(dataset, { normalize: true }));
     for (const declaration of withheld) {
       expect(
         serialized.includes(declaration.term.codeValue),
@@ -99,7 +99,9 @@ describe("a withheld option is never written into (0012,0064)", () => {
   });
 
   it("the same holds on the byte entry point, read back through the parser", () => {
-    const { bytes, optionDeclarations } = deidentifyDicomBuffer(serializeDicom(buildPhiDataset()));
+    const { bytes, optionDeclarations } = deidentifyDicomBuffer(
+      serializeDicom(buildPhiDataset(), { normalize: true }),
+    );
     const items = parseDicom(bytes).get("00120064")?.items ?? [];
     expect(items).toHaveLength(1);
     // And the withheld declarations are still readable, on the result rather than in the sequence.

@@ -1,11 +1,10 @@
 /**
  * What the DICOM adapter throws in place of an error from `@cosyte/dicom`.
  *
- * `parseDicom` throws a `DicomParseError` whose `snippet` is 16 raw bytes of the file (a patient's
- * name, if that is where the parse stopped), and whose message can carry a context path. The
- * delegated Annex E pass throws a `DeidentifyError` whose message can repeat an option the caller
- * passed. Neither is passed on: each becomes a {@link DeidError} with a fixed message, keeping the
- * peer's code only when it is a member of a registry `@cosyte/dicom` publishes.
+ * `parseDicom` throws a `DicomParseError` whose message can carry a context path. The delegated
+ * Annex E pass throws a `DicomDeidentifyError` whose message can repeat an option the caller passed.
+ * Neither is passed on: each becomes a {@link DeidError} with a fixed message, keeping the peer's
+ * code only when it is a member of a registry `@cosyte/dicom` publishes.
  *
  * @packageDocumentation
  * @internal
@@ -13,10 +12,10 @@
 
 import {
   DEIDENTIFY_ERROR_CODES,
+  DICOM_FATAL_CODES,
+  DICOM_WARNING_CODES,
   DicomParseError,
-  FATAL_CODES as DICOM_FATAL_CODES,
   OFFSET_FRAMES,
-  WARNING_CODES as DICOM_WARNING_CODES,
 } from "@cosyte/dicom";
 
 import { DeidError, FATAL_CODES } from "../codes.js";
@@ -73,7 +72,7 @@ export function delegateOrRefuse<T>(delegate: () => T): T {
     return delegate();
   } catch (err) {
     const parserCode = parserCodeOf(err, DICOM_DEIDENTIFY_CODES);
-    if (parserCode === DEIDENTIFY_ERROR_CODES.INVALID_OPTIONS) {
+    if (parserCode === DEIDENTIFY_ERROR_CODES.DICOM_DEIDENT_INVALID_OPTIONS) {
       throw new DeidError(FATAL_CODES.DEID_POLICY_INVALID, DELEGATED_OPTION_REFUSED_MESSAGE, {
         parserCode,
       });

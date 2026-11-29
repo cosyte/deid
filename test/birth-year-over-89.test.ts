@@ -35,7 +35,7 @@ import { deidentifyFhirJson } from "../src/fhir/index.js";
 import { deidentifyHl7 } from "../src/hl7/index.js";
 import { deidentifyTelecomString } from "../src/ncpdp/index.js";
 import { deidentifyX12String } from "../src/x12/index.js";
-import { buildPhiDataset } from "./_helpers/dicom/fixtures.js";
+import { buildPhiDataset, latin1Text } from "./_helpers/dicom/fixtures.js";
 
 const C = SAFE_HARBOR_CATEGORIES;
 const D = DEID_DISPOSITION_CODES;
@@ -291,7 +291,7 @@ describe("DICOM: (0010,0030) Patient's Birth Date", () => {
     // value, and the adapter applies no option that keeps it, so a birth year over 89 never survives.
     // The fixture's birth date is 1900.
     const { dataset, manifest } = deidentifyDicom(buildPhiDataset());
-    expect(dataset.get("00100030")?.rawBytes.toString("latin1").trim()).toBe("");
+    expect(latin1Text(dataset.get("00100030")?.rawBytes)?.trim()).toBe("");
     const rows = at(manifest, "(0010,0030) Patient's Birth Date");
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ disposition: "removed", code: D.DEID_CATEGORY_REMOVED });

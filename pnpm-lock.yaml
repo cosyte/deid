@@ -29,8 +29,8 @@ importers:
         specifier: ^0.1.11
         version: 0.1.11(fast-check@4.10.2)
       '@cosyte/dicom':
-        specifier: ^0.1.17
-        version: 0.1.17(fast-check@4.10.2)
+        specifier: ^0.2.0
+        version: 0.2.0(fast-check@4.10.2)
       '@cosyte/eslint-config':
         specifier: ^0.1.4
         version: 0.1.4(eslint@10.14.0)(typescript@5.9.3)
@@ -41,8 +41,8 @@ importers:
         specifier: ^0.1.12
         version: 0.1.12(fast-check@4.10.2)
       '@cosyte/ncpdp':
-        specifier: ^0.1.7
-        version: 0.1.7
+        specifier: ^0.2.0
+        version: 0.2.0(fast-check@4.10.2)
       '@cosyte/prettier-config':
         specifier: ^0.1.2
         version: 0.1.2
@@ -65,8 +65,8 @@ importers:
         specifier: ^0.1.6
         version: 0.1.6(@cosyte/script-utils@0.1.17)(@stryker-mutator/core@10.1.1(@types/node@22.20.1))(@stryker-mutator/vitest-runner@10.1.1(@stryker-mutator/core@10.1.1(@types/node@22.20.1))(vitest@5.1.0))(@vitest/coverage-v8@5.1.0)(typescript@5.9.3)(vite@8.3.6(@types/node@22.20.1)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(vitest@5.1.0)
       '@cosyte/x12':
-        specifier: ^0.1.13
-        version: 0.1.13(fast-check@4.10.2)
+        specifier: ^0.2.0
+        version: 0.2.0(fast-check@4.10.2)
       '@stryker-mutator/core':
         specifier: 10.1.1
         version: 10.1.1(@types/node@22.20.1)
@@ -420,8 +420,8 @@ packages:
       fast-check:
         optional: true
 
-  '@cosyte/dicom@0.1.17':
-    resolution: {integrity: sha512-oC+YcYAHlXk6rsauw1I+at0Wum3GHg7TtidVuAE252s5bmPv0AYCIxMjWic0vaALLpR40qCeA5iQxc3D15DbJw==}
+  '@cosyte/dicom@0.2.0':
+    resolution: {integrity: sha512-tRH/RULYTBQ8dW2LuXlN1bRsjw9KR4rjC/lKMRQ8so80a4OdGL16JOLE8fC4iS2uoDgwILoQg7synwqsu5plmA==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
       fast-check: ^4.0.0
@@ -454,9 +454,14 @@ packages:
       fast-check:
         optional: true
 
-  '@cosyte/ncpdp@0.1.7':
-    resolution: {integrity: sha512-jcbPL1xxfSJ4F875Ax7Klmc8UyHidZepToJYBWz0Noi6fLiHaoXVfulOWCNEv+uCX6Dp/Tp5NIW0uguNDZ3SKA==}
+  '@cosyte/ncpdp@0.2.0':
+    resolution: {integrity: sha512-fyOJjQzH4BPqVMHyAms9QC3UzRWoLeR+/io0bzh3bM+loFA57tuBy3JZMac/W/Av6y25elmO6yqf+Biaz9meew==}
     engines: {node: '>=22.0.0'}
+    peerDependencies:
+      fast-check: ^4.0.0
+    peerDependenciesMeta:
+      fast-check:
+        optional: true
 
   '@cosyte/prettier-config@0.1.2':
     resolution: {integrity: sha512-bpcOjNAU+IBscFxZk7CBODgd7VRwOirg8LlffJLAQUTobI1JunbvAZa98u1BNv+/m5ILMGVNFopGW9HPNA2H5Q==}
@@ -506,8 +511,8 @@ packages:
       typescript:
         optional: true
 
-  '@cosyte/x12@0.1.13':
-    resolution: {integrity: sha512-F67uRasz7Dr4WmVOoaEYtOD/KO48v1Q6k+DQNh/BErXL1F2pR7DfyWxibNuHJrS7QI54IwgZSRu1zP0MWm8Pbg==}
+  '@cosyte/x12@0.2.0':
+    resolution: {integrity: sha512-umpeM3W1W0TyNHih3bFGxYIYpEnGavmD/Zuijt9p4rWf7CiCZrxouRitl9ju3sGVNkimzUDqkE7bR6gMdbRAoQ==}
     engines: {node: '>=22.0.0'}
     peerDependencies:
       fast-check: ^4.0.0
@@ -3319,7 +3324,7 @@ snapshots:
     optionalDependencies:
       fast-check: 4.10.2
 
-  '@cosyte/dicom@0.1.17(fast-check@4.10.2)':
+  '@cosyte/dicom@0.2.0(fast-check@4.10.2)':
     optionalDependencies:
       fast-check: 4.10.2
 
@@ -3342,7 +3347,9 @@ snapshots:
     optionalDependencies:
       fast-check: 4.10.2
 
-  '@cosyte/ncpdp@0.1.7': {}
+  '@cosyte/ncpdp@0.2.0(fast-check@4.10.2)':
+    optionalDependencies:
+      fast-check: 4.10.2
 
   '@cosyte/prettier-config@0.1.2': {}
 
@@ -3401,7 +3408,7 @@ snapshots:
       '@stryker-mutator/vitest-runner': 10.1.1(@stryker-mutator/core@10.1.1(@types/node@22.20.1))(vitest@5.1.0)
       typescript: 5.9.3
 
-  '@cosyte/x12@0.1.13(fast-check@4.10.2)':
+  '@cosyte/x12@0.2.0(fast-check@4.10.2)':
     optionalDependencies:
       fast-check: 4.10.2
 

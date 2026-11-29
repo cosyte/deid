@@ -116,5 +116,7 @@ export function applyTelecom(
     transactions: [transaction],
     decodedTransactionCount: 1,
   };
-  return serializeTelecom(deidentified);
+  // `normalize` writes the canonical form from this model, so the serializer can never hand back
+  // text a parser read in place of the de-identified segments.
+  return serializeTelecom(deidentified, { normalize: true });
 }

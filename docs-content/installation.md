@@ -37,13 +37,14 @@ for the formats you handle, and nothing else is pulled in.
 | HL7 v2        | `@cosyte/deid/hl7`   | `@cosyte/hl7`     | 0.1.8                    |
 | C-CDA         | `@cosyte/deid/ccda`  | `@cosyte/ccda`    | 0.1.6                    |
 | FHIR R4       | `@cosyte/deid/fhir`  | `@cosyte/fhir`    | 0.1.8                    |
-| X12 EDI       | `@cosyte/deid/x12`   | `@cosyte/x12`     | 0.1.10                   |
-| NCPDP Telecom | `@cosyte/deid/ncpdp` | `@cosyte/ncpdp`   | 0.1.6                    |
-| DICOM         | `@cosyte/deid/dicom` | `@cosyte/dicom`   | 0.1.11                   |
+| X12 EDI       | `@cosyte/deid/x12`   | `@cosyte/x12`     | 0.2.0                    |
+| NCPDP Telecom | `@cosyte/deid/ncpdp` | `@cosyte/ncpdp`   | 0.2.0                    |
+| DICOM         | `@cosyte/deid/dicom` | `@cosyte/dicom`   | 0.2.0                    |
 
 Each peer range starts at the lowest release our CI installs and passes the whole test suite on, and
-admits every later 0.1 release. If npm reports a peer conflict, update the parser within its 0.1
-line, for example `npm install @cosyte/hl7@^0.1.8`.
+admits every later release on that line: 0.1 for `@cosyte/hl7`, `@cosyte/ccda` and `@cosyte/fhir`,
+0.2 for `@cosyte/x12`, `@cosyte/ncpdp` and `@cosyte/dicom`. If npm reports a peer conflict, update
+the parser within its line, for example `npm install @cosyte/hl7@^0.1.8`.
 
 ```bash
 npm install --save-exact @cosyte/deid @cosyte/hl7
