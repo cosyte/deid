@@ -73,6 +73,8 @@ describe("NCPDP Telecom: transmission-level segments", () => {
     deidentifyTelecom(parsed, { context: ctx });
     const serialize = vi.mocked(ncpdpTelecom.serializeTelecom);
     expect(serialize).toHaveBeenCalledTimes(1);
+    // The canonical form, written from the model: never the text the parser read.
+    expect(serialize.mock.calls[0]?.[1]).toEqual({ normalize: true });
     const model = serialize.mock.calls[0]?.[0] as TelecomTransaction;
     const shared = JSON.stringify(model.transmissionSegments);
     for (const sentinel of SENTINELS) expect(shared).not.toContain(sentinel);

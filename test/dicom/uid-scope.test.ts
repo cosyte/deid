@@ -13,7 +13,7 @@ import { serializeDicom } from "@cosyte/dicom";
 import { describe, expect, it } from "vitest";
 
 import { deidentifyDicom, deidentifyDicomBuffer } from "../../src/dicom/index.js";
-import { buildPhiDataset } from "../_helpers/dicom/fixtures.js";
+import { buildPhiDataset, latin1Text } from "../_helpers/dicom/fixtures.js";
 
 describe("a run given no cross-file UID cache states that the scope is the single call", () => {
   it("declares the single-call scope on the dataset entry point", () => {
@@ -23,7 +23,9 @@ describe("a run given no cross-file UID cache states that the scope is the singl
   });
 
   it("declares the same on the byte entry point", () => {
-    const { uidReferentialIntegrity } = deidentifyDicomBuffer(serializeDicom(buildPhiDataset()));
+    const { uidReferentialIntegrity } = deidentifyDicomBuffer(
+      serializeDicom(buildPhiDataset(), { normalize: true }),
+    );
     expect(uidReferentialIntegrity.scope).toBe("single-call");
     expect(uidReferentialIntegrity.statement).toContain("no shared");
   });
@@ -53,7 +55,7 @@ describe("a run given a shared cache declares a scope distinguishable from the n
 
   it("declares the shared-cache scope on the byte entry point too", () => {
     const uidMap = new Map<string, string>();
-    const part10 = serializeDicom(buildPhiDataset());
+    const part10 = serializeDicom(buildPhiDataset(), { normalize: true });
     expect(deidentifyDicomBuffer(part10, { uidMap }).uidReferentialIntegrity.scope).toBe(
       "caller-supplied-cache",
     );
@@ -69,8 +71,8 @@ describe("a run given a shared cache declares a scope distinguishable from the n
     expect(uidMap.size).toBeGreaterThan(0);
     // And a second call sharing it remaps consistently, which is the guarantee the scope names.
     const b = deidentifyDicom(buildPhiDataset(), { uidMap });
-    expect(a.dataset.get("0020000D")?.rawBytes.toString("latin1")).toBe(
-      b.dataset.get("0020000D")?.rawBytes.toString("latin1"),
+    expect(latin1Text(a.dataset.get("0020000D")?.rawBytes)).toBe(
+      latin1Text(b.dataset.get("0020000D")?.rawBytes),
     );
   });
 

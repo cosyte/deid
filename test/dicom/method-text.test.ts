@@ -20,7 +20,7 @@ import { describe, expect, it } from "vitest";
 import { defineDeidPolicy } from "../../src/index.js";
 import { deidentifyDicom, deidentifyDicomBuffer } from "../../src/dicom/index.js";
 import { resolveDicomOptions } from "../../src/dicom/policy-map.js";
-import { buildPhiDataset } from "../_helpers/dicom/fixtures.js";
+import { buildPhiDataset, latin1Text } from "../_helpers/dicom/fixtures.js";
 
 const TAG_METHOD_TEXT = "00120063";
 const LO_VALUE_MAX = 64;
@@ -30,7 +30,7 @@ const OVER_LENGTH_CODE = "DICOM_DEIDENT_METHOD_VALUE_OVER_LENGTH";
 function methodValues(dataset: Dataset): string[] {
   const element = dataset.get(TAG_METHOD_TEXT);
   expect(element?.vr).toBe("LO");
-  const text = element?.rawBytes.toString("latin1") ?? "";
+  const text = latin1Text(element?.rawBytes) ?? "";
   return text.split("\\").map((value) => value.replace(/[ \0]+$/u, ""));
 }
 
@@ -45,7 +45,9 @@ function expectFitsLo(values: readonly string[]): void {
 
 describe("(0012,0063) De-identification Method fits LO, 64 characters per Value", () => {
   it("writes the default method as several Values, each inside the cap, read back by @cosyte/dicom", () => {
-    const { bytes, warnings } = deidentifyDicomBuffer(serializeDicom(buildPhiDataset()));
+    const { bytes, warnings } = deidentifyDicomBuffer(
+      serializeDicom(buildPhiDataset(), { normalize: true }),
+    );
     const values = methodValues(parseDicom(bytes));
 
     expectFitsLo(values);
@@ -67,9 +69,12 @@ describe("(0012,0063) De-identification Method fits LO, 64 characters per Value"
   it("bounds a custom policy name that is long, and keeps a backslash in it from splitting a Value", () => {
     const name = `research\\${"x".repeat(120)}`;
     const policy = defineDeidPolicy({ name });
-    const { bytes, warnings } = deidentifyDicomBuffer(serializeDicom(buildPhiDataset()), {
-      policy,
-    });
+    const { bytes, warnings } = deidentifyDicomBuffer(
+      serializeDicom(buildPhiDataset(), { normalize: true }),
+      {
+        policy,
+      },
+    );
     const values = methodValues(parseDicom(bytes));
 
     expectFitsLo(values);
@@ -135,9 +140,12 @@ describe("(0012,0063) carries a policy name only as characters an LO Value can h
   for (const { label, name, expected } of cases) {
     it(`writes a name holding ${label} as exactly four Values with no control character`, () => {
       const policy = defineDeidPolicy({ name });
-      const { bytes, warnings } = deidentifyDicomBuffer(serializeDicom(buildPhiDataset()), {
-        policy,
-      });
+      const { bytes, warnings } = deidentifyDicomBuffer(
+        serializeDicom(buildPhiDataset(), { normalize: true }),
+        {
+          policy,
+        },
+      );
       const dataset = parseDicom(bytes);
       const values = methodValues(dataset);
 
@@ -163,9 +171,12 @@ describe("(0012,0063) carries a policy name only as characters an LO Value can h
   it("measures a long name after mapping, so its Value is 64 characters on the wire", () => {
     const name = String.fromCodePoint(0x15c).repeat(40) + String.fromCodePoint(0x1f600).repeat(40);
     const policy = defineDeidPolicy({ name });
-    const { bytes, warnings } = deidentifyDicomBuffer(serializeDicom(buildPhiDataset()), {
-      policy,
-    });
+    const { bytes, warnings } = deidentifyDicomBuffer(
+      serializeDicom(buildPhiDataset(), { normalize: true }),
+      {
+        policy,
+      },
+    );
     const dataset = parseDicom(bytes);
     const values = methodValues(dataset);
 

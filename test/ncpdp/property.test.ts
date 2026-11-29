@@ -110,13 +110,13 @@ describe("deidentifyTelecom, fail-safe invariants", () => {
     checkProperty(
       "never mutates the input transaction",
       fc.property(transactionArb(), (tx) => {
-        const before = serializeTelecom(tx);
+        const before = serializeTelecom(tx, { normalize: true });
         try {
           deidentifyTelecom(tx, { context: ctx });
         } catch (err) {
           if (!(err instanceof DeidError && FATAL.has(err.code))) throw err;
         }
-        expect(serializeTelecom(tx)).toBe(before);
+        expect(serializeTelecom(tx, { normalize: true })).toBe(before);
       }),
     );
   });

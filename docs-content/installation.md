@@ -42,8 +42,9 @@ for the formats you handle, and nothing else is pulled in.
 | DICOM         | `@cosyte/deid/dicom` | `@cosyte/dicom`   | 0.1.11                   |
 
 Each peer range starts at the lowest release our CI installs and passes the whole test suite on, and
-admits every later 0.1 release. If npm reports a peer conflict, update the parser within its 0.1
-line, for example `npm install @cosyte/hl7@^0.1.8`.
+admits every later 0.1 release. The ranges for `@cosyte/x12`, `@cosyte/ncpdp` and `@cosyte/dicom`
+also admit their 0.2 line. If npm reports a peer conflict, update the parser within a line the range
+admits, for example `npm install @cosyte/hl7@^0.1.8`.
 
 ```bash
 npm install --save-exact @cosyte/deid @cosyte/hl7

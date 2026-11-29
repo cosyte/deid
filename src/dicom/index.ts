@@ -260,11 +260,13 @@ export function deidentifyDicomBuffer(
   bytes: Buffer | Uint8Array | ArrayBuffer,
   options: DicomDeidOptions = {},
 ): DicomBufferDeidResult {
-  // The parser's own error is never passed on: its `snippet` holds raw bytes of the file.
+  // The parser's own error is never passed on: its `snippet` holds raw bytes of the file. An
+  // `ArrayBuffer` is handed to `parseDicom` as a view of the same memory, never copied: reading one
+  // directly is deprecated in `@cosyte/dicom` 0.2.
   const dataset = readOrRefuse(
     "dicom",
     DICOM_PARSE_CODES,
-    () => parseDicom(bytes),
+    () => parseDicom(bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : bytes),
     dicomInputOffset,
   );
   const { result, bytes: serialized } = runDicomPass(dataset, options, true);

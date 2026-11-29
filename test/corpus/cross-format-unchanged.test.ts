@@ -41,7 +41,7 @@ import { deidentifyFhir } from "../../src/fhir/index.js";
 import { deidentifyX12String } from "../../src/x12/index.js";
 import { deidentifyTelecomString } from "../../src/ncpdp/index.js";
 import { deidentifyDicom } from "../../src/dicom/index.js";
-import { buildPhiDataset } from "../_helpers/dicom/fixtures.js";
+import { buildPhiDataset, latin1Text } from "../_helpers/dicom/fixtures.js";
 
 const FIX = (fmt: string, file: string): string =>
   readFileSync(join(import.meta.dirname, "..", "fixtures", fmt, file), "utf8");
@@ -78,7 +78,9 @@ function transformedDocumentDigests(): Record<string, string> {
     fhir: digest(serializeResource(deidentifyFhir(resource, options()).document)),
     x12: digest(deidentifyX12String(FIX("x12", "837p.edi"), options()).x12),
     ncpdp: digest(deidentifyTelecomString(FIX("ncpdp", "telecom-b1.ncpdp"), options()).telecom),
-    dicom: digest(serializeDicom(deidentifyDicom(buildPhiDataset()).dataset).toString("latin1")),
+    dicom: digest(
+      latin1Text(serializeDicom(deidentifyDicom(buildPhiDataset()).dataset, { normalize: true })),
+    ),
   };
 }
 
@@ -302,12 +304,12 @@ describe("every adapter emits the same transformed document, byte for byte", () 
     // 113-character text became four Values. Putting the old text back has to reproduce the pin from
     // before the split, exactly, with and without the coded declaration.
     const { dataset } = deidentifyDicom(buildPhiDataset());
-    expect(digest(serializeDicom(withPriorMethodText(dataset, false)).toString("latin1"))).toBe(
-      "99a98829ee94575f76b3a48e89740d5b",
-    );
-    expect(digest(serializeDicom(withPriorMethodText(dataset, true)).toString("latin1"))).toBe(
-      "3033a8688dbeac85eec96ba1495df9a8",
-    );
+    expect(
+      digest(latin1Text(serializeDicom(withPriorMethodText(dataset, false), { normalize: true }))),
+    ).toBe("99a98829ee94575f76b3a48e89740d5b");
+    expect(
+      digest(latin1Text(serializeDicom(withPriorMethodText(dataset, true), { normalize: true }))),
+    ).toBe("3033a8688dbeac85eec96ba1495df9a8");
   });
 
   it("and the DICOM document is unchanged once the added declaration is taken back out", () => {
@@ -329,7 +331,7 @@ describe("every adapter emits the same transformed document, byte for byte", () 
       ),
       ...(dataset.fileMeta !== undefined ? { fileMeta: dataset.fileMeta } : {}),
     });
-    expect(digest(serializeDicom(withoutDeclaration).toString("latin1"))).toBe(
+    expect(digest(latin1Text(serializeDicom(withoutDeclaration, { normalize: true })))).toBe(
       "d9a864f5e5760357475082d8d6559d9b",
     );
   });

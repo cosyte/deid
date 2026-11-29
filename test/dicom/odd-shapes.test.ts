@@ -18,7 +18,13 @@ import { WITHHELD_LOCUS_TOKEN } from "../../src/derived-token.js";
 import { assertValueBytes } from "../../src/dicom/fold.js";
 import { deidentifyDicom, deidentifyDicomBuffer } from "../../src/dicom/index.js";
 import { buildDicom, type BuildDicomOptions } from "../_helpers/dicom/build-dicom.js";
-import { buildPhiDataset, pad, TS_EXPLICIT_LE, UID } from "../_helpers/dicom/fixtures.js";
+import {
+  buildPhiDataset,
+  pad,
+  TS_EXPLICIT_LE,
+  UID,
+  latin1Text,
+} from "../_helpers/dicom/fixtures.js";
 
 const C = SAFE_HARBOR_CATEGORIES;
 
@@ -96,7 +102,7 @@ describe("deidentifyDicom, attributes the headline fixtures never carry", () => 
 
   it("remaps UIDs under the root the caller passes", () => {
     const { dataset } = deidentifyDicom(buildPhiDataset(), { uidRoot: "2.25.4242" });
-    const study = dataset.get("0020000D")?.rawBytes.toString("latin1").replace(/\0+$/, "");
+    const study = latin1Text(dataset.get("0020000D")?.rawBytes)?.replace(/\0+$/, "");
     expect(study).toMatch(/^2\.25\.4242\./);
     expect(study).not.toContain(UID.study);
   });

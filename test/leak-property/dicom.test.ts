@@ -27,7 +27,7 @@ import {
   type BuildDicomElement,
   type BuildDicomSqElement,
 } from "../_helpers/dicom/build-dicom.js";
-import { pad, TS_EXPLICIT_LE } from "../_helpers/dicom/fixtures.js";
+import { pad, TS_EXPLICIT_LE, latin1Text } from "../_helpers/dicom/fixtures.js";
 import {
   runLeakProperty,
   sentinelAt,
@@ -273,7 +273,7 @@ function lociOf(dataset: Dataset, context: string, sentinel: string, out: string
     const tag = fmt(element.tag);
     const items = element.items;
     if (items === undefined) {
-      if (element.rawBytes.toString("latin1").includes(sentinel)) out.push(`${context}${tag}`);
+      if (latin1Text(element.rawBytes).includes(sentinel)) out.push(`${context}${tag}`);
       continue;
     }
     items.forEach((item, i) => {
@@ -289,7 +289,7 @@ export function pass(buf: Buffer): PassOutcome {
     const result = deidentifyDicom(input);
     const residual = new Set(result.unexaminedResiduals.map((r) => r.locus.toLowerCase()));
     return {
-      output: serializeDicom(result.dataset).toString("latin1"),
+      output: latin1Text(serializeDicom(result.dataset, { normalize: true })),
       manifest: result.manifest,
       unexaminedResiduals: result.unexaminedResiduals,
       // Every place the sentinel occupies in the parsed input must be named, at its own locus.

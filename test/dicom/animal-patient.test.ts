@@ -34,7 +34,7 @@ import {
   type DicomDeidOptions,
 } from "../../src/dicom/index.js";
 import { removeBreedRegistration } from "../../src/dicom/breed-registration.js";
-import { buildPhiDataset, pad } from "../_helpers/dicom/fixtures.js";
+import { buildPhiDataset, pad, latin1Text } from "../_helpers/dicom/fixtures.js";
 import type { BuildDicomSqElement } from "../_helpers/dicom/build-dicom.js";
 
 /** Plainly fake values: no registry, owner or code system holds any of them. */
@@ -108,15 +108,12 @@ function run(
   options: DicomDeidOptions = {},
 ): ReturnType<typeof deidentifyDicom> & { readonly text: string } {
   const result = deidentifyDicom(dataset, options);
-  return { ...result, text: serializeDicom(result.dataset).toString("latin1") };
+  return { ...result, text: latin1Text(serializeDicom(result.dataset, { normalize: true })) };
 }
 
 /** The trimmed text of a top-level attribute in the output, or undefined when it is absent. */
 function valueOf(result: ReturnType<typeof deidentifyDicom>, tag: string): string | undefined {
-  return result.dataset
-    .get(tag)
-    ?.rawBytes.toString("latin1")
-    .replace(/[\0 ]+$/, "");
+  return latin1Text(result.dataset.get(tag)?.rawBytes)?.replace(/[\0 ]+$/, "");
 }
 
 /** Capture what a call throws, so a test can assert on the typed refusal. */
@@ -196,7 +193,7 @@ describe("the owner is removed", () => {
 
 describe("the breed registration goes beyond Table E.1-1 and is removed", () => {
   it("carries the registration in the input, so its absence below means something", () => {
-    const input = serializeDicom(animalDataset()).toString("latin1");
+    const input = latin1Text(serializeDicom(animalDataset(), { normalize: true }));
     expect(input).toContain(FAKE.registrationNumber);
     expect(input).toContain(FAKE.registryMeaning);
   });
@@ -210,7 +207,7 @@ describe("the breed registration goes beyond Table E.1-1 and is removed", () => 
   });
 
   it("removes it from the bytes of the buffer entry point too", () => {
-    const { bytes } = deidentifyDicomBuffer(serializeDicom(animalDataset()));
+    const { bytes } = deidentifyDicomBuffer(serializeDicom(animalDataset(), { normalize: true }));
     const text = Buffer.from(bytes).toString("latin1");
     expect(text).not.toContain(FAKE.registrationNumber);
     expect(text).not.toContain(FAKE.registryMeaning);

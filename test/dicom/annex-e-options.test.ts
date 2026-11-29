@@ -29,7 +29,7 @@ import {
   type DicomDeidOptions,
 } from "../../src/dicom/index.js";
 import { foldReport } from "../../src/dicom/fold.js";
-import { ALL_SENTINELS, buildPhiDataset, pad } from "../_helpers/dicom/fixtures.js";
+import { ALL_SENTINELS, buildPhiDataset, pad, latin1Text } from "../_helpers/dicom/fixtures.js";
 
 /** A policy that does not claim the reserved label, so the two Retain options may run under it. */
 const RESEARCH = defineDeidPolicy({ name: "synthetic-imaging-research" });
@@ -62,7 +62,7 @@ function optionDataset(): ReturnType<typeof parseDicom> {
 
 /** The text the de-identified dataset carries at a tag, or `undefined` when absent or empty. */
 function text(dataset: ReturnType<typeof parseDicom>, tag: string): string | undefined {
-  const raw = dataset.get(tag)?.rawBytes.toString("latin1").trim();
+  const raw = latin1Text(dataset.get(tag)?.rawBytes)?.trim();
   return raw !== undefined && raw.length > 0 ? raw : undefined;
 }
 
@@ -81,7 +81,7 @@ function run(options: DicomDeidOptions): () => Run {
   return () => {
     if (made === undefined) {
       const result = deidentifyDicom(optionDataset(), options);
-      made = { result, bytes: serializeDicom(result.dataset).toString("latin1") };
+      made = { result, bytes: latin1Text(serializeDicom(result.dataset, { normalize: true })) };
     }
     return made;
   };
@@ -238,7 +238,7 @@ describe("Clean Descriptors (113105)", () => {
 describe("all three at once", () => {
   it("applies each, declares each in table order, and still removes every identifier none names", () => {
     const { bytes, deidentificationMethodCodes, retained } = deidentifyDicomBuffer(
-      serializeDicom(optionDataset()),
+      serializeDicom(optionDataset(), { normalize: true }),
       {
         policy: RESEARCH,
         // Out of table order: the declaration is in CID 7050 order.
@@ -284,7 +284,7 @@ describe("fail closed: the safe-harbor label is refused for an option that keeps
     it(`refuses ${option} under an explicit "safe-harbor" policy string and object`, () => {
       for (const policy of ["safe-harbor", defineDeidPolicy({ name: "safe-harbor" })] as const) {
         const thrown = thrownBy(() =>
-          deidentifyDicomBuffer(serializeDicom(optionDataset()), {
+          deidentifyDicomBuffer(serializeDicom(optionDataset(), { normalize: true }), {
             policy,
             annexEOptions: [option],
           }),
@@ -358,8 +358,10 @@ describe("fail closed: an option the adapter does not offer is refused, never ig
 
 describe("no option named is the full Basic Profile, as before", () => {
   it("an empty list and an absent one give the same output and declare nothing applied", () => {
-    const absent = deidentifyDicomBuffer(serializeDicom(optionDataset()));
-    const empty = deidentifyDicomBuffer(serializeDicom(optionDataset()), { annexEOptions: [] });
+    const absent = deidentifyDicomBuffer(serializeDicom(optionDataset(), { normalize: true }));
+    const empty = deidentifyDicomBuffer(serializeDicom(optionDataset(), { normalize: true }), {
+      annexEOptions: [],
+    });
     expect(empty.bytes.equals(absent.bytes)).toBe(true);
     expect(empty.retained).toEqual([]);
     expect(empty.deidentificationMethodCodes.map((t) => t.codeValue)).toEqual(["113100"]);

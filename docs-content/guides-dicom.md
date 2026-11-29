@@ -192,7 +192,7 @@ const result = deidentifyDicom(dataset, {
 
 result.retained; // => ["RetainPatientCharacteristics"]
 result.deidentificationMethodCodes.map((term) => term.codeValue); // => ["113100", "113108"]
-result.dataset.get("00101010")?.rawBytes.toString("latin1"); // => "042Y"
+Buffer.from(result.dataset.get("00101010")?.rawBytes ?? []).toString("latin1"); // => "042Y"
 result.dataset.get("00100010")?.rawBytes.length; // => 0
 result.manifest.filter((entry) => entry.disposition === "retained").map((entry) => entry.locus); // => ["(0010,1010) Patient's Age", "(0010,1030) Patient's Weight"]
 ```

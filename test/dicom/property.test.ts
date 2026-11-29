@@ -17,7 +17,7 @@ import { describe, expect, it } from "vitest";
 
 import { deidentifyDicom } from "../../src/dicom/index.js";
 import { buildDicom, type BuildDicomElement } from "../_helpers/dicom/build-dicom.js";
-import { pad, TS_EXPLICIT_LE } from "../_helpers/dicom/fixtures.js";
+import { pad, TS_EXPLICIT_LE, latin1Text } from "../_helpers/dicom/fixtures.js";
 import { checkProperty } from "../_helpers/property.js";
 
 /** A tagged synthetic sentinel: obviously fake, never realistic. */
@@ -58,7 +58,7 @@ describe("fail-safe: never throws, never leaks a sentinel (fuzz)", () => {
           elements: elements.map((e) => ({ tag: e.tag, vr: e.vr, value: e.value })),
         });
         const result = deidentifyDicom(parseDicom(buf));
-        const out = serializeDicom(result.dataset).toString("latin1");
+        const out = latin1Text(serializeDicom(result.dataset, { normalize: true }));
         // Leak invariant: every seeded sentinel is gone.
         for (const e of elements) {
           expect(out.includes(e.sentinel), `leaked ${e.sentinel} at ${e.tag}`).toBe(false);
@@ -84,7 +84,9 @@ describe("fail-safe: never throws, never leaks a sentinel (fuzz)", () => {
           transferSyntax: TS_EXPLICIT_LE,
           elements: elements.map((e) => ({ tag: e.tag, vr: e.vr, value: e.value })),
         });
-        const out = serializeDicom(deidentifyDicom(parseDicom(buf)).dataset).toString("latin1");
+        const out = latin1Text(
+          serializeDicom(deidentifyDicom(parseDicom(buf)).dataset, { normalize: true }),
+        );
         for (const e of elements) expect(out.includes(e.sentinel)).toBe(false);
       }),
     );
@@ -110,7 +112,7 @@ describe("consistency: UID remapping is deterministic across arbitrary corpora",
               ],
             });
             const { dataset } = deidentifyDicom(parseDicom(buf), { uidMap });
-            const mapped = dataset.get("0020000D")?.rawBytes.toString("latin1").replace(/\0+$/, "");
+            const mapped = latin1Text(dataset.get("0020000D")?.rawBytes)?.replace(/\0+$/, "");
             expect(mapped).toBeDefined();
             expect(mapped).not.toContain(studyUid);
             if (mapped !== undefined) replacements.add(mapped);
@@ -133,9 +135,9 @@ describe("immutability", () => {
           elements: elements.map((e) => ({ tag: e.tag, vr: e.vr, value: e.value })),
         });
         const ds = parseDicom(buf);
-        const before = serializeDicom(ds);
+        const before = serializeDicom(ds, { normalize: true });
         deidentifyDicom(ds);
-        const after = serializeDicom(ds);
+        const after = serializeDicom(ds, { normalize: true });
         expect(Buffer.compare(before, after)).toBe(0);
       }),
     );

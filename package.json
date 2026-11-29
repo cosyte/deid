@@ -153,11 +153,11 @@
   ],
   "peerDependencies": {
     "@cosyte/ccda": "^0.1.6",
-    "@cosyte/dicom": "^0.1.11",
+    "@cosyte/dicom": "^0.1.11 || ^0.2.0",
     "@cosyte/fhir": "^0.1.8",
     "@cosyte/hl7": "^0.1.8",
-    "@cosyte/ncpdp": "^0.1.6",
-    "@cosyte/x12": "^0.1.10"
+    "@cosyte/ncpdp": "^0.1.6 || ^0.2.0",
+    "@cosyte/x12": "^0.1.10 || ^0.2.0"
   },
   "peerDependenciesMeta": {
     "@cosyte/hl7": {
@@ -242,11 +242,11 @@
     "@changesets/cli": "2.31.0",
     "@cosyte/bench": "^0.1.1",
     "@cosyte/ccda": "^0.1.11",
-    "@cosyte/dicom": "^0.1.17",
+    "@cosyte/dicom": "^0.2.0",
     "@cosyte/eslint-config": "^0.1.4",
     "@cosyte/fhir": "^0.1.13",
     "@cosyte/hl7": "^0.1.12",
-    "@cosyte/ncpdp": "^0.1.7",
+    "@cosyte/ncpdp": "^0.2.0",
     "@cosyte/prettier-config": "^0.1.2",
     "@cosyte/process": "^0.1.8",
     "@cosyte/script-utils": "^0.1.17",
@@ -254,7 +254,7 @@
     "@cosyte/tsconfig": "^0.1.2",
     "@cosyte/tsup-config": "^0.1.5",
     "@cosyte/vitest-config": "^0.1.6",
-    "@cosyte/x12": "^0.1.13",
+    "@cosyte/x12": "^0.2.0",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/node": "^22.0.0",

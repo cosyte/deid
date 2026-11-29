@@ -32,6 +32,25 @@ export const DICOM_PARSE_CODES: ReadonlySet<string> = knownCodes(
 const DICOM_DEIDENTIFY_CODES: ReadonlySet<string> = knownCodes(DEIDENTIFY_ERROR_CODES);
 
 /**
+ * The code the delegated pass refuses an option with, read from its registry. `@cosyte/dicom` 0.2
+ * names it `DICOM_DEIDENT_INVALID_OPTIONS` under a key of the same name; 0.1 names it
+ * `INVALID_OPTIONS`. Every release the peer range admits holds one of the two keys.
+ *
+ * @param registry - `DEIDENTIFY_ERROR_CODES` of the installed release.
+ * @returns The option-refusal code.
+ * @internal
+ */
+export function invalidOptionsCode(registry: {
+  readonly DICOM_DEIDENT_INVALID_OPTIONS?: string;
+  readonly INVALID_OPTIONS?: string;
+}): string | undefined {
+  return registry.DICOM_DEIDENT_INVALID_OPTIONS ?? registry.INVALID_OPTIONS;
+}
+
+/** The option-refusal code of the installed release. */
+const INVALID_OPTIONS_CODE = invalidOptionsCode(DEIDENTIFY_ERROR_CODES);
+
+/**
  * The byte offset of a `DicomParseError`, kept only when it indexes the caller's own buffer.
  *
  * An offset in any other frame counts from the start of a slice whose start is a declared length off
@@ -73,7 +92,7 @@ export function delegateOrRefuse<T>(delegate: () => T): T {
     return delegate();
   } catch (err) {
     const parserCode = parserCodeOf(err, DICOM_DEIDENTIFY_CODES);
-    if (parserCode === DEIDENTIFY_ERROR_CODES.INVALID_OPTIONS) {
+    if (parserCode === INVALID_OPTIONS_CODE) {
       throw new DeidError(FATAL_CODES.DEID_POLICY_INVALID, DELEGATED_OPTION_REFUSED_MESSAGE, {
         parserCode,
       });

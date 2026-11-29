@@ -40,7 +40,13 @@ import {
 } from "../../src/dicom/index.js";
 import { resolveDicomOptions } from "../../src/dicom/policy-map.js";
 import { buildDicom, type BuildDicomOptions } from "../_helpers/dicom/build-dicom.js";
-import { buildPhiDataset, pad, TS_EXPLICIT_LE, UID } from "../_helpers/dicom/fixtures.js";
+import {
+  buildPhiDataset,
+  pad,
+  TS_EXPLICIT_LE,
+  UID,
+  latin1Text,
+} from "../_helpers/dicom/fixtures.js";
 
 const TAG_METHOD_CODE_SEQUENCE = "00120064";
 const TAG_METHOD_TEXT = "00120063";
@@ -161,21 +167,24 @@ describe("the profile's coded term is written to (0012,0064) beside the existing
       const after = declared.get(tag);
       expect(after?.vr).toBe(before?.vr);
       expect(after?.length).toBe(before?.length);
-      expect(after?.rawBytes.equals(before?.rawBytes ?? Buffer.alloc(0))).toBe(true);
+      expect(
+        after !== undefined &&
+          Buffer.from(after.rawBytes).equals(before?.rawBytes ?? Buffer.alloc(0)),
+      ).toBe(true);
     }
-    expect(declared.get(TAG_IDENTITY_REMOVED)?.rawBytes.toString("latin1").trim()).toBe("YES");
+    expect(latin1Text(declared.get(TAG_IDENTITY_REMOVED)?.rawBytes)?.trim()).toBe("YES");
   });
 });
 
 describe("the declaration survives this library's own writer and reader, on both entry points", () => {
   it("reads back the same terms in the same order from the dataset entry point", () => {
     const { dataset, deidentificationMethodCodes } = deidentifyDicom(buildPhiDataset());
-    const reparsed = parseDicom(serializeDicom(dataset));
+    const reparsed = parseDicom(serializeDicom(dataset, { normalize: true }));
     expect(readMethodCodes(reparsed)).toEqual(deidentificationMethodCodes);
   });
 
   it("reads back the same terms in the same order from the byte-buffer entry point", () => {
-    const part10 = serializeDicom(buildPhiDataset());
+    const part10 = serializeDicom(buildPhiDataset(), { normalize: true });
     const { bytes, deidentificationMethodCodes } = deidentifyDicomBuffer(part10);
     expect(readMethodCodes(parseDicom(bytes))).toEqual(deidentificationMethodCodes);
     expect(deidentificationMethodCodes[0]?.codeValue).toBe(PROFILE_CODE_VALUE);
@@ -344,7 +353,9 @@ describe("a De-identification Method Code Sequence the INPUT carried is dropped,
   });
 
   it("NEGATIVE CONTROL: an input carrying no such sequence raises no such warning", () => {
-    const { warnings } = deidentifyDicomBuffer(serializeDicom(buildPhiDataset()));
+    const { warnings } = deidentifyDicomBuffer(
+      serializeDicom(buildPhiDataset(), { normalize: true }),
+    );
     expect(warnings.some((w) => w.code === INPUT_METHOD_CODE_SEQUENCE_DROPPED_CODE)).toBe(false);
   });
 });

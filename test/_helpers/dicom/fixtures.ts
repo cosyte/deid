@@ -104,3 +104,14 @@ export function buildPhiDataset(
 
 /** Every sentinel string in one array, for the whole-output leak sweep. */
 export const ALL_SENTINELS: readonly string[] = Object.freeze(Object.values(SENTINEL));
+
+/**
+ * The bytes read as Latin-1 text, as `Buffer#toString("latin1")` reads them. `@cosyte/dicom` types
+ * its bytes `Uint8Array`, which has no such method; an absent value passes through as `undefined`.
+ */
+export function latin1Text(bytes: Uint8Array): string;
+export function latin1Text(bytes: Uint8Array | undefined): string | undefined;
+export function latin1Text(bytes: Uint8Array | undefined): string | undefined {
+  if (bytes === undefined) return undefined;
+  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).toString("latin1");
+}
