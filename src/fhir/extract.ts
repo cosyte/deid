@@ -85,6 +85,7 @@ import {
   type UnexaminedResidual,
 } from "../residual.js";
 import { isRetainableZipCode } from "../retention.js";
+import { isDataAbsentReason } from "./data-absent-reason.js";
 import { carriesFhirPersonalEvidence, classifyFhirPersonalDatatype } from "./datatype.js";
 import {
   ANY_RESOURCE,
@@ -641,6 +642,32 @@ function blockExtension(out: FhirLocusAccumulator, value: FhirNode, path: string
 }
 
 /**
+ * Decide an element's own `extension` list: a `data-absent-reason` extension
+ * ({@link isDataAbsentReason}) is kept whole, and every other item goes through the fail-closed rule
+ * ({@link blockExtension}). The kept `url` and `valueCode` are positions this rule read, so neither is
+ * counted as unexamined. A reason nested in another extension, or in a `modifierExtension`, is not
+ * reached here and stays blocked.
+ */
+function decideElementExtensions(out: FhirLocusAccumulator, value: FhirNode, path: string): void {
+  if (!isList(value)) {
+    blockExtension(out, value, path);
+    return;
+  }
+  value.items.forEach((item, i) => {
+    decideElementExtension(out, item, idx(path, i));
+  });
+}
+
+/** Decide one item of an element's own `extension` list, as {@link decideElementExtensions} does. */
+function decideElementExtension(out: FhirLocusAccumulator, item: FhirNode, path: string): void {
+  if (!isDataAbsentReason(item)) {
+    blockExtension(out, item, path);
+    return;
+  }
+  for (const prop of item.properties) out.ruleReached.add(prop.value);
+}
+
+/**
  * The fail-closed rule for one property of an extension object: the `url` is kept and the element `id`
  * is left to be replaced with every element id, a nested extension is blocked in turn, and everything else is blocked: a `value[x]`, and a
  * key R4 does not define on an extension.
@@ -734,7 +761,8 @@ const ANIMAL_CODING_PROPERTIES: ReadonlySet<string> = new Set([
 /**
  * Handle `Patient.extension` when {@link FhirExtractOptions.keepPatientAnimal} is on. The first item
  * whose `url` is exactly {@link FHIR_PATIENT_ANIMAL_URL} is read by {@link keepPatientAnimal}; every
- * other item, a second `patient-animal` among them, goes through the fail-closed rule unchanged.
+ * other item, a second `patient-animal` among them, is decided as any element's own extension is
+ * ({@link decideElementExtension}).
  */
 function handlePatientExtensions(out: FhirLocusAccumulator, value: FhirNode, path: string): void {
   if (!isList(value)) {
@@ -749,7 +777,7 @@ function handlePatientExtensions(out: FhirLocusAccumulator, value: FhirNode, pat
       keepPatientAnimal(out, item, itemPath);
       return;
     }
-    blockExtension(out, item, itemPath);
+    decideElementExtension(out, item, itemPath);
   });
 }
 
@@ -1483,7 +1511,11 @@ function handleProperty(
     handlePatientExtensions(out, value, path);
     return;
   }
-  if (name === "extension" || name === "modifierExtension") {
+  if (name === "extension") {
+    decideElementExtensions(out, value, path);
+    return;
+  }
+  if (name === "modifierExtension") {
     blockExtension(out, value, path);
     return;
   }
@@ -1996,17 +2028,22 @@ function blockUnknownKeysBelow(
  * Block each extension on a primitive's `_`-sibling that the applier does not write back, whole, at
  * its own locus (`Observation._status.extension[0]`), with a manifest row that carries no value. The
  * applier writes every primitive without its extensions (bar a part a reduced `Address` keeps, whose
- * extensions are decided as every other extension is), so without a row a manifest reader could not
- * see the drop. The coordinate names the extension, which the applier never visits, so it writes
- * nothing.
+ * extensions are decided as every other extension is, and a `data-absent-reason` extension on a
+ * primitive whose value it writes as it arrived), so without a row a manifest reader could not see
+ * the drop. The coordinate names the extension, which the applier never visits, so it writes
+ * nothing. `keepReasons` is set when the applier writes the primitive's value as it arrived: there a
+ * `data-absent-reason` extension ({@link isDataAbsentReason}) is written back whole and gets no row.
+ * Its `url` and code are read by that rule, so neither is a position handed through unexamined.
  */
 function blockPrimitiveExtensions(
   out: FhirLocusAccumulator,
   node: FhirPrimitive,
   path: string,
+  keepReasons: boolean,
 ): void {
   const meta = join(underscoreSibling(path), "extension");
   node.extension?.forEach((ext, j) => {
+    if (keepReasons && isDataAbsentReason(ext)) return;
     blockNode(out, ext, idx(meta, j));
   });
 }
@@ -2062,7 +2099,7 @@ function decideWrittenMetadataBelow(
   if (isPrimitive(node)) {
     if (edit !== "drop") {
       blockSiblingText(out, node, path);
-      blockPrimitiveExtensions(out, node, path);
+      blockPrimitiveExtensions(out, node, path, edit === undefined || edit === "primitive-id");
     }
     // Only a primitive written as it arrived keeps its id; an edited one is written without it.
     if (edit === undefined) replacePrimitiveId(out, node, path);
@@ -2098,7 +2135,7 @@ function decideWrittenMetadataBelow(
       /* v8 ignore else -- R4 puts a string there, and anything else there is blocked before the walk */
       if (isPrimitive(prop.value)) {
         blockSiblingText(out, prop.value, propPath);
-        blockPrimitiveExtensions(out, prop.value, propPath);
+        blockPrimitiveExtensions(out, prop.value, propPath, false);
       }
       // Stryker restore ConditionalExpression
       return;
