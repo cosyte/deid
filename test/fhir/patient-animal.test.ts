@@ -5,14 +5,15 @@
  * three sub-extensions each carrying a `CodeableConcept`. Every extension value is blocked by default,
  * so those three go too. With `keepPatientAnimal: true` the coded value of exactly those three, under
  * exactly that URL on a `Patient`, is kept; everything else stays blocked, and a call without the
- * option returns the same bytes it always did.
+ * option returns the same bytes it always did. The `display` of each kept coding is display text,
+ * removed as every `Coding.display` is unless `keepDisplayText` is set (`./display-text.test.ts`).
  *
  * Every value is plainly fake and built here in the test: the codes come from a made-up system.
  */
 
 import { describe, expect, it } from "vitest";
 
-import { createDeidContext } from "../../src/index.js";
+import { createDeidContext, DEID_DISPOSITION_CODES, defineDeidPolicy } from "../../src/index.js";
 import {
   deidentifyFhirJson,
   FHIR_PATIENT_ANIMAL_URL,
@@ -30,6 +31,16 @@ type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 function part(url: string, code: string, display: string): Json {
   return { url, valueCodeableConcept: { coding: [{ system: SYSTEM, code, display }] } };
 }
+
+/** A part as the pass keeps it by default: each coding without its display text. */
+function coded(json: Json): Json {
+  return JSON.parse(
+    JSON.stringify(json, (key: string, value: unknown) => (key === "display" ? undefined : value)),
+  ) as Json;
+}
+
+/** The Safe Harbor transforms under a distinct name, for the cases that keep the display text. */
+const KEEPS_DISPLAY_TEXT = defineDeidPolicy({ name: "synthetic-animal-keeps-display-text" });
 
 const SPECIES = part("species", "ZZSPC01", "ZZSYNTH CANINE");
 const BREED = part("breed", "ZZBRD01", "ZZSYNTH BEAGLE");
@@ -99,14 +110,22 @@ describe("keepPatientAnimal: true", () => {
       userSelected: true,
     };
     const species = { url: "species", valueCodeableConcept: { coding: [coding] } };
+    const input = dog([{ url: ANIMAL_URL, extension: [species] }]);
+    expect(extensionOut(input, { keepPatientAnimal: true })).toEqual([
+      { url: ANIMAL_URL, extension: [coded(species)] },
+    ]);
     expect(
-      extensionOut(dog([{ url: ANIMAL_URL, extension: [species] }]), { keepPatientAnimal: true }),
+      extensionOut(input, {
+        keepPatientAnimal: true,
+        keepDisplayText: true,
+        policy: KEEPS_DISPLAY_TEXT,
+      }),
     ).toEqual([{ url: ANIMAL_URL, extension: [species] }]);
   });
 
   it("keeps the coded species, breed and gender status", () => {
     expect(extensionOut(DOG, { keepPatientAnimal: true })).toEqual([
-      { url: ANIMAL_URL, extension: [SPECIES, BREED, GENDER] },
+      { url: ANIMAL_URL, extension: [SPECIES, BREED, GENDER].map(coded) },
     ]);
   });
 
@@ -118,14 +137,24 @@ describe("keepPatientAnimal: true", () => {
 
   it("records nothing for a kept code, and counts each as an unexamined residual", () => {
     const { manifest, unexaminedResiduals } = run(DOG, { keepPatientAnimal: true });
-    expect(manifest.some((row) => row.locus.includes("valueCodeableConcept"))).toBe(false);
     const loci = unexaminedResiduals.map((r) => r.locus);
     for (const i of [0, 1, 2]) {
       const coding = `Patient.extension[0].extension[${String(i)}].valueCodeableConcept.coding[0]`;
       expect(loci).toContain(`${coding}.system`);
       expect(loci).toContain(`${coding}.code`);
-      expect(loci).toContain(`${coding}.display`);
+      // The display beside the code is decided as display text: removed, with a row of its own.
+      expect(loci).not.toContain(`${coding}.display`);
+      expect(manifest.find((row) => row.locus === `${coding}.display`)?.code).toBe(
+        DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_REMOVED,
+      );
     }
+    expect(
+      manifest.some(
+        (row) =>
+          row.locus.includes("valueCodeableConcept") &&
+          row.code !== DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_REMOVED,
+      ),
+    ).toBe(false);
   });
 
   it("keeps the parts in a contained Patient and a Bundle entry", () => {
@@ -135,14 +164,14 @@ describe("keepPatientAnimal: true", () => {
       type: "collection",
       entry: [{ resource: patient }],
     });
-    expect(run(bundle, { keepPatientAnimal: true }).json).toContain("ZZSYNTH BEAGLE");
+    expect(run(bundle, { keepPatientAnimal: true }).json).toContain("ZZBRD01");
     const container = JSON.stringify({
       resourceType: "Observation",
       status: "final",
       code: { text: "x" },
       contained: [patient],
     });
-    expect(run(container, { keepPatientAnimal: true }).json).toContain("ZZSYNTH BEAGLE");
+    expect(run(container, { keepPatientAnimal: true }).json).toContain("ZZBRD01");
   });
 });
 
@@ -168,15 +197,15 @@ describe("keepPatientAnimal: true still blocks", () => {
     const extra = { url: "registration", valueString: "ZZREG000001" };
     const out = onJson(dog([{ url: ANIMAL_URL, extension: [SPECIES, extra, BREED] }]));
     expect(out).not.toContain("ZZREG000001");
-    expect(out).toContain("ZZSYNTH CANINE");
-    expect(out).toContain("ZZSYNTH BEAGLE");
+    expect(out).toContain("ZZSPC01");
+    expect(out).toContain("ZZBRD01");
   });
 
   it("a valueString holding a name under species", () => {
     const named = { url: "species", valueString: "ZZPETNAME" };
     const out = onJson(dog([{ url: ANIMAL_URL, extension: [named, BREED] }]));
     expect(out).not.toContain("ZZPETNAME");
-    expect(out).toContain("ZZSYNTH BEAGLE");
+    expect(out).toContain("ZZBRD01");
   });
 
   it("a value[x] other than valueCodeableConcept beside the kept one", () => {
@@ -253,7 +282,7 @@ describe("keepPatientAnimal: true still blocks", () => {
     const species = { ...(SPECIES as Record<string, Json>), note: "ZZPARTNOTE" };
     const animal = { url: ANIMAL_URL, comment: "ZZANIMALNOTE", extension: [species] };
     const { json, manifest } = run(dog([animal]), { keepPatientAnimal: true });
-    expect(json).toContain("ZZSYNTH CANINE");
+    expect(json).toContain("ZZSPC01");
     expect(json).not.toContain("ZZPARTNOTE");
     expect(json).not.toContain("ZZANIMALNOTE");
     expect(manifest.map((row) => row.locus)).toEqual(
@@ -336,7 +365,7 @@ describe("keepPatientAnimal: true still blocks", () => {
   it("a part repeated, keeping the first", () => {
     const again = part("species", "ZZSPC02", "ZZPETNAME");
     const out = onJson(dog([{ url: ANIMAL_URL, extension: [SPECIES, again] }]));
-    expect(out).toContain("ZZSYNTH CANINE");
+    expect(out).toContain("ZZSPC01");
     expect(out).not.toContain("ZZSPC02");
     expect(out).not.toContain("ZZPETNAME");
   });
@@ -344,7 +373,7 @@ describe("keepPatientAnimal: true still blocks", () => {
   it("a second patient-animal extension, keeping the first", () => {
     const second = { url: ANIMAL_URL, extension: [part("species", "ZZSPC02", "ZZPETNAME")] };
     const out = onJson(dog([{ url: ANIMAL_URL, extension: [SPECIES] }, second]));
-    expect(out).toContain("ZZSYNTH CANINE");
+    expect(out).toContain("ZZSPC01");
     expect(out).not.toContain("ZZSPC02");
   });
 
@@ -360,7 +389,7 @@ describe("keepPatientAnimal: true still blocks", () => {
       extension: [species],
     };
     const out = onJson(dog([animal]));
-    expect(out).toContain("ZZSYNTH CANINE");
+    expect(out).toContain("ZZSPC01");
     for (const leak of ["ZZOWNVALUE", "ZZMODIFIER", "ZZINNER"]) expect(out).not.toContain(leak);
   });
 

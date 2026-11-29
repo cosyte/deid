@@ -208,6 +208,14 @@ interface FhirLocusAccumulator {
   readonly embedded: ReadonlyMap<FhirNode, FhirEmbeddedContentKind>;
   /** {@link FhirExtractOptions.keepEmbeddedContent}: the kinds the caller asked to keep. */
   readonly keepEmbedded: ReadonlySet<FhirEmbeddedContentKind>;
+  /**
+   * The values at a `Coding.display` or a `CodeableConcept.text`, found by their R4 type before the
+   * walk ({@link findUnknownKeys}). The walk removes each one it reaches, or records it kept when the
+   * caller set {@link FhirExtractOptions.keepDisplayText} ({@link handleDisplayText}).
+   */
+  readonly displayText: ReadonlySet<FhirNode>;
+  /** {@link FhirExtractOptions.keepDisplayText}: `true` only when the caller asked for it. */
+  readonly keepDisplayText: boolean;
 }
 
 /**
@@ -225,7 +233,8 @@ export interface FhirExtractOptions {
    * Keep the species, breed and gender status of an animal patient. On a `Patient`, the first
    * extension whose `url` is exactly {@link FHIR_PATIENT_ANIMAL_URL} keeps the `valueCodeableConcept`
    * of its first `species`, `breed` and `genderStatus` sub-extension, as codes only: each `Coding`'s
-   * `system`, `version`, `code`, `userSelected` (a boolean only) and `display`. Everything else in it
+   * `system`, `version`, `code` and `userSelected` (a boolean only). Its `display` is decided as every
+   * `Coding.display` is ({@link keepDisplayText}). Everything else in it
    * is blocked as before: the concept's `text`, any other `value[x]` (a `valueString` among them), any
    * other sub-extension, any nested extension, and any key R4 does not define there. Every other extension stays blocked. Off by default, so
    * the output is unchanged unless a caller asks.
@@ -251,6 +260,15 @@ export interface FhirExtractOptions {
    * caller asks.
    */
   readonly keepEmbeddedContent?: readonly FhirEmbeddedContentKind[];
+  /**
+   * Keep the display text beside a code: every `Coding.display` and `CodeableConcept.text`, wherever
+   * R4 types one (contained resources and Bundle entries included), and the `display` of a coding an
+   * animal patient's kept concept carries. By default each one is removed with a row coded
+   * `DEID_DISPLAY_TEXT_REMOVED` and the code beside it is kept. With this set, each is kept as it
+   * arrived and recorded at its locus as `DEID_DISPLAY_TEXT_RETAINED`. Pass the same value the engine
+   * gets as `keepDisplayText`.
+   */
+  readonly keepDisplayText?: boolean;
 }
 
 /** Append a locus + its coordinate to the accumulator. */
@@ -383,6 +401,24 @@ function blockFreeText(out: FhirLocusAccumulator, node: FhirNode, path: string):
     },
     { node, edit: "drop" },
   );
+}
+
+/**
+ * Decide a `Coding.display` or a `CodeableConcept.text`: display text beside a code, typed by a person
+ * or copied from a local code list, so it can carry a name, a date or a place. It is removed with a
+ * row that carries no value, and the code beside it is kept. When the caller set
+ * {@link FhirExtractOptions.keepDisplayText}, it is kept as it arrived and the keep is recorded at its
+ * locus: that record names a stand-in primitive, which the applier never visits, so it writes nothing,
+ * and the kept value is a position a rule decided, so it is not counted as unexamined.
+ */
+function handleDisplayText(out: FhirLocusAccumulator, value: FhirNode, path: string): void {
+  const locus: GenericLocus = { path, kind: "unknown", displayText: true, value: "" };
+  if (!out.keepDisplayText) {
+    push(out, locus, { node: value, edit: "drop" });
+    return;
+  }
+  push(out, locus, { node: primitive(undefined), edit: "drop" });
+  out.ruleReached.add(value);
 }
 
 /** A year-only R4 `date` (`1950`): the coarsest precision the datatype allows. */
@@ -821,7 +857,8 @@ function keepPatientAnimal(out: FhirLocusAccumulator, animal: FhirComplex, path:
 
 /**
  * Keep a `CodeableConcept` an animal sub-extension carries, as codes only: each `Coding` keeps its
- * `system`, `version`, `code`, a boolean `userSelected` and, beside a `code` or `system`, its `display`.
+ * `system`, `version`, `code` and a boolean `userSelected`. Its `display`, beside a `code` or `system`,
+ * is display text, decided as every `Coding.display` is ({@link handleDisplayText}).
  * The concept's free `text`, an `id`, an extension and any property R4 does not define there are blocked,
  * and a shape other than a complex is blocked whole. What is kept is not examined: it is counted as an
  * unexamined residual, as a clinical code is.
@@ -848,15 +885,19 @@ function keepAnimalConcept(out: FhirLocusAccumulator, concept: FhirNode, path: s
         // R4 types `userSelected` as a boolean: a string or a number there is content, not a flag.
         // And each kept part fits the format R4 defines for its type (a `system` with no white space,
         // a `code` with no space but a single one between its words).
+        const fieldPath = join(codingPath, definedSegment("Coding", field.name, k));
+        if (field.name === "display" && isCoding && isPrimitive(field.value)) {
+          // Display text beside the code: removed, or kept on the caller's opt-in, as everywhere.
+          handleDisplayText(out, field.value, fieldPath);
+          return;
+        }
         const keeps =
           ANIMAL_CODING_PROPERTIES.has(field.name) &&
           isPrimitive(field.value) &&
-          (field.name !== "display" || isCoding) &&
+          field.name !== "display" &&
           (field.name !== "userSelected" || typeof field.value.value === "boolean") &&
           fitsFormat(field.value, CODING_ELEMENTS.get(field.name) ?? null, undefined);
-        if (!keeps) {
-          blockNode(out, field.value, join(codingPath, definedSegment("Coding", field.name, k)));
-        }
+        if (!keeps) blockNode(out, field.value, fieldPath);
       });
     });
   });
@@ -1542,9 +1583,11 @@ function handleProperty(
     return;
   }
   if (name === "display" && parentIsCoding && isPrimitive(value)) {
-    // The mirror decision: a Coding's `display` is a coded term (`Sodium`), positively identified as one
-    // by a `code` or `system` sibling and kept on purpose. Naming it is all that happens here; the
-    // dispatch continues exactly as it did, so what the pass emits is untouched by the measurement.
+    // The mirror decision: a `display` beside a `code` or `system` is a coded term, not a person
+    // label. Where R4 types it as a `Coding.display` it is display text, decided after the walk
+    // ({@link decideDisplayTextBelow}); elsewhere (a `CodeSystem.concept`, a
+    // `ValueSet.expansion.contains`) it is a term of the terminology resource itself, kept on purpose.
+    // Naming it is all that happens here; the dispatch continues exactly as it did.
     out.ruleReached.add(value);
   }
   if (FREE_TEXT_STRING_ELEMENTS.has(name) && isStringPrimitive(value)) {
@@ -1737,6 +1780,7 @@ export function extractFhirLoci(
   const unknownKeys = new Set<FhirNode>();
   const unknownNames = new Set<FhirNode>();
   const embedded = new Map<FhirNode, FhirEmbeddedContentKind>();
+  const displayText = new Set<FhirNode>();
   const out: FhirLocusAccumulator = {
     loci: [],
     coords: [],
@@ -1749,6 +1793,8 @@ export function extractFhirLoci(
     // A value that is not a kind (from a caller that does not type-check) matches no element, so it
     // keeps nothing.
     keepEmbedded: new Set(options.keepEmbeddedContent),
+    displayText,
+    keepDisplayText: options.keepDisplayText === true,
   };
   // `resourceType` is a JSON string VALUE, not a checked identifier, and it is the ROOT of every path
   // in the manifest, so an unbounded one prefixes the whole audit with document content. Only a type
@@ -1757,7 +1803,7 @@ export function extractFhirLoci(
   const rt = fhirResourceStructure(resourceType(resource)) ?? WITHHELD_LOCUS_TOKEN;
   // The same reach as the enumeration below, so a tree it cannot walk fails the same way.
   enumerateOrFail(rt, () => {
-    findUnknownKeys(resource, unknownKeys, unknownNames, embedded);
+    findUnknownKeys(resource, unknownKeys, unknownNames, embedded, displayText);
   });
   // A resource of a type R4 does not define is removed whole: its type and every field it carries
   // are the sender's text, and no rule here reads them.
@@ -1775,6 +1821,11 @@ export function extractFhirLoci(
   for (const coord of out.coords) ruled.set(coord.node, coord.edit);
   enumerateOrFail(rt, () => {
     blockUnknownKeysBelow(out, resource, rt, ruled);
+  });
+  const unknownDecided = new Map<FhirNode, FhirEditKind>();
+  for (const coord of out.coords) unknownDecided.set(coord.node, coord.edit);
+  enumerateOrFail(rt, () => {
+    decideDisplayTextBelow(out, resource, rt, unknownDecided);
   });
   const walked = new Map<FhirNode, FhirEditKind>();
   for (const coord of out.coords) walked.set(coord.node, coord.edit);
@@ -1866,7 +1917,10 @@ function recordMisplacedSiblings(
  *   datatype's name), wherever a resource sits.
  *
  * The same reading adds to `embedded` every value at an element that embeds content the pass does
- * not read ({@link embeddedContentKind}), with its kind, whatever shape it arrived in.
+ * not read ({@link embeddedContentKind}), with its kind, whatever shape it arrived in, and to
+ * `displayText` every value at a `Coding.display` or a `CodeableConcept.text`
+ * ({@link isDisplayTextElement}). A value of the wrong shape there is in `unknown` too, and the walk
+ * blocks it before it reads `displayText`.
  *
  * An extension is left to its own rule ({@link blockExtension}), which already keeps only its `url`,
  * its `id` and its nested extensions. Every value named here is text a sender chose, so it is blocked
@@ -1877,6 +1931,7 @@ function findUnknownKeys(
   unknown: Set<FhirNode>,
   unknownNames: Set<FhirNode>,
   embedded: Map<FhirNode, FhirEmbeddedContentKind>,
+  displayText: Set<FhirNode>,
 ): void {
   /** One element's value, which R4 writes as an array when it repeats and as one value otherwise. */
   const visitElement = (
@@ -1940,11 +1995,26 @@ function findUnknownKeys(
         const kind = embeddedContentKind(own, prop.name, type);
         // Stryker disable next-line ConditionalExpression: an element that embeds nothing would be stored as undefined, which the walk reads as absent, so the test only keeps the map small
         if (kind !== undefined) embedded.set(prop.value, kind);
+        if (isDisplayTextElement(own, prop.name)) displayText.add(prop.value);
         visitElement(prop.value, type, repeating.has(prop.name), `${own}.${prop.name}`);
       }
     }
   };
   visitItem(resource, ANY_RESOURCE);
+}
+
+/**
+ * `true` at the two elements that hold display text beside a code: `Coding.display` and
+ * `CodeableConcept.text`. Decided by the R4 type of the structure, so a `display` or a `text` of any
+ * other structure (a `Reference.display`, a `Narrative`, an `Annotation.text`) is not one.
+ *
+ * @internal
+ */
+export function isDisplayTextElement(structure: string | null, name: string): boolean {
+  return (
+    (structure === "Coding" && name === "display") ||
+    (structure === "CodeableConcept" && name === "text")
+  );
 }
 
 /**
@@ -2021,6 +2091,37 @@ function blockUnknownKeysBelow(
       // A key that datatype does not define is the sender's text, so its row names its position.
       blockNode(out, prop.value, join(path, withheldSegment(i)));
     }
+  });
+}
+
+/**
+ * Decide each `Coding.display` and `CodeableConcept.text` the output would carry
+ * ({@link handleDisplayText}), at its own locus. The walk follows the applier, as
+ * {@link blockUnknownKeysBelow} does: below a node an edit removes or replaces, the edit's own row
+ * covers what is there, and a value an edit already decided (a `display` blocked for having no `code`
+ * or `system` beside it) keeps that decision. Run after the walk, so a display text is reached wherever
+ * the walk handed it through, however a rule reached the structure around it.
+ */
+function decideDisplayTextBelow(
+  out: FhirLocusAccumulator,
+  node: FhirNode,
+  path: string,
+  edits: ReadonlyMap<FhirNode, FhirEditKind>,
+): void {
+  if (edits.has(node)) return;
+  if (out.displayText.has(node)) {
+    handleDisplayText(out, node, path);
+    return;
+  }
+  if (isPrimitive(node)) return;
+  if (isList(node)) {
+    node.items.forEach((item, i) => {
+      decideDisplayTextBelow(out, item, idx(path, i), edits);
+    });
+    return;
+  }
+  node.properties.forEach((prop, i) => {
+    decideDisplayTextBelow(out, prop.value, join(path, propertySegment(out, prop, i)), edits);
   });
 }
 

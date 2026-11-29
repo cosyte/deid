@@ -418,7 +418,7 @@ describe("what the device rule does not reach, as the docs state it", () => {
     const doc = {
       resourceType: "Observation",
       status: "final",
-      code: { text: "zz" },
+      code: { coding: [{ code: "zz" }] },
       device: { identifier: { system: "http://example.org/zz-serial", value: "ZZOBSDEV01" } },
     };
     const row = (transform: string): unknown =>

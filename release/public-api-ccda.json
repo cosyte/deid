@@ -52,8 +52,10 @@
         "\"clear-element\"",
         "\"clear-telecom\"",
         "\"date-value\"",
+        "\"display-name\"",
         "\"id\"",
-        "\"id-root\""
+        "\"id-root\"",
+        "\"original-text\""
       ]
     },
     {

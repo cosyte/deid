@@ -604,7 +604,7 @@ in the output as it arrived:
 - an X12 originating company id and its supplemental code (`TRN-03`, `TRN-04`), a code-shaped
   procedure code, a provider's or payer's own name and numbers, and the claim, authorization,
   referral and classification numbers listed below, none of them counted;
-- a C-CDA header code and display name and the assigning-authority root of an `<id>` that has an
+- a C-CDA header code and the assigning-authority root of an `<id>` that has an
   extension, not counted, and the document's own `id` and `setId` when they have an extension,
   counted, each unless its root is one the header replaced;
 - a C-CDA clinical body `<id>`, counted, except that a root the header replaced is replaced there,
@@ -656,7 +656,8 @@ needs any of them gone must remove it after the pass.
   nothing, or no party in its section, it is removed and recorded. That over-removes a well-formed
   value the TR3 places before any party, such as the 835 receiver id (`REF*EV`) in the header.
 - **C-CDA:** in the header, a coded element the allow-list recognizes (`administrativeGenderCode`,
-  `maritalStatusCode` and the others) keeps its `@code` and its `@displayName` as they arrived, and a
+  `maritalStatusCode` and the others) keeps its `@code` as it arrived (its `@displayName` is display
+  text, removed), and a
   person-role `<id>` that has an extension keeps its `@root`, the assigning authority. An `<id>` with
   no extension, or an empty one, is identified by its root alone, so the root is **replaced**: in the
   header, and in the document's own `id` and `setId`, by a stand-in in the root's shape (an OID under
@@ -798,8 +799,8 @@ Anything else removes it: `PTRES`, a local or unknown system, a coding with no s
 concept, a list that mixes a facility code with anything else. A facility coded with a code or in a
 system outside those lists, or one that is part of another Location, loses its position too, which is
 the over-removal this rule accepts. What the rule still cannot see: free text that contradicts the
-code, such as a `name`, `description` or `type.text` reading "patient home" beside a `HOSP` code, and a
-`Coding.display` that contradicts its own code. The code decides, and a Location coded `HOSP` keeps its
+code, such as a `name` or `description` reading "patient home" beside a `HOSP` code (a `type.text` and a
+`Coding.display` are display text, removed whatever they say). The code decides, and a Location coded `HOSP` keeps its
 position whatever its text says. A `geolocation` extension is removed by the extension rule wherever it
 sits, and inside an `Address` by the address reduction.
 
@@ -960,6 +961,37 @@ profile's `policy` alone keep nothing.
 move a category to an equal-or-stronger transform (more removal), but **never** re-weaken a category,
 a weakening override is a fatal `DEID_PROFILE_INVALID`. A site preset can only tighten the base.
 
+<a id="display-text"></a>
+
+## Display text beside a code
+
+The text beside a code is removed by default and under Safe Harbor, and the code kept: a FHIR
+`Coding.display` and `CodeableConcept.text`, the text components of an HL7 v2 `CE` or `CWE`, a C-CDA
+`@displayName` and body `<originalText>` text, and a DICOM Code Meaning and Long Code Value. Each
+removal is a `DEID_DISPLAY_TEXT_REMOVED` row (DICOM: a `removed` row and a warning), and each adapter
+refuses output that still holds one. `keepDisplayText` keeps them (DICOM aside) under a policy not
+named `safe-harbor`, each recorded `DEID_DISPLAY_TEXT_RETAINED`. What this does not reach:
+
+<a id="hl7-v2-coded-text"></a>
+
+- **HL7 v2:** the coded positions come from a table derived from the v2.5.1 segment and datatype
+  definitions, like the date table, and fixed at that version. A `CE` or `CWE` position only another
+  version defines is not reached. `OMC` and `MCP` have no definition in the source the table is derived
+  from, and `RXV` is not in v2.5.1, so a coded text in them is handed through and counted as
+  unexamined. A `CNE` or `CF` position (coded with no exceptions, coded formatted text), an `OBX-5`
+  that `OBX-2` types `CNE` or `CF`, and a coded element nested two composites deep are not reached. A
+  field another rule acts on whole is left to that rule: under a retention class that keeps it, a
+  carve-out identifier keeps whatever it holds, the text of a jurisdiction or agency component
+  included.
+- **FHIR:** a `display` beside a `code` in a structure R4 does not type as a `Coding` (a
+  `CodeSystem.concept`, a `ValueSet.expansion.contains`, a `ConceptMap.group.element`) is a term of the
+  terminology resource itself and is kept. A coding that arrived equal to the transform label the pass
+  writes (`REDACTED`) loses its display like any other and is not written twice.
+- **C-CDA:** a header `<originalText>` is blocked by the person sweep, which removes its text nodes;
+  one that holds a CDATA section refuses the run (`DEID_OUTPUT_INVALID`) rather than returning it.
+- **DICOM:** Long Code Value holds a code too long for a Code Value, so an item whose only code was a
+  Long Code Value keeps its Coding Scheme Designator and no code. No option keeps either attribute.
+
 <a id="free-text"></a>
 
 ## Free text is the consumer's responsibility
@@ -1043,25 +1075,26 @@ test on a synthetic record (`test/hl7/animal-patient.test.ts`, `test/dicom/anima
 
 **HL7 v2.**
 
-| Position                                                          | What happens                                                                      |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| `PID-35` Species Code, `PID-36` Breed Code                        | kept whole: they describe a kind of animal, and the locus map does not name them  |
-| `PID-37` Strain, `PID-38` Production Class Code                   | kept whole, for the same reason                                                   |
-| `PID-5` Patient Name (the animal's name, often with the owner's)  | removed, recorded under Names                                                     |
-| `PID-3` identifier list, a microchip number (type `MCN`) included | each identifier replaced or removed and recorded, as any other `PID-3` identifier |
-| `NK1` the owner: name, address, phone                             | removed or generalized and recorded, as for a human patient's next of kin         |
+| Position                                                          | What happens                                                                                     |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `PID-35` Species Code, `PID-36` Breed Code                        | codes kept: they describe a kind of animal; the display text beside each is removed and recorded |
+| `PID-37` Strain                                                   | kept whole, for the same reason                                                                  |
+| `PID-38` Production Class Code                                    | code kept; its display text removed and recorded                                                 |
+| `PID-5` Patient Name (the animal's name, often with the owner's)  | removed, recorded under Names                                                                    |
+| `PID-3` identifier list, a microchip number (type `MCN`) included | each identifier replaced or removed and recorded, as any other `PID-3` identifier                |
+| `NK1` the owner: name, address, phone                             | removed or generalized and recorded, as for a human patient's next of kin                        |
 
 **DICOM.** PS3.15 Table E.1-1 names three of the veterinary Patient Module attributes. This adapter
 removes two more that it does not name.
 
-| Attribute                                                                          | What happens                                                                                                                                                                                       |
-| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Patient Species Description and Code Sequence `(0010,2201/2202)`                   | kept: Table E.1-1 has no row for them, so they are counted in `unexaminedResiduals` and get no manifest row, except each Code Meaning `(0008,0104)` in the sequence, which is removed and recorded |
-| Patient Breed Description and Code Sequence `(0010,2292/2293)`                     | kept, the same way                                                                                                                                                                                 |
-| Patient's Sex Neutered `(0010,2203)`                                               | removed and recorded under the Basic Profile; kept and recorded `retained` under Retain Patient Characteristics                                                                                    |
-| Responsible Person `(0010,2297)`, Responsible Organization `(0010,2299)`           | removed and recorded (Table E.1-1 `X`)                                                                                                                                                             |
-| Responsible Person Role `(0010,2298)`                                              | kept: a coded role such as `OWNER`, not a person                                                                                                                                                   |
-| Breed Registration Sequence `(0010,2294)`, Breed Registration Number `(0010,2295)` | **removed beyond Table E.1-1**, recorded `removed` under category (R), and named by the `DICOM_BREED_REGISTRATION_REMOVED` warning                                                                 |
+| Attribute                                                                          | What happens                                                                                                                                                                                                                         |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Patient Species Description and Code Sequence `(0010,2201/2202)`                   | kept: Table E.1-1 has no row for them, so they are counted in `unexaminedResiduals` and get no manifest row, except each Code Meaning `(0008,0104)` and Long Code Value `(0008,0119)` in the sequence, which is removed and recorded |
+| Patient Breed Description and Code Sequence `(0010,2292/2293)`                     | kept, the same way                                                                                                                                                                                                                   |
+| Patient's Sex Neutered `(0010,2203)`                                               | removed and recorded under the Basic Profile; kept and recorded `retained` under Retain Patient Characteristics                                                                                                                      |
+| Responsible Person `(0010,2297)`, Responsible Organization `(0010,2299)`           | removed and recorded (Table E.1-1 `X`)                                                                                                                                                                                               |
+| Responsible Person Role `(0010,2298)`                                              | kept: a coded role such as `OWNER`, not a person                                                                                                                                                                                     |
+| Breed Registration Sequence `(0010,2294)`, Breed Registration Number `(0010,2295)` | **removed beyond Table E.1-1**, recorded `removed` under category (R), and named by the `DICOM_BREED_REGISTRATION_REMOVED` warning                                                                                                   |
 
 A breed registration number names one animal, and the registry that issued it holds the owner's name
 and address, so it leads to a person as surely as Responsible Person does. Table E.1-1 lists neither
@@ -1073,13 +1106,13 @@ the Patient Module puts them, and refuses a file that carries either one inside 
 blocked by default. The `keepPatientAnimal` option of the FHIR adapter, off by default, keeps part of
 it.
 
-| Position                                                                                                                                             | What happens                                                                                                                                                                                            |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `patient-animal` `species`, `breed`, `genderStatus`, their `valueCodeableConcept`                                                                    | removed by default, as every extension value is. With `keepPatientAnimal`, each `Coding`'s `system`, `version`, `code`, `userSelected` (a boolean) and `display` kept, counted in `unexaminedResiduals` |
-| the same concept's `text`, an `id` or extension on it, a property R4 does not define on it or on a `Coding`, a `userSelected` that is not a boolean  | removed and recorded, with the option or without                                                                                                                                                        |
-| any other `value[x]` on those three (a `valueString`), any other sub-extension, a repeat of one of the three, a second `patient-animal`              | removed and recorded, with the option or without                                                                                                                                                        |
-| an extension whose `url` only looks like `patient-animal` (a version suffix, `https`, a trailing slash, another case or host), every other extension | removed and recorded, with the option or without                                                                                                                                                        |
-| `Patient.name` (the animal's name), `Patient.identifier` (a microchip number), `Patient.contact` (the owner)                                         | removed, replaced or generalized and recorded, as for a human patient                                                                                                                                   |
+| Position                                                                                                                                             | What happens                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `patient-animal` `species`, `breed`, `genderStatus`, their `valueCodeableConcept`                                                                    | removed by default, as every extension value is. With `keepPatientAnimal`, each `Coding`'s `system`, `version`, `code` and `userSelected` (a boolean) kept, counted in `unexaminedResiduals`; its `display` removed and recorded unless `keepDisplayText` is set |
+| the same concept's `text`, an `id` or extension on it, a property R4 does not define on it or on a `Coding`, a `userSelected` that is not a boolean  | removed and recorded, with the option or without                                                                                                                                                                                                                 |
+| any other `value[x]` on those three (a `valueString`), any other sub-extension, a repeat of one of the three, a second `patient-animal`              | removed and recorded, with the option or without                                                                                                                                                                                                                 |
+| an extension whose `url` only looks like `patient-animal` (a version suffix, `https`, a trailing slash, another case or host), every other extension | removed and recorded, with the option or without                                                                                                                                                                                                                 |
+| `Patient.name` (the animal's name), `Patient.identifier` (a microchip number), `Patient.contact` (the owner)                                         | removed, replaced or generalized and recorded, as for a human patient                                                                                                                                                                                            |
 
 With the option on, a kept code is not read: a code system is the sender's choice, and a code that
 is really a name passes through. Keep it off unless the codes come from a terminology you trust.

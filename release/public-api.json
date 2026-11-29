@@ -23,7 +23,7 @@
     {
       "name": "DEID_DISPOSITION_CODES",
       "kind": "variable",
-      "type": "{ readonly DEID_CATEGORY_REMOVED: \"DEID_CATEGORY_REMOVED\"; readonly DEID_CATEGORY_GENERALIZED: \"DEID_CATEGORY_GENERALIZED\"; readonly DEID_CATEGORY_PSEUDONYMIZED: \"DEID_CATEGORY_PSEUDONYMIZED\"; readonly DEID_CATEGORY_DATE_SHIFTED: \"DEID_CATEGORY_DATE_SHIFTED\"; readonly DEID_CATEGORY_HASHED: \"DEID_CATEGORY_HASHED\"; readonly DEID_LOCUS_BLOCKED: \"DEID_LOCUS_BLOCKED\"; readonly DEID_FREETEXT_BLOCKED: \"DEID_FREETEXT_BLOCKED\"; readonly DEID_FREETEXT_CONSUMER_REDACTED: \"DEID_FREETEXT_CONSUMER_REDACTED\"; readonly DEID_RESIDUAL_RETAINED: \"DEID_RESIDUAL_RETAINED\"; readonly DEID_PARTY_ROLE_RETAINED: \"DEID_PARTY_ROLE_RETAINED\"; readonly DEID_POSITION_UNEXAMINED: \"DEID_POSITION_UNEXAMINED\"; readonly DEID_IDENTIFIER_SUBSTITUTED: \"DEID_IDENTIFIER_SUBSTITUTED\"; readonly DEID_EMBEDDED_CONTENT_RETAINED: \"DEID_EMBEDDED_CONTENT_RETAINED\"; }",
+      "type": "{ readonly DEID_CATEGORY_REMOVED: \"DEID_CATEGORY_REMOVED\"; readonly DEID_CATEGORY_GENERALIZED: \"DEID_CATEGORY_GENERALIZED\"; readonly DEID_CATEGORY_PSEUDONYMIZED: \"DEID_CATEGORY_PSEUDONYMIZED\"; readonly DEID_CATEGORY_DATE_SHIFTED: \"DEID_CATEGORY_DATE_SHIFTED\"; readonly DEID_CATEGORY_HASHED: \"DEID_CATEGORY_HASHED\"; readonly DEID_LOCUS_BLOCKED: \"DEID_LOCUS_BLOCKED\"; readonly DEID_FREETEXT_BLOCKED: \"DEID_FREETEXT_BLOCKED\"; readonly DEID_FREETEXT_CONSUMER_REDACTED: \"DEID_FREETEXT_CONSUMER_REDACTED\"; readonly DEID_RESIDUAL_RETAINED: \"DEID_RESIDUAL_RETAINED\"; readonly DEID_PARTY_ROLE_RETAINED: \"DEID_PARTY_ROLE_RETAINED\"; readonly DEID_POSITION_UNEXAMINED: \"DEID_POSITION_UNEXAMINED\"; readonly DEID_IDENTIFIER_SUBSTITUTED: \"DEID_IDENTIFIER_SUBSTITUTED\"; readonly DEID_EMBEDDED_CONTENT_RETAINED: \"DEID_EMBEDDED_CONTENT_RETAINED\"; readonly DEID_DISPLAY_TEXT_REMOVED: \"DEID_DISPLAY_TEXT_REMOVED\"; readonly DEID_DISPLAY_TEXT_RETAINED: \"DEID_DISPLAY_TEXT_RETAINED\"; }",
       "members": []
     },
     {
@@ -57,6 +57,8 @@
         "\"DEID_CATEGORY_HASHED\"",
         "\"DEID_CATEGORY_PSEUDONYMIZED\"",
         "\"DEID_CATEGORY_REMOVED\"",
+        "\"DEID_DISPLAY_TEXT_REMOVED\"",
+        "\"DEID_DISPLAY_TEXT_RETAINED\"",
         "\"DEID_EMBEDDED_CONTENT_RETAINED\"",
         "\"DEID_FREETEXT_BLOCKED\"",
         "\"DEID_FREETEXT_CONSUMER_REDACTED\"",
@@ -113,6 +115,7 @@
       "type": "",
       "members": [
         "context?: DeidContext | undefined",
+        "keepDisplayText?: boolean | undefined",
         "policy?: DeidPolicy | \"safe-harbor\" | undefined",
         "redactor?: FreeTextRedactor | undefined",
         "retainedLoci?: readonly RetainedLocusClass[] | undefined"
@@ -322,6 +325,7 @@
         "ageUnit?: string | undefined",
         "category?: SafeHarborCategory | undefined",
         "dateOfBirth?: boolean | undefined",
+        "displayText?: boolean | undefined",
         "embeddedContentKept?: boolean | undefined",
         "kind: LocusKind",
         "maxLength?: number | undefined",

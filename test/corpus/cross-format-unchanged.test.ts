@@ -30,6 +30,7 @@ import { Dataset, Element, serializeDicom } from "@cosyte/dicom";
 import {
   buildExpertDeterminationSupportReport,
   createDeidContext,
+  defineDeidPolicy,
   formatExpertDeterminationSupportReport,
   profileOptions,
   SAFE_HARBOR_PROFILE,
@@ -52,6 +53,19 @@ const hl7Wire = (name: string): string =>
 const ctx = createDeidContext({ key: "cross-format-key", patientId: "p-cross" });
 const options = (): ReturnType<typeof profileOptions> => profileOptions(SAFE_HARBOR_PROFILE, ctx);
 
+/**
+ * The same options with the display text beside each code kept: the Safe Harbor transforms under a
+ * distinct name, with `keepDisplayText`. Those positions were kept before display text was removed,
+ * so this reproduces what the pass emitted then, and the controls below use it to show that removing
+ * display text moved nothing else.
+ */
+const KEEPS_DISPLAY_TEXT = defineDeidPolicy({ name: "synthetic-cross-keeps-display-text" });
+const keepOptions = (): ReturnType<typeof options> & { readonly keepDisplayText: true } => ({
+  ...options(),
+  policy: KEEPS_DISPLAY_TEXT,
+  keepDisplayText: true,
+});
+
 /** The ordered locus list of a manifest: the axis a shared re-sort would break. */
 const order = (manifest: readonly DeidManifestEntry[]): string[] => manifest.map((m) => m.locus);
 
@@ -67,15 +81,15 @@ const digest = (wire: string): string =>
  * Every adapter's transformed document, digested. Deterministic: one fixed key context, one profile,
  * committed fixtures, and content-derived (never random) surrogates in every adapter.
  */
-function transformedDocumentDigests(): Record<string, string> {
+function transformedDocumentDigests(
+  run: () => ReturnType<typeof options> = options,
+): Record<string, string> {
   const { resource } = parseResource(FIX("fhir", "bundle.json"));
   return {
-    hl7: digest(deidentifyHl7(parseHL7(hl7Wire("oru-r01")), options()).document.toString()),
-    "hl7-encounter": digest(
-      deidentifyHl7(parseHL7(hl7Wire("adt-a03")), options()).document.toString(),
-    ),
-    ccda: digest(deidentifyCcda(parseCcda(FIX("ccda", "ccd.xml")), options()).document.toString()),
-    fhir: digest(serializeResource(deidentifyFhir(resource, options()).document)),
+    hl7: digest(deidentifyHl7(parseHL7(hl7Wire("oru-r01")), run()).document.toString()),
+    "hl7-encounter": digest(deidentifyHl7(parseHL7(hl7Wire("adt-a03")), run()).document.toString()),
+    ccda: digest(deidentifyCcda(parseCcda(FIX("ccda", "ccd.xml")), run()).document.toString()),
+    fhir: digest(serializeResource(deidentifyFhir(resource, run()).document)),
     x12: digest(deidentifyX12String(FIX("x12", "837p.edi"), options()).x12),
     ncpdp: digest(deidentifyTelecomString(FIX("ncpdp", "telecom-b1.ncpdp"), options()).telecom),
     dicom: digest(
@@ -146,23 +160,41 @@ describe("every adapter emits the same transformed document, byte for byte", () 
   // (`12`) carrying a representative's name and address; the segment is now mapped, so its type code
   // is kept and every other field is removed and recorded. The NCPDP manifest below gains those rows.
   // The other five digests are unmoved.
+  //
+  // THE HL7, C-CDA AND FHIR DIGESTS MOVED, DELIBERATELY. The display text beside each code is now
+  // removed and the code kept: the text components of every HL7 `CE` and `CWE` the pass keeps (the
+  // ORU's `OBR-4`, each `OBX-3` and the ABO group's `OBX-5`; the ADT-A03's `OBR-4`, `OBX-3` and
+  // `DG1-3`), every C-CDA `@displayName` (the document code, two section codes and two entry codes)
+  // and every FHIR `Coding.display` (marital status, language, qualification and the Observation
+  // code). The control below keeps that text and requires the pins from before, so nothing else moved.
+  // The NCPDP, X12 and DICOM fixtures carry none of these fields, and their digests are unmoved.
   it("the six adapters' transformed documents are unchanged", () => {
     expect(transformedDocumentDigests()).toMatchInlineSnapshot(`
       {
-        "ccda": "a8d7dc049b345cb1d5e1a410ffa3f45b",
+        "ccda": "a36af7ba541dc4910f8a72325518c72a",
         "dicom": "2b394aad0215ba5dff5c19cf18c49802",
-        "fhir": "1687eb80fb668d34e819a2c12ebf784d",
-        "hl7": "b0e71b72dd6f4078c43d1d7b767ef843",
-        "hl7-encounter": "7aef4fa7fa7ed2ffd1ce4c05158e4773",
+        "fhir": "edeffd64035ce1ac4d65a77e8ab3a0d3",
+        "hl7": "40fe3835f03611576218e6d8672e2a48",
+        "hl7-encounter": "188c4fb8b5402ee08a53f5e7633d4e86",
         "ncpdp": "3c100052f0d6238deb590d606dec553c",
         "x12": "7afec841b7487faa5774697142fb8514",
       }
     `);
   });
 
+  it("and they moved only by the display text, which kept reproduces the pins from before", () => {
+    expect(transformedDocumentDigests(keepOptions)).toEqual({
+      ...transformedDocumentDigests(),
+      ccda: "a8d7dc049b345cb1d5e1a410ffa3f45b",
+      fhir: "1687eb80fb668d34e819a2c12ebf784d",
+      hl7: "b0e71b72dd6f4078c43d1d7b767ef843",
+      "hl7-encounter": "7aef4fa7fa7ed2ffd1ce4c05158e4773",
+    });
+  });
+
   it("the FHIR document moved only by the two emptied elements it no longer writes", () => {
     const { resource } = parseResource(FIX("fhir", "bundle.json"));
-    const wire = serializeResource(deidentifyFhir(resource, options()).document);
+    const wire = serializeResource(deidentifyFhir(resource, keepOptions()).document);
     const performer = '"performer":[{"reference":"Practitioner/4"}]';
     const subject = '"subject":{"type":"Patient"}';
     expect(wire.split(performer)).toHaveLength(2);
@@ -175,7 +207,10 @@ describe("every adapter emits the same transformed document, byte for byte", () 
   });
 
   it("the C-CDA document moved only by the author's ZIP prefix the 2020 Census restricts", () => {
-    const wire = deidentifyCcda(parseCcda(FIX("ccda", "ccd.xml")), options()).document.toString();
+    const wire = deidentifyCcda(
+      parseCcda(FIX("ccda", "ccd.xml")),
+      keepOptions(),
+    ).document.toString();
     const zeros = [...wire.matchAll(/<postalCode>000<\/postalCode>/g)];
     // The guardian's 03601 first, then the author's 20500.
     expect(zeros).toHaveLength(2);
@@ -240,13 +275,16 @@ describe("every adapter emits the same transformed document, byte for byte", () 
     const graph = fhirWithNonPersonLoci() as { entry: unknown[] };
     graph.entry = graph.entry.slice(0, -2); // the two added resources, removed again
     const { resource } = parseResource(JSON.stringify(graph));
-    const { document, manifest, unexaminedResiduals } = deidentifyFhir(resource, options());
+    // With the display text kept, as it was when these pins were captured.
+    const { document, manifest, unexaminedResiduals } = deidentifyFhir(resource, keepOptions());
 
     // The pinned digest above, reached from a graph the widened walk has just been through.
     expect(digest(serializeResource(document))).toBe("1687eb80fb668d34e819a2c12ebf784d");
     // The manifest, contents and order both: the same list the `FHIR` case below pins.
     expect(order(manifest)).toEqual(
-      order(deidentifyFhir(parseResource(FIX("fhir", "bundle.json")).resource, options()).manifest),
+      order(
+        deidentifyFhir(parseResource(FIX("fhir", "bundle.json")).resource, keepOptions()).manifest,
+      ),
     );
     // And the THIRD artifact, which no pin covered before: an empty result has to be readable as
     // measured-and-empty rather than as a pass that measured nothing, so the inventory is pinned by
@@ -353,8 +391,15 @@ describe("the HL7 v2 manifest is unchanged, contents and order", () => {
         "PID-19",
         "OBR-2",
         "OBR-3",
+        "OBR-4[0].2",
         "OBR-7",
+        "OBX-3[0].2",
+        "OBX[1]-3[0].2",
+        "OBX[2]-3[0].2",
+        "OBX[2]-5[0].2",
+        "OBX[3]-3[0].2",
         "OBX[3]-5",
+        "OBX[4]-3[0].2",
         "OBX[4]-5",
         "NTE-3",
       ]
@@ -380,7 +425,10 @@ describe("the HL7 v2 manifest is unchanged, contents and order", () => {
         "ORC-3 OTHER_UNIQUE_ID blocked DEID_LOCUS_BLOCKED",
         "OBR-2 OTHER_UNIQUE_ID blocked DEID_LOCUS_BLOCKED",
         "OBR-3 OTHER_UNIQUE_ID blocked DEID_LOCUS_BLOCKED",
+        "OBR-4[0].2 OTHER_UNIQUE_ID removed DEID_DISPLAY_TEXT_REMOVED",
         "OBR-7 DATES transformed DEID_RESIDUAL_RETAINED",
+        "OBX-3[0].2 OTHER_UNIQUE_ID removed DEID_DISPLAY_TEXT_REMOVED",
+        "DG1-3[0].2 OTHER_UNIQUE_ID removed DEID_DISPLAY_TEXT_REMOVED",
         "DG1-5 DATES transformed DEID_RESIDUAL_RETAINED",
       ]
     `);
@@ -421,6 +469,11 @@ describe("the other five adapters produce the same manifests, in the same order"
         "componentOf/encompassingEncounter/effectiveTime/high",
         "component/structuredBody/component[0]/section/text",
         "component/structuredBody/component[1]/section/text",
+        "code@displayName",
+        "component/structuredBody/component[0]/section/code@displayName",
+        "component/structuredBody/component[0]/section/entry/organizer/component/observation/code@displayName",
+        "component/structuredBody/component[1]/section/code@displayName",
+        "component/structuredBody/component[1]/section/entry/substanceAdministration/consumable/manufacturedProduct/manufacturedMaterial/code@displayName",
       ]
     `);
   });
@@ -485,6 +538,10 @@ describe("the other five adapters produce the same manifests, in the same order"
         "Bundle.entry[5].resource.contained[0].id",
         "Bundle.entry[5].resource.contained[0].name",
         "Bundle.entry[5].resource.contained[0].telecom",
+        "Bundle.entry[0].resource.maritalStatus.coding[0].display",
+        "Bundle.entry[0].resource.communication[0].language.coding[0].display",
+        "Bundle.entry[1].resource.qualification[0].code.coding[0].display",
+        "Bundle.entry[3].resource.code.coding[0].display",
       ]
     `);
   });

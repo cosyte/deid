@@ -69,7 +69,9 @@ export type CcdaEditKind =
   | "age-value"
   | "address"
   | "block"
-  | "block-text";
+  | "block-text"
+  | "display-name"
+  | "original-text";
 
 /**
  * A write-back coordinate: a direct handle to the DOM node one extracted locus came from, plus how to
@@ -116,6 +118,11 @@ interface NamedPositions {
   readonly attributes: Set<Attr>;
   /** `true` when a rule reached the element's own run of direct character text. */
   text: boolean;
+  /**
+   * `true` when an edit removes the element's CDATA sections along with its text (an
+   * `<originalText>` whose display text is removed), so none of them is handed through.
+   */
+  cdata: boolean;
   /**
    * `true` when a decision consumed everything **below** the element. Deliberately says nothing about
    * the element's own positions: `clear-element` empties an element's children and leaves every one of
@@ -167,8 +174,9 @@ type SegmentCache = Map<Element, readonly ChildSegment[]>;
  * Only the two `clear-*` edits qualify, because only they call the applier's `removeAllChildren`. The
  * others each hand something below the element through: `address` **keeps** the state / country children
  * ({@link CCDA_KEPT_ADDRESS_PARTS}) verbatim, `block` and `block-text` remove the element's own text
- * nodes and leave every child element where it was, and `id` / `id-root` / `date-value` /
- * `age-value` rewrite one attribute.
+ * nodes and leave every child element where it was, `original-text` removes an `<originalText>`'s
+ * text and character data and leaves its `<reference>`, and `id` / `id-root` / `date-value` /
+ * `age-value` / `display-name` rewrite one attribute.
  */
 const EDIT_REMOVES_EVERY_CHILD_NODE: Readonly<Record<CcdaEditKind, boolean>> = {
   "clear-element": true,
@@ -180,6 +188,8 @@ const EDIT_REMOVES_EVERY_CHILD_NODE: Readonly<Record<CcdaEditKind, boolean>> = {
   "id-root": false,
   "date-value": false,
   "age-value": false,
+  "display-name": false,
+  "original-text": false,
 };
 
 /** Append a locus + its coordinate to the accumulator, recording what its edit reaches below the node. */
@@ -203,7 +213,12 @@ function writesRoot(coord: CcdaCoord): boolean {
 function named(out: CcdaLocusAccumulator, el: Element): NamedPositions {
   const existing = out.named.get(el);
   if (existing !== undefined) return existing;
-  const fresh: NamedPositions = { attributes: new Set<Attr>(), text: false, subtree: false };
+  const fresh: NamedPositions = {
+    attributes: new Set<Attr>(),
+    text: false,
+    cdata: false,
+    subtree: false,
+  };
   out.named.set(el, fresh);
   return fresh;
 }
@@ -809,6 +824,79 @@ function blockNarrative(out: CcdaLocusAccumulator, el: Element, path: string): v
   }
 }
 
+/** `true` for a character-data node: a text node or a CDATA section. */
+function isCharacterData(node: Node): boolean {
+  return node.nodeType === TEXT_NODE || node.nodeType === CDATA_SECTION_NODE;
+}
+
+/**
+ * `true` when an `<originalText>` holds text: a text node or a CDATA section with more than white
+ * space in it. An `<originalText>` that only wraps a `<reference>` into the narrative holds none.
+ *
+ * @internal
+ */
+export function holdsOriginalText(el: Element): boolean {
+  const nodes = el.childNodes;
+  for (let i = 0; i < nodes.length; i += 1) {
+    const n = nodes[i];
+    if (
+      n !== null &&
+      n !== undefined &&
+      isCharacterData(n) &&
+      n.nodeValue !== null &&
+      n.nodeValue.trim() !== ""
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Decide the **display text beside a code**, wherever the output would carry it: every `@displayName`
+ * (header, envelope and body alike) and the text of every `<originalText>` no other rule already
+ * reached. Each is a display-text locus, removed by the engine and recorded
+ * (`DEID_DISPLAY_TEXT_REMOVED`) unless the caller set `keepDisplayText`; the code beside it is kept.
+ * An `<originalText>` in the header is blocked by the person sweep, which is left as it is. Nothing
+ * below an element the applier empties is visited, and paths are composed as the sweeps compose them
+ * ({@link childSegments}).
+ *
+ * `@displayName` is optional on every CDA coded datatype (the CDA R2 schema declares it optional on
+ * `CD` and every type derived from it), so removing it leaves each code valid.
+ */
+function decideDisplayTextEverywhere(
+  out: CcdaLocusAccumulator,
+  parent: Element,
+  path: string,
+): void {
+  for (const { el, path: seg } of childSegments(out.segments, parent)) {
+    const childPath = join(path, seg);
+    if (el.getAttributeNode("displayName") !== null) {
+      nameAttributes(out, el, ["displayName"]);
+      push(
+        out,
+        { path: `${childPath}@displayName`, kind: "unknown", displayText: true, value: "" },
+        { node: el, edit: "display-name" },
+      );
+    }
+    if (
+      el.namespaceURI === V3_NS &&
+      el.localName === "originalText" &&
+      out.named.get(el)?.text !== true &&
+      holdsOriginalText(el)
+    ) {
+      nameText(out, el);
+      named(out, el).cdata = true;
+      push(
+        out,
+        { path: childPath, kind: "unknown", displayText: true, value: "" },
+        { node: el, edit: "original-text" },
+      );
+    }
+    if (out.named.get(el)?.subtree !== true) decideDisplayTextEverywhere(out, el, childPath);
+  }
+}
+
 /** Handle the document body `<component>`: all narrative fails closed; unstructured `nonXMLBody` blocks. */
 function handleBody(out: CcdaLocusAccumulator, componentEl: Element, path: string): void {
   for (const sb of children(componentEl, "structuredBody")) {
@@ -899,6 +987,8 @@ export function extractCcdaLoci(root: Element): CcdaExtraction {
   for (const { el, path } of bodies) handleBody(out, el, path);
   // Last, once every root the header replaced is known: the same root anywhere else is replaced too.
   replaceRootsEverywhere(out, root, "");
+  // And the display text beside every code the output keeps.
+  decideDisplayTextEverywhere(out, root, "");
 
   const residuals = new UnexaminedResidualBuilder();
   const rootName = safeLocusToken(root.localName ?? "", "xmlName");
@@ -989,9 +1079,11 @@ function characterDataSegment(node: Node): string {
  * **CDATA section**, and `@cosyte/ccda` preserves comments and processing instructions and re-emits all
  * three verbatim, so each is a value the pass hands through. None is reachable by any rule here: the
  * locus map reads attributes and `directText`, and `directText` sums text nodes alone because the
- * applier's removal does. So these positions are **always** unexamined, whatever the rules decided about
- * the element's text, and the only thing that removes them is an edit that deletes every child node -
- * which is why the caller checks that first ({@link EDIT_REMOVES_EVERY_CHILD_NODE}).
+ * applier's removal does. So these positions are unexamined whatever the rules decided about the
+ * element's text, and two edits remove them: one that deletes every child node, which is why the caller
+ * checks that first ({@link EDIT_REMOVES_EVERY_CHILD_NODE}), and the removal of an `<originalText>`'s
+ * display text, which deletes its CDATA sections (`cdataRemoved`) and leaves its comments and
+ * processing instructions.
  *
  * Text nodes are excluded here and only here: they are the element's own direct text and are already
  * counted, at the element's own path, by {@link recordOwnPositions}.
@@ -1000,12 +1092,15 @@ function recordOwnCharacterData(
   residuals: UnexaminedResidualBuilder,
   el: Element,
   path: string,
+  cdataRemoved: boolean,
 ): void {
   const nodes = el.childNodes;
   for (let i = 0; i < nodes.length; i += 1) {
     const n = nodes[i];
     if (n === null || n === undefined) continue;
     if (n.nodeType === ELEMENT_NODE || n.nodeType === TEXT_NODE) continue;
+    // An edit that removes the CDATA sections hands none of them through.
+    if (cdataRemoved && n.nodeType === CDATA_SECTION_NODE) continue;
     if ((n.nodeValue ?? "").trim().length === 0) continue; // carries no value: not a residual
     residuals.record(join(path, characterDataSegment(n)));
   }
@@ -1031,7 +1126,7 @@ function recordUnexaminedCcdaPositions(
   // `<text>`) leaves nothing below it for anything else to have missed. Every other edit hands something
   // below through, so the descent continues under it - an `<addr>` keeps its state / country children.
   if (covered.get(el)?.subtree === true) return;
-  recordOwnCharacterData(residuals, el, ownPath);
+  recordOwnCharacterData(residuals, el, ownPath, covered.get(el)?.cdata === true);
   for (const { el: child, path: seg } of childSegments(segments, el)) {
     const childPath = join(childBase, seg);
     recordUnexaminedCcdaPositions(residuals, child, childPath, childPath, covered, segments);

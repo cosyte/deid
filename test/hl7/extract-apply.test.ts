@@ -24,7 +24,7 @@ describe("extractHl7Loci, edge cases", () => {
   });
 
   it("does not touch an OBX with no OBX-5 value", () => {
-    const msg = parseHL7(`${MSH.replace("ADT^A01", "ORU^R01")}\rOBX|1|NM|1^x^L`);
+    const msg = parseHL7(`${MSH.replace("ADT^A01", "ORU^R01")}\rOBX|1|NM|1^^L`);
     const { loci } = extractHl7Loci(msg);
     expect(loci.filter((l) => l.path.startsWith("OBX"))).toEqual([]);
   });

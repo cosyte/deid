@@ -300,7 +300,7 @@ label); `<addr>` reduced to the safe 3-digit ZIP; `<birthTime>` and
 participation / encounter dates generalized to year. **Fail closed** everywhere else: section narrative
 `<text>` blocks and the unstructured `nonXMLBody` are blocked; a value-bearing element that is neither
 mapped PHI nor recognized coded structure is blocked; foreign / `sdtc` elements are blocked. The clinical
-`structuredBody` entries are **retained untouched** (the over-scrub guard): a `<name>` there is a drug
+`structuredBody` entries are **retained**, display text aside (the over-scrub guard): a `<name>` there is a drug
 or material name, not a person.
 
 **Known limitations (this release).** Narrative is block-by-default (no built-in scrub; opt-in BYO
@@ -349,8 +349,8 @@ FHIR is a **graph of typed resources**, so the map splits by role:
 | **Every resource (universal PHI vectors)**                                                                | `identifier`, dates, narrative `text.div`, `extension` values, `Reference.display`                                                        | identifier **removed** under Safe Harbor (a surrogate by `system` only under a preset that does not claim the label); dates → **year**; narrative / extension values / reference labels **blocked** |
 | **Clinical resources** (`Observation`, `Condition`, …)                                                    | codes, values, units, statuses, reference wiring                                                                                          | **retained untouched** (the over-scrub guard)                                                                                                                                                       |
 
-A `Reference.display` (a person label) is blocked; a `Coding.display` (a coded term like `Sodium`) is
-retained: the two are told apart structurally. Contained resources and `Bundle` entries are walked, with
+A `Reference.display` (a person label) is blocked; a `Coding.display` or `CodeableConcept.text` is
+removed and its code kept. Contained resources and `Bundle` entries are walked, with
 each resource's role re-derived at its own `resourceType`.
 
 **Resource ids are replaced and the wiring kept.** Every resource's logical `id`, and the id in every

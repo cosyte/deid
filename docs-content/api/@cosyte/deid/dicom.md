@@ -642,6 +642,25 @@ const { warnings } = deidentifyDicom(dataset);
 warnings.some((w) => w.code === INPUT_METHOD_CODE_SEQUENCE_DROPPED_CODE);
 ```
 
+***
+
+### LONG\_CODE\_VALUE\_REMOVED\_CODE
+
+> `const` **LONG\_CODE\_VALUE\_REMOVED\_CODE**: `"DICOM_LONG_CODE_VALUE_REMOVED"` = `"DICOM_LONG_CODE_VALUE_REMOVED"`
+
+The warning code returned when a run removed one or more Long Code Value `(0008,0119)` values,
+which PS3.15 Table E.1-1 does not list. Exported from `@cosyte/deid/dicom` so a caller can branch on
+it.
+
+#### Example
+
+```ts
+import { LONG_CODE_VALUE_REMOVED_CODE, deidentifyDicom } from "@cosyte/deid/dicom";
+
+const { warnings } = deidentifyDicom(dataset);
+warnings.some((w) => w.code === LONG_CODE_VALUE_REMOVED_CODE);
+```
+
 ## Functions
 
 ### deidentifyDicom()
@@ -720,8 +739,8 @@ DeidError `DEID_DECLARATION_UNNAMEABLE` when a profile or an Annex E option in p
 
 DeidError `DEID_OUTPUT_INVALID` when the coded declaration cannot be read back out of
   this run's own serialized output, so the pass cannot vouch for what a downstream reader will see,
-  or when a Code Meaning `(0008,0104)` is found in the output dataset or in the bytes read back
-  outside that declaration.
+  or when a Code Meaning `(0008,0104)` or a Long Code Value `(0008,0119)` is found in the output
+  dataset or in the bytes read back outside that declaration.
 
 #### Throws
 

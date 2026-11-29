@@ -40,6 +40,15 @@ import { DeidError, FATAL_CODES } from "../codes.js";
 /** Code Meaning, `LO`. */
 const TAG_CODE_MEANING = "00080104";
 
+/** Long Code Value, `UC`: a code of more than 16 characters, written where a Code Value cannot hold it. */
+const TAG_LONG_CODE_VALUE = "00080119";
+
+/** The two code text attributes this adapter removes, each with its keyword. */
+const STRIPPED_TAGS: ReadonlyMap<string, string> = new Map([
+  [TAG_CODE_MEANING, "Code Meaning"],
+  [TAG_LONG_CODE_VALUE, "Long Code Value"],
+]);
+
 /** De-identification Method Code Sequence: the run's own declaration, written after the pass. */
 const TAG_DEIDENTIFICATION_METHOD_CODE_SEQUENCE = "00120064";
 
@@ -56,6 +65,34 @@ const TAG_DEIDENTIFICATION_METHOD_CODE_SEQUENCE = "00120064";
  * ```
  */
 export const CODE_MEANING_REMOVED_CODE = "DICOM_CODE_MEANING_REMOVED";
+
+/**
+ * The warning code returned when a run removed one or more Long Code Value `(0008,0119)` values,
+ * which PS3.15 Table E.1-1 does not list. Exported from `@cosyte/deid/dicom` so a caller can branch on
+ * it.
+ *
+ * @example
+ * ```ts
+ * import { LONG_CODE_VALUE_REMOVED_CODE, deidentifyDicom } from "@cosyte/deid/dicom";
+ *
+ * const { warnings } = deidentifyDicom(dataset);
+ * warnings.some((w) => w.code === LONG_CODE_VALUE_REMOVED_CODE);
+ * ```
+ */
+export const LONG_CODE_VALUE_REMOVED_CODE = "DICOM_LONG_CODE_VALUE_REMOVED";
+
+/**
+ * The warning for a removed Long Code Value. A **constant**: it carries nothing read from the input.
+ *
+ * @internal
+ */
+export const LONG_CODE_VALUE_REMOVED_WARNING = Object.freeze({
+  code: LONG_CODE_VALUE_REMOVED_CODE,
+  message:
+    "Long Code Value (0008,0119) was removed from every code sequence item the pass kept, beyond " +
+    "PS3.15 Table E.1-1, which does not list it: it is unlimited text that can carry a name, a date " +
+    "or a place. An item whose only code it was keeps its Coding Scheme Designator and no code",
+});
 
 /**
  * The warning for a removed Code Meaning. A **constant**: it carries nothing read from the input.
@@ -76,6 +113,13 @@ interface Step {
   readonly index: number;
 }
 
+/** One attribute taken out: its tag, its keyword, and the context path of the item it was in. */
+interface Stripped {
+  readonly tag: string;
+  readonly keyword: string;
+  readonly path: readonly Step[];
+}
+
 /** The sequence-context segment the peer composes for one step: `TAG[index]`. */
 function segment(step: Step): string {
   return `${step.tag}[${String(step.index)}]`;
@@ -88,13 +132,14 @@ function segment(step: Step): string {
 function stripScope(
   scope: Dataset,
   contextPath: readonly Step[],
-  stripped: (readonly Step[])[],
+  stripped: Stripped[],
 ): Map<string, Element> | undefined {
   let changed = false;
   const elements = new Map<string, Element>();
   for (const element of scope.elements()) {
-    if (element.tag === TAG_CODE_MEANING) {
-      stripped.push(contextPath);
+    const keyword = STRIPPED_TAGS.get(element.tag);
+    if (keyword !== undefined) {
+      stripped.push({ tag: element.tag, keyword, path: contextPath });
       changed = true;
       continue;
     }
@@ -113,7 +158,7 @@ function stripScope(
 function stripSequence(
   element: Element,
   contextPath: readonly Step[],
-  stripped: (readonly Step[])[],
+  stripped: Stripped[],
 ): Element {
   const items = element.items;
   if (items === undefined) return element;
@@ -152,18 +197,19 @@ function stripSequence(
 }
 
 /**
- * Copy the input without any Code Meaning, at any depth, for the delegated pass to work on.
+ * Copy the input without any Code Meaning or Long Code Value, at any depth, for the delegated pass to
+ * work on.
  *
  * @param dataset - The caller's dataset. It is never mutated.
- * @returns The dataset to delegate (the input itself when it holds no Code Meaning), and the context
- *   path of every Code Meaning taken out, the empty path for one at the top level.
+ * @returns The dataset to delegate (the input itself when it holds neither), and the tag and context
+ *   path of every one taken out, the empty path for one at the top level.
  * @internal
  */
 export function stripCodeMeaning(dataset: Dataset): {
   readonly dataset: Dataset;
-  readonly stripped: readonly (readonly Step[])[];
+  readonly stripped: readonly Stripped[];
 } {
-  const stripped: (readonly Step[])[] = [];
+  const stripped: Stripped[] = [];
   const elements = stripScope(dataset, [], stripped);
   if (elements === undefined) return { dataset, stripped };
   return {
@@ -206,21 +252,28 @@ interface RemovedRow {
 export function recordCodeMeaningRemovals<A, R extends { readonly attributes: readonly A[] }>(
   output: Dataset,
   report: R,
-  stripped: readonly (readonly Step[])[],
-): { readonly report: R; readonly recorded: boolean } {
+  stripped: readonly Stripped[],
+): {
+  readonly report: R;
+  readonly recorded: boolean;
+  readonly recordedLongCodeValue: boolean;
+} {
   const rows: RemovedRow[] = stripped
-    .filter((path) => itemPresent(output, path))
-    .map((path) => ({
-      tag: TAG_CODE_MEANING,
-      keyword: "Code Meaning",
+    .filter(({ path }) => itemPresent(output, path))
+    .map(({ tag, keyword, path }) => ({
+      tag,
+      keyword,
       action: "X",
       applied: "removed",
       ...(path.length > 0 ? { contextPath: path.map(segment) } : {}),
     }));
-  if (rows.length === 0) return { report, recorded: false };
+  const recorded = rows.some((row) => row.tag === TAG_CODE_MEANING);
+  const recordedLongCodeValue = rows.some((row) => row.tag === TAG_LONG_CODE_VALUE);
+  if (rows.length === 0) return { report, recorded, recordedLongCodeValue };
   return {
     report: { ...report, attributes: [...report.attributes, ...(rows as unknown as A[])] },
-    recorded: true,
+    recorded,
+    recordedLongCodeValue,
   };
 }
 
@@ -247,7 +300,7 @@ function isOpaqueSequence(element: Element): boolean {
  */
 function findCodeMeaning(elements: readonly Element[]): string | undefined {
   for (const element of elements) {
-    if (element.tag === TAG_CODE_MEANING || isOpaqueSequence(element)) return element.tag;
+    if (STRIPPED_TAGS.has(element.tag) || isOpaqueSequence(element)) return element.tag;
     for (const item of element.items ?? []) {
       const found = findCodeMeaning(item.elements());
       if (found !== undefined) return found;
@@ -273,12 +326,12 @@ export function assertNoCodeMeaning(dataset: Dataset): void {
       .elements()
       .filter((element) => element.tag !== TAG_DEIDENTIFICATION_METHOD_CODE_SEQUENCE),
   );
-  if (found === TAG_CODE_MEANING) {
+  if (found === TAG_CODE_MEANING || found === TAG_LONG_CODE_VALUE) {
     throw new DeidError(
       FATAL_CODES.DEID_OUTPUT_INVALID,
-      "a Code Meaning (0008,0104) was found in this run's output after the pass removed every one " +
-        "it kept; no de-identified dataset or bytes are returned for output that still holds that " +
-        "free text",
+      "a Code Meaning (0008,0104) or Long Code Value (0008,0119) was found in this run's output " +
+        "after the pass removed every one it kept; no de-identified dataset or bytes are returned " +
+        "for output that still holds that free text",
     );
   }
   if (found !== undefined) {

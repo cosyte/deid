@@ -122,12 +122,13 @@ describe("C-CDA unexamined residual positions", () => {
     const vendor = deidentifyCcda(parseCcda(VENDOR_ELEMENT_XML), { context: ctx });
     const vendorLoci = vendor.unexaminedResiduals.map((r) => r.locus);
     const vendorWire = vendor.document.toString();
-    // Non-vacuity, both ways: the two unreached attributes really survive, and the one the rule DOES
-    // reach really is blocked, so the fail-closed path works and only the measurement was short.
-    expect(vendorWire).toContain("ZZVENDORLEAK");
+    // Non-vacuity, both ways: the unreached attribute really survives, and the ones a rule DOES
+    // reach really are removed (the `@value` by the fail-closed rule, the `@displayName` as display
+    // text beside a code), so the fail-closed path works and only the measurement was short.
+    expect(vendorWire).not.toContain("ZZVENDORLEAK");
     expect(vendorWire).toContain("ZZOTHERLEAK");
     expect(vendorWire).not.toContain("ZZVALUE");
-    expect(vendorLoci).toContain("zzVendorThing@displayName");
+    expect(vendorLoci).not.toContain("zzVendorThing@displayName");
     expect(vendorLoci).toContain("zzVendorThing@other");
     // NEGATIVE CONTROL: the attribute the rule blocked is not listed as one nothing examined.
     expect(vendorLoci).not.toContain("zzVendorThing@value");

@@ -94,8 +94,8 @@ segment tree. Carries no value.
 
 > `readonly` `optional` **component?**: `number`
 
-1-based component number, for a `date-component` or an `address-part` edit. Absent for every
-other edit.
+1-based component number, for a `date-component`, an `address-part` or a `coded-text` edit.
+Absent for every other edit.
 
 ##### edit
 
@@ -120,6 +120,12 @@ How to write the transformed value back.
 > `readonly` **segIndex**: `number`
 
 Absolute index of the segment in `Hl7Message.rawSegments`.
+
+##### subcomponent?
+
+> `readonly` `optional` **subcomponent?**: `number`
+
+1-based subcomponent number, for a `coded-text` edit inside a component. Absent otherwise.
 
 ***
 
@@ -443,7 +449,7 @@ const dt: Hl7DateDatatype = "TS";
 
 ### Hl7EditKind
 
-> **Hl7EditKind** = `"whole-field"` \| `"id-number"` \| `"address-zip"` \| `"address-part"` \| `"date-field"` \| `"date-component"` \| `"none"`
+> **Hl7EditKind** = `"whole-field"` \| `"id-number"` \| `"address-zip"` \| `"address-part"` \| `"date-field"` \| `"date-component"` \| `"coded-text"` \| `"none"`
 
 How the applier writes a transformed locus back onto the cloned raw tree. `none` writes **nothing**:
 it is the coordinate of a locus the profile's retention set kept, which must stay byte-identical
@@ -452,6 +458,10 @@ it is the coordinate of a locus the profile's retention set kept, which must sta
 `date-field` and `date-component` are the two units a date locus can have: the first rewrites **one
 repetition** of a field to the reduced date alone, the second rewrites **one component** of one
 repetition and leaves every sibling component at its own ordinal.
+
+`coded-text` empties the display text of a coded element at its own unit: a text component of a
+`CE` or `CWE` field (component only), or a text subcomponent of a `CE` or `CWE` component of a
+composite field (component and subcomponent). A kept one is not written.
 
 `address-part` is the §164.514(e)(2)(ii) unit: it **reduces the address repetition to the five XAD
 slots the named parts occupy, all empty**, before writing its own component, so the street, the

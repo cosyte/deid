@@ -123,7 +123,7 @@ const MISFITS: readonly (readonly [string, unknown, string, string])[] = [
     {
       resourceType: "Observation",
       status: "final",
-      component: [{ code: { text: "a" }, valueDateTime: "Zzsmith" }],
+      component: [{ code: { coding: [{ code: "a" }] }, valueDateTime: "Zzsmith" }],
     },
     "Observation.component[0].valueDateTime",
     "Zzsmith",
@@ -248,7 +248,7 @@ describe("a primitive that does not fit the format R4 defines for its type is bl
       {
         resourceType: "Observation",
         status: "final",
-        component: [{ code: { text: "a" }, valueInteger: 2147483648 }],
+        component: [{ code: { coding: [{ code: "a" }] }, valueInteger: 2147483648 }],
       },
       SAFE_HARBOR_PROFILE,
     );
@@ -572,11 +572,11 @@ describe("a `_`-sibling beside a structure gets a manifest row", () => {
         resource: {
           resourceType: "Observation",
           status: "final",
-          code: { text: "a" },
+          code: { coding: [{ code: "a" }] },
           _code: { extension: [{ url: "http://example.org/x", valueString: "Zzsmith" }] },
           performer: [{ display: "x" }],
           _performer: "Zzsmith",
-          zzKey: { code: { text: "b" }, _code: { id: "q" } },
+          zzKey: { code: { coding: [{ code: "b" }] }, _code: { id: "q" } },
         },
       },
     ],
@@ -613,7 +613,7 @@ describe("a `_`-sibling beside a structure gets a manifest row", () => {
       JSON.stringify({
         resourceType: "Observation",
         status: "final",
-        code: { text: "a" },
+        code: { coding: [{ code: "a" }] },
         _code: { id: "q" },
       }),
     );

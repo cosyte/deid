@@ -14,6 +14,11 @@
  * The suite would be worthless if the sweep never ran, so the last case is the non-vacuity control:
  * the same document with one `HumanName` added does change, and changes only there.
  *
+ * The pass also removes the display text beside every code by default, which is a separate rule with
+ * its own tests (`./display-text.test.ts`). So this suite runs under a policy with the Safe Harbor
+ * transforms and a distinct name, with `keepDisplayText` set, and sets the rows recording those keeps
+ * aside as it sets the logical-id rows aside: what it measures is the sweep alone.
+ *
  * Every value is a synthetic sentinel or a published code.
  */
 
@@ -25,6 +30,7 @@ import { parseResource, serializeResource } from "@cosyte/fhir";
 import {
   createDeidContext,
   DEID_DISPOSITION_CODES,
+  defineDeidPolicy,
   profileOptions,
   SAFE_HARBOR_PROFILE,
   SAFE_HARBOR_CATEGORIES,
@@ -35,7 +41,13 @@ const ctx = createDeidContext({
   key: "over-scrub-key-synthetic-hmac-key",
   patientId: "p-over-scrub",
 });
-const options = (): ReturnType<typeof profileOptions> => profileOptions(SAFE_HARBOR_PROFILE, ctx);
+/** The Safe Harbor transforms under a distinct name, so the display text can be kept and set aside. */
+const KEEPS_DISPLAY_TEXT = defineDeidPolicy({ name: "synthetic-sweep-keeps-display-text" });
+const options = (): ReturnType<typeof profileOptions> & { readonly keepDisplayText: true } => ({
+  ...profileOptions(SAFE_HARBOR_PROFILE, ctx),
+  policy: KEEPS_DISPLAY_TEXT,
+  keepDisplayText: true,
+});
 
 /** The same compact fingerprint the cross-format corpus uses; it carries nothing of the document. */
 const digest = (wire: string): string =>
@@ -165,10 +177,12 @@ function pass(graph: unknown): {
   const { document, manifest, unexaminedResiduals } = deidentifyFhir(resource, options());
   const substituted = (m: { code: string }): boolean =>
     m.code === DEID_DISPOSITION_CODES.DEID_IDENTIFIER_SUBSTITUTED;
+  const keptDisplay = (m: { code: string }): boolean =>
+    m.code === DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_RETAINED;
   return {
     before: withoutLinks(serializeResource(resource)),
     after: withoutLinks(serializeResource(document)),
-    manifest: manifest.filter((m) => !substituted(m)),
+    manifest: manifest.filter((m) => !substituted(m) && !keptDisplay(m)),
     idRows: manifest.filter(substituted),
     residuals: unexaminedResiduals.map((r) => r.locus),
   };
@@ -255,9 +269,8 @@ describe("the widened sweep changes nothing about a document that carries none o
     ]) {
       expect(run.residuals).toContain(locus);
     }
-    // A `Coding.display` is the one exception and it is not a gap: the pass positively typed it as a
-    // coded term rather than a person label, so it is examined, and it stays out of this inventory
-    // exactly as it did before the sweep widened.
+    // A `Coding.display` is the one exception and it is not a gap: the pass decided it as display text
+    // (kept here on the option, removed by default), so it is examined and stays out of this inventory.
     for (const locus of run.residuals) expect(locus.endsWith("coding[0].display")).toBe(false);
   });
 });

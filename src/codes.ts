@@ -258,6 +258,23 @@ export const DEID_DISPOSITION_CODES = {
    * residual the pass examined. The row carries no value. The disposition-code set is additions-only.
    */
   DEID_EMBEDDED_CONTENT_RETAINED: "DEID_EMBEDDED_CONTENT_RETAINED",
+  /**
+   * The **display text beside a code** was removed and the code kept: a FHIR `Coding.display` or
+   * `CodeableConcept.text`, the text components of an HL7 v2 `CE` or `CWE` (text, alternate text and,
+   * for a `CWE`, original text), a C-CDA `<originalText>`'s text or a coded element's `@displayName`.
+   * Such text is typed by a person or copied from a local code list, so it can carry a name, a date or
+   * a place, and the code beside it carries the clinical meaning. This is the default, and the only
+   * outcome under a policy named `safe-harbor`. The row names the position and carries no value. The
+   * disposition-code set is additions-only.
+   */
+  DEID_DISPLAY_TEXT_REMOVED: "DEID_DISPLAY_TEXT_REMOVED",
+  /**
+   * The display text beside a code was **kept as it arrived because the caller set
+   * `keepDisplayText`** under a policy that does not claim the `safe-harbor` label. One row per kept
+   * position, so the manifest shows every keep. The pass did not read the text, so its category is the
+   * catch-all (R). The row carries no value. The disposition-code set is additions-only.
+   */
+  DEID_DISPLAY_TEXT_RETAINED: "DEID_DISPLAY_TEXT_RETAINED",
 } as const;
 
 /**

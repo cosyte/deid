@@ -37,7 +37,7 @@ function rowAt(result: ReturnType<typeof run>, locus: string) {
 const observation = (extra: Record<string, unknown>) => ({
   resourceType: "Observation",
   status: "final",
-  code: { text: "sodium" },
+  code: { coding: [{ code: "sodium" }] },
   ...extra,
 });
 
@@ -261,7 +261,11 @@ describe("a `_`-sibling that is not an object, anywhere else", () => {
   });
 
   it("is removed where the primitive has no value of its own", () => {
-    const result = run({ resourceType: "Observation", code: { text: "sodium" }, _status: S });
+    const result = run({
+      resourceType: "Observation",
+      code: { coding: [{ code: "sodium" }] },
+      _status: S,
+    });
     expectGone(result);
     expect(rowAt(result, "Observation._status")?.disposition).toBe("blocked");
   });
@@ -324,8 +328,15 @@ describe("a `_`-sibling that is not an object, anywhere else", () => {
 
 describe("the applier writes a primitive from its value, its id and the extensions it decided", () => {
   it("writes no `null` where FHIR JSON defines no value", () => {
-    const { json } = run({ resourceType: "Observation", status: null, code: { text: "sodium" } });
-    expect(JSON.parse(json)).toEqual({ resourceType: "Observation", code: { text: "sodium" } });
+    const { json } = run({
+      resourceType: "Observation",
+      status: null,
+      code: { coding: [{ code: "sodium" }] },
+    });
+    expect(JSON.parse(json)).toEqual({
+      resourceType: "Observation",
+      code: { coding: [{ code: "sodium" }] },
+    });
   });
 
   it("drops the sibling text even when no coordinate names it", () => {

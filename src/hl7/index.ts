@@ -98,6 +98,7 @@ import { knownCodes, readOrRefuse } from "../peer-error.js";
 import { type UnexaminedResidual } from "../residual.js";
 import { applyHl7 } from "./apply.js";
 import { extractHl7Loci } from "./extract.js";
+import { assertNoCodedText } from "./coded-text.js";
 
 /**
  * The result of de-identifying an HL7 v2 message: the transformed message plus the core's value-free
@@ -169,7 +170,10 @@ export function deidentifyHl7(msg: Hl7Message, options: DeidOptions = {}): Hl7De
   );
   const { document, manifest } = deidentify({ loci }, options);
   const deidentified = applyHl7(msg, document.loci, coords);
-  const hl7 = writeRoundTripped(deidentified);
+  const { wire: hl7, reread } = writeRoundTripped(deidentified);
+  // No display text of a coded element the pass keeps may be left in the wire as a reader reads it,
+  // unless the caller kept it.
+  if (options.keepDisplayText !== true) assertNoCodedText(reread);
   return { document: deidentified, hl7, manifest, unexaminedResiduals };
 }
 
@@ -239,7 +243,8 @@ function assertOneMessage(msg: Hl7Message): void {
  * is what this pass emitted. A pass that emptied a locus and left a message its own reader reads
  * differently cannot say what a downstream reader will make of the values still in it, so it throws
  * rather than return a partially transformed document. The wire it wrote is returned, so a caller
- * that wants the text never writes the message a second time.
+ * that wants the text never writes the message a second time, and so is the message read back from
+ * it, so the coded-text check reads that wire without parsing it again.
  *
  * Stability, not byte-equality, is the test, and the difference is deliberate: the serializer strips
  * an insignificant trailing empty field, so a wire this adapter emits can be one canonicalization step
@@ -255,22 +260,27 @@ function assertOneMessage(msg: Hl7Message): void {
  * The diagnostic is value-free, like every other one on this path: it names the failure, never the
  * message.
  */
-function writeRoundTripped(document: Hl7Message): string {
+function writeRoundTripped(document: Hl7Message): {
+  readonly wire: string;
+  readonly reread: Hl7Message;
+} {
   const wire = document.toString();
   let stable: boolean;
+  let reread: Hl7Message | undefined;
   try {
-    const canonical = parseHL7(wire).toString();
+    reread = parseHL7(wire);
+    const canonical = reread.toString();
     stable = canonical === wire || parseHL7(canonical).toString() === canonical;
   } catch {
     stable = false;
   }
-  if (!stable) {
+  if (!stable || reread === undefined) {
     throw new DeidError(
       FATAL_CODES.DEID_OUTPUT_INVALID,
       "the de-identified HL7 v2 message did not round-trip through its parser; no document is returned",
     );
   }
-  return wire;
+  return { wire, reread };
 }
 
 export {

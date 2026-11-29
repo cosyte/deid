@@ -547,7 +547,7 @@ How many values at this locus/category/disposition were acted on.
 
 > `readonly` **disposition**: `"transformed"` \| `"removed"` \| `"blocked"` \| `"retained"`
 
-The disposition. `retained` is the honest fourth outcome, and it covers three different kept things,
+The disposition. `retained` is the honest fourth outcome, and it covers four different kept things,
 told apart by the entry's `code`:
 
 - an **identifying** locus the configured profile's retention set deliberately kept unchanged,
@@ -557,7 +557,9 @@ told apart by the entry's `code`:
   `DEID_PARTY_ROLE_RETAINED` and the [partyRole](#partyrole) code that placed it there. That is not a
   residual of the individual's identity and does not join the residual inventory;
 - **embedded content** the pass does not read (a FHIR `Attachment.data`, say), kept because the
-  caller opted in for that kind of element, paired with `DEID_EMBEDDED_CONTENT_RETAINED`.
+  caller opted in for that kind of element, paired with `DEID_EMBEDDED_CONTENT_RETAINED`;
+- **display text beside a code**, kept because the caller set `keepDisplayText`, paired with
+  `DEID_DISPLAY_TEXT_RETAINED`.
 
 (Clinical values kept by the over-scrub guard are **not** identifiers and are not manifest entries
 at all.)
@@ -629,6 +631,21 @@ const opts: DeidOptions = { policy: "safe-harbor", context };
 > `readonly` `optional` **context?**: [`DeidContext`](#deidcontext)
 
 The context carrying the consumer's key, required only when the policy uses a keyed transform.
+
+##### keepDisplayText?
+
+> `readonly` `optional` **keepDisplayText?**: `boolean`
+
+Keep the **display text beside a code** as it arrived: a FHIR `Coding.display` and
+`CodeableConcept.text`, the text components of an HL7 v2 `CE` or `CWE`, and a C-CDA
+`<originalText>` text and `@displayName`. By default each one is removed, the code beside it is
+kept, and the manifest records `DEID_DISPLAY_TEXT_REMOVED` at its position. With this set, each is
+kept and recorded `DEID_DISPLAY_TEXT_RETAINED`, so the manifest shows every keep. Such text is
+typed by a person or copied from a local code list and can carry a name, a date or a place, so set
+it only for documents whose display text you know carries none.
+
+A policy named `safe-harbor` (the default) refuses it with `DEID_POLICY_INVALID`: name the policy
+distinctly. It does not apply to DICOM, where Code Meaning and Long Code Value are always removed.
 
 ##### policy?
 
@@ -1306,6 +1323,16 @@ residual. The comparison is by year alone, so a person who may already be 90 is 
 
 Absent (the default) a date keeps its year however old it is. The format adapters set it on the
 birth dates they locate; a caller building loci by hand sets it on its own.
+
+##### displayText?
+
+> `readonly` `optional` **displayText?**: `boolean`
+
+`true` at a locus that holds **display text beside a code**: a FHIR `Coding.display` or
+`CodeableConcept.text`, an HL7 v2 `CE` or `CWE` text component, a C-CDA `<originalText>` text or
+`@displayName`. The engine removes it and records `DEID_DISPLAY_TEXT_REMOVED`, whatever the policy
+assigns its category, unless the options set `keepDisplayText`: then it is kept as it arrived and
+recorded `DEID_DISPLAY_TEXT_RETAINED`. Either way the row carries no value.
 
 ##### embeddedContentKept?
 
@@ -2099,6 +2126,27 @@ A category was replaced by a consistent keyed-HMAC surrogate (pseudonymization).
 > `readonly` **DEID\_CATEGORY\_REMOVED**: `"DEID_CATEGORY_REMOVED"` = `"DEID_CATEGORY_REMOVED"`
 
 A category was removed outright (redaction).
+
+##### DEID\_DISPLAY\_TEXT\_REMOVED
+
+> `readonly` **DEID\_DISPLAY\_TEXT\_REMOVED**: `"DEID_DISPLAY_TEXT_REMOVED"` = `"DEID_DISPLAY_TEXT_REMOVED"`
+
+The **display text beside a code** was removed and the code kept: a FHIR `Coding.display` or
+`CodeableConcept.text`, the text components of an HL7 v2 `CE` or `CWE` (text, alternate text and,
+for a `CWE`, original text), a C-CDA `<originalText>`'s text or a coded element's `@displayName`.
+Such text is typed by a person or copied from a local code list, so it can carry a name, a date or
+a place, and the code beside it carries the clinical meaning. This is the default, and the only
+outcome under a policy named `safe-harbor`. The row names the position and carries no value. The
+disposition-code set is additions-only.
+
+##### DEID\_DISPLAY\_TEXT\_RETAINED
+
+> `readonly` **DEID\_DISPLAY\_TEXT\_RETAINED**: `"DEID_DISPLAY_TEXT_RETAINED"` = `"DEID_DISPLAY_TEXT_RETAINED"`
+
+The display text beside a code was **kept as it arrived because the caller set
+`keepDisplayText`** under a policy that does not claim the `safe-harbor` label. One row per kept
+position, so the manifest shows every keep. The pass did not read the text, so its category is the
+catch-all (R). The row carries no value. The disposition-code set is additions-only.
 
 ##### DEID\_EMBEDDED\_CONTENT\_RETAINED
 
@@ -3321,7 +3369,7 @@ The frozen [DeidResult](#deidresult): transformed document + value-free manifest
 
 [DeidError](#deiderror) `EMPTY_INPUT` if the model is null or carries no locus list; `DEID_NO_KEY`
   if a keyed transform is required but no key context was supplied; `DEID_POLICY_INVALID` if a
-  `safe-harbor`-labelled policy is asked to retain an identifying locus.
+  `safe-harbor`-labelled policy is asked to retain an identifying locus or to keep display text.
 
 #### Example
 

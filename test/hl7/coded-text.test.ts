@@ -1,0 +1,228 @@
+/**
+ * **HL7 v2: the display text of every coded element the pass keeps is removed, and the code kept.**
+ *
+ * A `CE` carries text (`CE.2`) and alternate text (`CE.5`) beside its codes, and a `CWE` carries
+ * original text (`CWE.9`) too. That text is typed by a person or copied from a local code list, so it
+ * can carry a name, a date or a place, and the pass used to hand it through in every coded field of a
+ * segment it keeps, `OBX-5` included when `OBX-2` types it `CE` or `CWE`. Now each non-empty text
+ * component is removed with a `DEID_DISPLAY_TEXT_REMOVED` row that carries no value, at a field (`OBR-4`),
+ * at a coded component of a composite field (`OBR-15.1`, a specimen source), and in a segment the
+ * locus map handles field by field (`PID-10`). The codes and coding systems stay. `keepDisplayText`
+ * keeps the text under a policy that does not claim the `safe-harbor` label, and the adapter checks
+ * the wire it returns.
+ *
+ * Every value is synthetic and built here.
+ */
+
+import { parseHL7 } from "@cosyte/hl7";
+import { describe, expect, it } from "vitest";
+
+import {
+  createDeidContext,
+  DeidError,
+  DEID_DISPOSITION_CODES,
+  defineDeidPolicy,
+  FATAL_CODES,
+  LIMITED_DATA_SET_PROFILE,
+  profileOptions,
+  SAFE_HARBOR_PROFILE,
+} from "../../src/index.js";
+import { applyHl7, deidentifyHl7String, extractHl7Loci } from "../../src/hl7/index.js";
+import { assertNoCodedText } from "../../src/hl7/coded-text.js";
+import { HL7_CODED_LOCI, HL7_CODED_LOCI_DOMAIN } from "../../src/hl7/coded-loci.js";
+
+const ctx = createDeidContext({ key: "hl7-coded-text-synthetic-key", patientId: "p" });
+
+/** Plainly fake text typed beside a code: a name, a date, a place. */
+const PLANTED = {
+  serviceText: "ZZSVCTEXT Zzcodedname",
+  serviceAltText: "ZZSVCALT 19000101",
+  specimenText: "ZZSPECTEXT Zzcodedplace",
+  observationText: "ZZOBSTEXT Zzcodedname",
+  valueText: "ZZVALTEXT Zzcodeddoc",
+  valueAltText: "ZZVALALT Zzcodedplace",
+  valueOriginal: "ZZVALORIG seen 19000102",
+  secondValueText: "ZZVALTWO Zzcodedname",
+  unitText: "ZZUNITTEXT Zzcodeddoc",
+  raceText: "ZZRACETEXT Zzcodedname",
+  allergenText: "ZZALLERGEN Zzcodedplace",
+  escapedText: "ZZESC",
+} as const;
+
+/** One ORU message carrying text beside codes at a field, a component and in repetitions. */
+const WIRE = [
+  "MSH|^~\\&|ZZAPP|ZZFAC|ZZRCV|ZZRFAC|20200101||ORU^R01|ZZMSG1|P|2.5.1",
+  `PID|1||ZZMRN002^^^HOSP^MR||ZZLABFAMILY^ZZLABGIVEN||19850302|F||2106-3^${PLANTED.raceText}^CDCREC`,
+  `AL1|1|DA|ZZALG1^${PLANTED.allergenText}^ZZLOCAL`,
+  `OBR|1|ZZPL1|ZZFL1|ZZSVC1^${PLANTED.serviceText}^ZZLOCAL^ZZALT1^${PLANTED.serviceAltText}^ZZALTSYS|||||||||||ZZSPC&${PLANTED.specimenText}&ZZLOCAL`,
+  `OBX|1|CWE|ZZOBS1^${PLANTED.observationText}^LN||ZZV1^${PLANTED.valueText}^ZZLOCAL^ZZV1A^${PLANTED.valueAltText}^ZZALTSYS^^^${PLANTED.valueOriginal}~ZZV2^${PLANTED.secondValueText}^ZZLOCAL|ZZU1^${PLANTED.unitText}^UCUM|||||F`,
+  `OBX|2|CE|ZZOBS2^ZZ\\T\\${PLANTED.escapedText}^LN||ZZV3^ZZSYNTH^ZZLOCAL||||||F`,
+].join("\r");
+
+/** Run the string entry point. */
+function run(options: Parameters<typeof deidentifyHl7String>[1] = {}) {
+  return deidentifyHl7String(WIRE, { context: ctx, ...options });
+}
+
+const RESEARCH = defineDeidPolicy({ name: "synthetic-coded-text-research" });
+
+describe("the text of every kept coded element is removed, and its codes kept", () => {
+  it.each([
+    ["the default", {}],
+    ["Safe Harbor", profileOptions(SAFE_HARBOR_PROFILE, ctx)],
+    ["the Limited Data Set", profileOptions(LIMITED_DATA_SET_PROFILE, ctx)],
+  ])("under %s, no planted text reaches the wire", (_name, options) => {
+    const { hl7, manifest, unexaminedResiduals } = run(options);
+    for (const planted of Object.values(PLANTED)) expect(hl7).not.toContain(planted);
+    for (const code of ["ZZSVC1", "ZZALT1", "ZZSPC", "ZZOBS1", "ZZV1", "ZZV1A", "ZZV2", "ZZU1"]) {
+      expect(hl7).toContain(code);
+    }
+    for (const code of ["2106-3", "ZZALG1", "ZZV3", "ZZOBS2"]) expect(hl7).toContain(code);
+    expect(hl7).toContain("ZZALTSYS");
+    const audit = JSON.stringify({ manifest, unexaminedResiduals });
+    for (const planted of Object.values(PLANTED)) expect(audit).not.toContain(planted);
+  });
+
+  it("keeps each code and its coding system at its own component", () => {
+    const out = parseHL7(run().hl7);
+    const obr = out.allSegments().find((seg) => seg.type === "OBR");
+    expect(obr?.field(4).repetitions[0]?.components.map((c) => c.subcomponents.join("&"))).toEqual([
+      "ZZSVC1",
+      "",
+      "ZZLOCAL",
+      "ZZALT1",
+      "",
+      "ZZALTSYS",
+    ]);
+    expect(obr?.field(15).repetitions[0]?.components[0]?.subcomponents).toEqual([
+      "ZZSPC",
+      "",
+      "ZZLOCAL",
+    ]);
+  });
+
+  it("records one removed row per text component, at its own position", () => {
+    const rows = run().manifest.filter(
+      (m) => m.code === DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_REMOVED,
+    );
+    expect(rows.map((m) => m.locus)).toEqual([
+      "PID-10[0].2",
+      "AL1-3[0].2",
+      "OBR-4[0].2",
+      "OBR-4[0].5",
+      "OBR-15[0].1.2",
+      "OBX-3[0].2",
+      "OBX-5[0].2",
+      "OBX-5[0].5",
+      "OBX-5[0].9",
+      "OBX-5[1].2",
+      "OBX-6[0].2",
+      "OBX[1]-3[0].2",
+      "OBX[1]-5[0].2",
+    ]);
+    expect(rows.every((m) => m.disposition === "removed" && m.transform === "redact")).toBe(true);
+  });
+
+  it("leaves an OBX-5 that OBX-2 does not type as a coded element to its own rule", () => {
+    const wire = WIRE.replace("OBX|2|CE|", "OBX|2|NM|").replace("ZZV3^ZZSYNTH^ZZLOCAL", "42");
+    const { hl7 } = deidentifyHl7String(wire, { context: ctx });
+    expect(hl7).toContain("|42|");
+  });
+});
+
+describe("keepDisplayText keeps it, under a policy that does not claim the label", () => {
+  it("keeps every text component as it arrived and records each keep", () => {
+    const { hl7, manifest } = run({ policy: RESEARCH, keepDisplayText: true });
+    for (const [key, planted] of Object.entries(PLANTED)) {
+      if (key !== "escapedText") expect(hl7).toContain(planted);
+    }
+    expect(hl7).toContain(`ZZ\\T\\${PLANTED.escapedText}`);
+    const kept = manifest.filter(
+      (m) => m.code === DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_RETAINED,
+    );
+    expect(kept).toHaveLength(13);
+  });
+
+  it("is refused under a policy named safe-harbor", () => {
+    let thrown: unknown;
+    try {
+      run({ keepDisplayText: true });
+    } catch (err) {
+      thrown = err;
+    }
+    expect((thrown as DeidError).code).toBe(FATAL_CODES.DEID_POLICY_INVALID);
+  });
+});
+
+describe("an escape in a text subcomponent", () => {
+  it("is removed with its escape, so the raw bytes are never written back", () => {
+    const wire = [
+      "MSH|^~\\&|ZZAPP|ZZFAC|ZZRCV|ZZRFAC|20200101||ORU^R01|ZZMSG2|P|2.5.1",
+      "OBR|1|ZZPL2|ZZFL2|ZZSVC2^^ZZLOCAL|||||||||||ZZSPC2&ZZ\\X41\\ZZOVERLAY&ZZLOCAL",
+    ].join("\r");
+    const { hl7 } = deidentifyHl7String(wire, { context: ctx });
+    expect(hl7).not.toContain("ZZOVERLAY");
+    expect(hl7).not.toContain("\\X41\\");
+    expect(hl7).toContain("ZZSPC2&&ZZLOCAL");
+  });
+});
+
+describe("the applier", () => {
+  it("writes nothing at a coordinate the message does not hold, and keeps a retained one", () => {
+    const msg = parseHL7(WIRE);
+    const obr = msg.allSegments().find((seg) => seg.type === "OBR");
+    const segIndex = obr?.absoluteIndex ?? -1;
+    const removed = { path: "x", kind: "unknown", value: null, disposition: "removed" } as const;
+    const coords = [
+      { segIndex, field: 4, rep: 5, edit: "coded-text", component: 2 },
+      { segIndex, field: 4, rep: 0, edit: "coded-text" },
+      { segIndex, field: 4, rep: 0, edit: "coded-text", component: 40 },
+      { segIndex, field: 15, rep: 0, edit: "coded-text", component: 1, subcomponent: 9 },
+    ] as const;
+    const out = applyHl7(
+      msg,
+      coords.map(() => removed),
+      coords,
+    );
+    expect(out.toString()).toBe(msg.toString());
+    const kept = applyHl7(
+      msg,
+      [{ path: "x", kind: "unknown", value: "", disposition: "retained" }],
+      [{ segIndex, field: 4, rep: 0, edit: "coded-text", component: 2 }],
+    );
+    expect(kept.toString()).toBe(msg.toString());
+  });
+});
+
+describe("the enumeration and the output check", () => {
+  it("covers every segment the pass can hand through, and the mapped ones", () => {
+    expect([...HL7_CODED_LOCI_DOMAIN].filter((s) => HL7_CODED_LOCI[s] === undefined)).toEqual([]);
+  });
+
+  it("hands the engine no value", () => {
+    const { loci } = extractHl7Loci(parseHL7(WIRE));
+    const display = loci.filter((l) => l.displayText === true);
+    expect(display).toHaveLength(13);
+    expect(display.every((l) => l.value === "")).toBe(true);
+  });
+
+  it("refuses a message that still holds coded text, naming no value", () => {
+    let thrown: unknown;
+    try {
+      assertNoCodedText(parseHL7(WIRE));
+    } catch (err) {
+      thrown = err;
+    }
+    expect(thrown).toBeInstanceOf(DeidError);
+    expect((thrown as DeidError).code).toBe(FATAL_CODES.DEID_OUTPUT_INVALID);
+    for (const planted of Object.values(PLANTED)) {
+      expect((thrown as DeidError).message).not.toContain(planted);
+    }
+  });
+
+  it("accepts a message whose coded elements carry codes only", () => {
+    expect(() => {
+      assertNoCodedText(parseHL7(run().hl7));
+    }).not.toThrow();
+  });
+});

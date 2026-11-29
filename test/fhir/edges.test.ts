@@ -64,13 +64,14 @@ describe("deidentifyFhir, edge branches", () => {
     expect(json).toContain('"gender":"male"');
   });
 
-  it("retains a non-narrative CodeableConcept.text string (not a Narrative div)", () => {
+  it("removes a non-narrative CodeableConcept.text string as display text (not a Narrative div)", () => {
     const { json } = run({
       resourceType: "Observation",
       status: "final",
       code: { coding: [{ system: "http://loinc.org", code: "2951-2" }], text: "ZZKEEPCCTEXT" },
     });
-    expect(json).toContain("ZZKEEPCCTEXT"); // CodeableConcept.text is a coded label, retained
+    expect(json).not.toContain("ZZKEEPCCTEXT"); // CodeableConcept.text is display text, removed
+    expect(json).toContain('"code":"2951-2"'); // the code beside it is retained
   });
 
   it("removes a resource that carries no resourceType (rootless generic complex) whole", () => {

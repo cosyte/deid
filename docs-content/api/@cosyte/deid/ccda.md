@@ -138,7 +138,7 @@ located, never transformed.
 
 ### CcdaEditKind
 
-> **CcdaEditKind** = `"clear-element"` \| `"clear-telecom"` \| `"id"` \| `"id-root"` \| `"date-value"` \| `"age-value"` \| `"address"` \| `"block"` \| `"block-text"`
+> **CcdaEditKind** = `"clear-element"` \| `"clear-telecom"` \| `"id"` \| `"id-root"` \| `"date-value"` \| `"age-value"` \| `"address"` \| `"block"` \| `"block-text"` \| `"display-name"` \| `"original-text"`
 
 How the applier writes one transformed locus back onto the CDA DOM node it came from.
 
@@ -349,7 +349,10 @@ DeidError `EMPTY_INPUT` when the document carries no serializable `ClinicalDocum
   text longer); `DEID_OUTPUT_INVALID` when the
   de-identified XML does not pass the parser's default limits, which a document parsed under
   those same limits can also fail, since a keyed surrogate (64 characters) can make the output
-  larger than the input. The parser's own error is never passed on: its code is on `parserCode`.
+  larger than the input, or when a `@displayName` or the text of an `<originalText>` is left in
+  the output and `keepDisplayText` is not set; `DEID_POLICY_INVALID` when `keepDisplayText` is set
+  under a policy named `safe-harbor`. The parser's own error is never passed on: its code is on
+  `parserCode`.
 
 #### Example
 

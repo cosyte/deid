@@ -88,6 +88,11 @@
  * `DEID_FREETEXT_BLOCKED` unless a consumer-supplied redactor returns its own text for them. The
  * rendered narrative `text.div` is blocked at any depth, with no redactor. A coded or typed result
  * (`valueQuantity`, `valueCodeableConcept`, `valueDateTime`) is kept (the over-scrub guard).
+ **Display text beside a code is removed.** Every `Coding.display` and `CodeableConcept.text`,
+ * wherever R4 types one, is removed with a `DEID_DISPLAY_TEXT_REMOVED` row that carries no value, and
+ * the code beside it is kept: such text is typed by a person or copied from a local code list. With
+ * `keepDisplayText`, under a policy not named `safe-harbor`, each one is kept and recorded
+ * `DEID_DISPLAY_TEXT_RETAINED`. One left in the output refuses the run with `DEID_OUTPUT_INVALID`.
  * Five surfaces the datatype sweep deliberately does **not** reach. Three because no datatype types a
  * person at the position: a **`ContactPoint` outside a person resource** (widening to telecom would put
  * a payer's own switchboard number in scope, which the sibling adapters keep); an **organisation's own
@@ -128,7 +133,8 @@
  * **Animal patients, opt-in.** With `keepPatientAnimal: true` a `Patient`'s `patient-animal`
  * extension keeps the coded `valueCodeableConcept` of its `species`, `breed` and `genderStatus`
  * sub-extensions. Only that exact URL and those three parts: a look-alike URL, another sub-extension,
- * a `valueString` and the concept's free `text` are blocked as every extension value is. Off by default.
+ * a `valueString` and the concept's free `text` are blocked as every extension value is, and each
+ * coding's `display` is display text, removed unless `keepDisplayText` is set. Off by default.
  *
  * @packageDocumentation
  * @module @cosyte/deid/fhir
@@ -148,6 +154,7 @@ import { knownCodes, readOrRefuse } from "../peer-error.js";
 import { type UnexaminedResidual } from "../residual.js";
 import { applyFhir } from "./apply.js";
 import { type FhirEmbeddedContentKind } from "./embedded-content.js";
+import { assertNoFhirDisplayText } from "./display-text.js";
 import { extractFhirLoci } from "./extract.js";
 import { FHIR_DATA_ABSENT_REASON, FHIR_TRANSFORMED_SECURITY_LABEL } from "./transform-labels.js";
 
@@ -251,7 +258,9 @@ export interface FhirDeidOptions extends DeidOptions {
  *   species, breed and gender status (see {@link FhirDeidOptions}).
  * @returns The de-identified resource and the value-free manifest.
  * @throws {@link "@cosyte/deid".DeidError} `DEID_NO_KEY` when a keyed transform is required for a
- *   category present in the resource but no key context was supplied.
+ *   category present in the resource but no key context was supplied; `DEID_POLICY_INVALID` when
+ *   `keepDisplayText` is set under a policy named `safe-harbor`; `DEID_OUTPUT_INVALID` when a
+ *   `Coding.display` or `CodeableConcept.text` is left in the output and `keepDisplayText` is not set.
  * @example
  * ```ts
  * import { parseResource, serializeResource } from "@cosyte/fhir";
@@ -274,11 +283,14 @@ export function deidentifyFhir(
     parseIssues: options.parseIssues ?? [],
     // Stryker disable next-line ArrayDeclaration: a filled default holds no kind, so it keeps the same nothing
     keepEmbeddedContent: options.keepEmbeddedContent ?? [],
+    keepDisplayText: options.keepDisplayText === true,
   });
   const { document, manifest } = deidentify({ loci }, options);
   const deidentified = applyFhir(resource, document.loci, coords, {
     transformLabels: options.transformLabels === true,
   });
+  // No display text beside a code may be left unless the caller kept it on purpose.
+  if (options.keepDisplayText !== true) assertNoFhirDisplayText(deidentified);
   return { document: deidentified, manifest, unexaminedResiduals };
 }
 

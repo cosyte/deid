@@ -104,17 +104,18 @@ your buffer, its position is on `err.byteOffset`
 The **Basic Application Level Confidentiality Profile** is authoritative for what happens to each tag. With
 no Annex E option named, the pass applies it in full, with no Retain/Clean deviations:
 
-| Locus                                                       | Handling                                                                                                                              |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Patient Name/ID/Birth Date, Other Patient IDs               | removed / emptied per Annex E                                                                                                         |
-| Institution, Referring/Performing physician, operators      | removed                                                                                                                               |
-| Dates and times directly related to the individual          | removed / dummied per Annex E                                                                                                         |
-| Accession, device serial, and other identifiers             | removed                                                                                                                               |
-| **Study / Series / SOP Instance UIDs**                      | **consistently remapped** (`U`) so the study/series/image relationships survive                                                       |
-| **Private tags**                                            | **removed** (fail-closed, kept only when a known-safe retain list names them; empty by default)                                       |
-| Modality, image geometry, coded technique, pixel bytes      | **retained untouched**: the clinical/technical payload survives                                                                       |
-| Breed Registration Sequence and Number `(0010,2294/2295)`   | **removed** beyond Table E.1-1, recorded, and named by `BREED_REGISTRATION_REMOVED_CODE`                                              |
-| Code Meaning `(0008,0104)` in every code sequence item kept | **removed** beyond Table E.1-1, recorded, and named by `CODE_MEANING_REMOVED_CODE`; each Code Value and Coding Scheme Designator kept |
+| Locus                                                          | Handling                                                                                                                              |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Patient Name/ID/Birth Date, Other Patient IDs                  | removed / emptied per Annex E                                                                                                         |
+| Institution, Referring/Performing physician, operators         | removed                                                                                                                               |
+| Dates and times directly related to the individual             | removed / dummied per Annex E                                                                                                         |
+| Accession, device serial, and other identifiers                | removed                                                                                                                               |
+| **Study / Series / SOP Instance UIDs**                         | **consistently remapped** (`U`) so the study/series/image relationships survive                                                       |
+| **Private tags**                                               | **removed** (fail-closed, kept only when a known-safe retain list names them; empty by default)                                       |
+| Modality, image geometry, coded technique, pixel bytes         | **retained untouched**: the clinical/technical payload survives                                                                       |
+| Breed Registration Sequence and Number `(0010,2294/2295)`      | **removed** beyond Table E.1-1, recorded, and named by `BREED_REGISTRATION_REMOVED_CODE`                                              |
+| Code Meaning `(0008,0104)` in every code sequence item kept    | **removed** beyond Table E.1-1, recorded, and named by `CODE_MEANING_REMOVED_CODE`; each Code Value and Coding Scheme Designator kept |
+| Long Code Value `(0008,0119)` in every code sequence item kept | **removed** beyond Table E.1-1, recorded, and named by `LONG_CODE_VALUE_REMOVED_CODE`; each Coding Scheme Designator kept             |
 
 **Code Meaning is free text, so it is removed.** Code Meaning `(0008,0104)` is the text beside a Code
 Value `(0008,0100)` and its Coding Scheme Designator `(0008,0102)` in each item of a code sequence. A
@@ -138,6 +139,15 @@ as opaque bytes, so no Code Meaning inside it can be found, while a reader that 
 back as a sequence (PS3.5 6.2.2). When the pass keeps one, the run is refused with
 `DEID_FORMAT_UNSUPPORTED` and returns nothing. One sent as UN of undefined length is read as a sequence
 (CP-246), and its Code Meaning is removed as usual.
+
+**Long Code Value is removed the same way.** Long Code Value `(0008,0119)` is a `UC`, written in place
+of a Code Value when a code is longer than 16 characters. It has no length limit, so it can hold any
+text a sender puts there, and Table E.1-1 has no row for it. This adapter removes every one the pass
+would keep, at any depth, records each one `removed` under its own position
+(`00081032[0]/(0008,0119) Long Code Value`), returns the `DICOM_LONG_CODE_VALUE_REMOVED` warning, and
+refuses output that still holds one, by the same two checks. The cost is stated: an item whose only
+code was a Long Code Value keeps its Coding Scheme Designator and no code. `keepDisplayText` does not
+apply here; no option keeps a Code Meaning or a Long Code Value.
 
 The output carries the mandated `Patient Identity Removed = YES` marker and a De-identification Method
 naming the profile and the policy.

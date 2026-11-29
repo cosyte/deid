@@ -199,14 +199,21 @@ describe("the meta.security label", () => {
       meta: { security: [SECURITY], tag: [tag] },
       name: [{ family: "ZZFAMILY" }],
     });
-    expect(again.meta).toEqual({ security: [SECURITY], tag: [tag] });
+    // The label that arrived is kept, not written twice. Its display is display text the input
+    // carried, so the pass removed it like every other `Coding.display`; the code stays.
+    expect(again.meta).toEqual({
+      security: [{ system: SECURITY.system, code: SECURITY.code }],
+      tag: [tag],
+    });
 
     const second = labeled({
       resourceType: "Patient",
       meta: { security: [other, SECURITY] },
       name: [{ family: "ZZFAMILY" }],
     });
-    expect(second.meta).toEqual({ security: [other, SECURITY] });
+    expect(second.meta).toEqual({
+      security: [other, { system: SECURITY.system, code: SECURITY.code }],
+    });
   });
 
   it("adds a security list to a meta that has none, before its tag", () => {

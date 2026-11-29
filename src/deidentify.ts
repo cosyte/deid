@@ -83,6 +83,19 @@ export interface DeidOptions {
    * remove. See {@link FreeTextRedactor}.
    */
   readonly redactor?: FreeTextRedactor;
+  /**
+   * Keep the **display text beside a code** as it arrived: a FHIR `Coding.display` and
+   * `CodeableConcept.text`, the text components of an HL7 v2 `CE` or `CWE`, and a C-CDA
+   * `<originalText>` text and `@displayName`. By default each one is removed, the code beside it is
+   * kept, and the manifest records `DEID_DISPLAY_TEXT_REMOVED` at its position. With this set, each is
+   * kept and recorded `DEID_DISPLAY_TEXT_RETAINED`, so the manifest shows every keep. Such text is
+   * typed by a person or copied from a local code list and can carry a name, a date or a place, so set
+   * it only for documents whose display text you know carries none.
+   *
+   * A policy named `safe-harbor` (the default) refuses it with `DEID_POLICY_INVALID`: name the policy
+   * distinctly. It does not apply to DICOM, where Code Meaning and Long Code Value are always removed.
+   */
+  readonly keepDisplayText?: boolean;
 }
 
 /** The internal per-locus outcome: the transformed value/disposition and the manifest entry (if any). */
@@ -170,6 +183,62 @@ function embeddedContentRetained(locus: GenericLocus): LocusOutcome {
       code: DEID_DISPOSITION_CODES.DEID_EMBEDDED_CONTENT_RETAINED,
     },
   };
+}
+
+/**
+ * Build the outcome for **display text beside a code** (a locus marked `displayText`): removed by
+ * default and recorded `DEID_DISPLAY_TEXT_REMOVED`, or, when the caller set `keepDisplayText`, kept as it
+ * arrived and recorded `DEID_DISPLAY_TEXT_RETAINED`. The category is the catch-all (R) either way: the
+ * pass does not read the text, so it established no category.
+ */
+function displayTextOutcome(locus: GenericLocus, keep: boolean): LocusOutcome {
+  const category = SAFE_HARBOR_CATEGORIES.OTHER_UNIQUE_ID;
+  if (keep) {
+    return {
+      value: locus.value,
+      disposition: "retained",
+      manifest: {
+        category,
+        transform: "retain",
+        locus: locus.path,
+        disposition: "retained",
+        code: DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_RETAINED,
+      },
+    };
+  }
+  return {
+    value: null,
+    disposition: "removed",
+    manifest: {
+      category,
+      transform: "redact",
+      locus: locus.path,
+      disposition: "removed",
+      code: DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_REMOVED,
+    },
+  };
+}
+
+/**
+ * Refuse `keepDisplayText` under a policy carrying the reserved `safe-harbor` label: display text can
+ * carry a name, a date or a place, and that label never keeps what it cannot read.
+ *
+ * @param policyName - The resolved policy's name.
+ * @param keepDisplayText - The caller's option.
+ * @throws {@link DeidError} `DEID_POLICY_INVALID` when both hold. The message names the option only.
+ * @internal
+ */
+export function assertDisplayTextContract(
+  policyName: string,
+  keepDisplayText: boolean | undefined,
+): void {
+  if (policyName !== "safe-harbor" || keepDisplayText !== true) return;
+  throw new DeidError(
+    FATAL_CODES.DEID_POLICY_INVALID,
+    'a policy carrying the reserved "safe-harbor" label must not keep display text: ' +
+      '"keepDisplayText" keeps free text beside a code that Safe Harbor removes. Name the policy ' +
+      "distinctly.",
+  );
 }
 
 /** Choose the right generalization for a locus from its kind, then its category. `null` = can't. */
@@ -537,7 +606,13 @@ function handleLocus(
   retainedLoci: readonly RetainedLocusClass[] | undefined,
   referenceYear: number,
   standIns: ReferencedIdStandIns,
+  keepDisplayText: boolean,
 ): LocusOutcome {
+  // Display text beside a code: removed, or kept on the caller's opt-in, and recorded either way.
+  // Decided first, so no other marker or kind can route it past this rule.
+  if (locus.displayText === true) {
+    return displayTextOutcome(locus, keepDisplayText);
+  }
   // Over-scrub guard: a clinical value is not an identifier, retain it untouched.
   if (locus.kind === "clinical") {
     return { value: locus.value, disposition: "retained" };
@@ -635,7 +710,7 @@ function handleLocus(
  * @returns The frozen {@link DeidResult}: transformed document + value-free manifest.
  * @throws {@link DeidError} `EMPTY_INPUT` if the model is null or carries no locus list; `DEID_NO_KEY`
  *   if a keyed transform is required but no key context was supplied; `DEID_POLICY_INVALID` if a
- *   `safe-harbor`-labelled policy is asked to retain an identifying locus.
+ *   `safe-harbor`-labelled policy is asked to retain an identifying locus or to keep display text.
  * @example
  * ```ts
  * import { deidentify, SAFE_HARBOR_CATEGORIES } from "@cosyte/deid";
@@ -661,6 +736,7 @@ export function deidentify(
   // Fail closed on the label: a "safe-harbor"-labelled policy may not retain, however the options bag
   // was built. This is the one route no profile-level check can see.
   assertRetentionContract(policy.name, options.retainedLoci);
+  assertDisplayTextContract(policy.name, options.keepDisplayText);
   const builder = new ManifestBuilder();
   const loci: TransformedLocus[] = [];
   // The year an age over 89 is measured at: the year of this call, read once so every locus of one
@@ -682,6 +758,7 @@ export function deidentify(
         options.retainedLoci,
         referenceYear,
         standIns,
+        options.keepDisplayText === true,
       ),
       locus,
     );

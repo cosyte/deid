@@ -193,7 +193,8 @@ describe("HL7 v2: an OBX age and an OBX birth date", () => {
       { context: ctx },
     );
     expect(fields(hl7, "OBX|6|")[5]).toBe("");
-    expect(fields(hl7, "OBX|6|")[6]).toBe("a^year^UCUM");
+    // The unit's code and system stay; its display text is removed (`hl7/coded-text.test.ts`).
+    expect(fields(hl7, "OBX|6|")[6]).toBe("a^^UCUM");
     expectAggregated(manifest, "OBX[5]-5");
     expect(fields(hl7, "OBX|7|")[5]).toBe("45");
     expectAgeKept(manifest, "OBX[6]-5");
@@ -286,7 +287,7 @@ describe("FHIR R4: an age held as a value", () => {
   const ageObservation = (value: number) => ({
     resourceType: "Observation",
     status: "final",
-    code: { coding: [{ system: LOINC, code: "30525-0", display: "Age" }] },
+    code: { coding: [{ system: LOINC, code: "30525-0" }] },
     valueQuantity: { value, unit: "a", system: UCUM, code: "a" },
   });
 

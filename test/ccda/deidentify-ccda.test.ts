@@ -107,11 +107,16 @@ describe("deidentifyCcda, the over-scrub test (clinical values survive byte-iden
   it("retains coded observation/medication values, units, status, drug name, and dosing period", () => {
     const { wire, manifest } = deid("ccd");
     expect(CCD_CLINICAL.filter((s) => !wire.includes(s))).toEqual([]);
-    // No manifest entry ever touches a clinical-body locus: only its narrative <text> is blocked.
+    // No manifest entry touches a clinical-body value: its narrative <text> is blocked, and the
+    // display text beside a code is removed with the code kept (`display-text.test.ts`).
     const bodyActs = manifest.filter(
-      (m) => m.locus.includes("observation") || m.locus.includes("manufactured"),
+      (m) =>
+        (m.locus.includes("observation") || m.locus.includes("manufactured")) &&
+        m.code !== DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_REMOVED,
     );
     expect(bodyActs).toEqual([]);
+    expect(wire).not.toContain('displayName="Sodium"');
+    expect(wire).toContain('code="2951-2"');
   });
 });
 

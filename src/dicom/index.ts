@@ -71,6 +71,7 @@ import { removeCleanedSequences } from "./cleaned-sequences.js";
 import {
   assertNoCodeMeaning,
   CODE_MEANING_REMOVED_WARNING,
+  LONG_CODE_VALUE_REMOVED_WARNING,
   recordCodeMeaningRemovals,
   stripCodeMeaning,
 } from "./code-meaning.js";
@@ -135,9 +136,10 @@ function runDicomPass(
     ...(resolved.uidRoot !== undefined ? { uidRoot: resolved.uidRoot } : {}),
     ...(resolved.uidMap !== undefined ? { uidMap: resolved.uidMap } : {}),
   };
-  // Table E.1-1 lists no Code Meaning, so the pass would keep each one in the items it walks: it is
-  // free text, so it is taken out of a copy of the input first, and the pass encodes every sequence it
-  // keeps without it. Each removal is recorded below, once the output is known.
+  // Table E.1-1 lists no Code Meaning and no Long Code Value, so the pass would keep each one in the
+  // items it walks: both are free text, so they are taken out of a copy of the input first, and the
+  // pass encodes every sequence it keeps without them. Each removal is recorded below, once the
+  // output is known.
   const codeMeaning = stripCodeMeaning(dataset);
   // The peer's own error is never passed on: its message can repeat an option the caller passed.
   const delegated = delegateOrRefuse(() => dicomDeidentify(codeMeaning.dataset, delegateOptions));
@@ -150,7 +152,8 @@ function runDicomPass(
   const removed = new Set([...cleaned.removed, ...breed.removed]);
 
   const result = attachMethodCodeSequence(delegated.dataset, declaration.appliedTerms, removed);
-  // A Code Meaning gets a row only where its item is in what is returned, and none may be left.
+  // A Code Meaning or Long Code Value gets a row only where its item is in what is returned, and none
+  // may be left.
   const meanings = recordCodeMeaningRemovals(result, breed.report, codeMeaning.stripped);
   const { report } = meanings;
   assertNoCodeMeaning(result);
@@ -161,6 +164,7 @@ function runDicomPass(
     ...(inputCarriedMethodCodes ? [INPUT_METHOD_CODE_SEQUENCE_DROPPED_WARNING] : []),
     ...(breed.removed.size > 0 ? [BREED_REGISTRATION_REMOVED_WARNING] : []),
     ...(meanings.recorded ? [CODE_MEANING_REMOVED_WARNING] : []),
+    ...(meanings.recordedLongCodeValue ? [LONG_CODE_VALUE_REMOVED_WARNING] : []),
   ]);
 
   return {
@@ -227,8 +231,8 @@ function runDicomPass(
  *   no naming term in CID 7050, so the coded declaration could only be an approximation.
  * @throws {@link DeidError} `DEID_OUTPUT_INVALID` when the coded declaration cannot be read back out of
  *   this run's own serialized output, so the pass cannot vouch for what a downstream reader will see,
- *   or when a Code Meaning `(0008,0104)` is found in the output dataset or in the bytes read back
- *   outside that declaration.
+ *   or when a Code Meaning `(0008,0104)` or a Long Code Value `(0008,0119)` is found in the output
+ *   dataset or in the bytes read back outside that declaration.
  * @throws {@link DeidError} `DEID_FORMAT_UNSUPPORTED` when `@cosyte/dicom`'s Annex E pass refuses the
  *   dataset (an object under a JPIP Referenced Transfer Syntax), and `DEID_POLICY_INVALID` when it
  *   refuses the `uidRoot`. Its own error is never passed on; its code is on `parserCode`.
@@ -305,7 +309,7 @@ export function deidentifyDicomBuffer(
 
 export { BURNED_IN_ANNOTATION_CODE } from "./fold.js";
 export { BREED_REGISTRATION_REMOVED_CODE } from "./breed-registration.js";
-export { CODE_MEANING_REMOVED_CODE } from "./code-meaning.js";
+export { CODE_MEANING_REMOVED_CODE, LONG_CODE_VALUE_REMOVED_CODE } from "./code-meaning.js";
 export { DICOM_ANNEX_E_OPTIONS, type DicomAnnexEOption } from "./annex-e-options.js";
 export { INPUT_METHOD_CODE_SEQUENCE_DROPPED_CODE } from "./method-sequence.js";
 export {

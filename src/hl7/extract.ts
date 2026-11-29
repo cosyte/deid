@@ -51,6 +51,7 @@ import {
   type RetainedLocusPart,
 } from "../retention.js";
 import { Hl7ExaminedPositions, recordUnexaminedHl7Positions } from "./positions.js";
+import { codedTextPositions, examinedCodedComponents } from "./coded-text.js";
 import { DR_DATE_COMPONENTS, HL7_DATE_LOCI, OBX_DATE_VALUE_TYPES } from "./date-loci.js";
 import {
   HL7_LOCUS_MAP,
@@ -71,6 +72,10 @@ import { RETAIN_SEGMENTS, RETAINED_LOCUS_RULES, type Hl7RetainedFieldRule } from
  * repetition** of a field to the reduced date alone, the second rewrites **one component** of one
  * repetition and leaves every sibling component at its own ordinal.
  *
+ * `coded-text` empties the display text of a coded element at its own unit: a text component of a
+ * `CE` or `CWE` field (component only), or a text subcomponent of a `CE` or `CWE` component of a
+ * composite field (component and subcomponent). A kept one is not written.
+ *
  * `address-part` is the §164.514(e)(2)(ii) unit: it **reduces the address repetition to the five XAD
  * slots the named parts occupy, all empty**, before writing its own component, so the street, the
  * county and every other position of the address are gone whether or not a locus addressed them.
@@ -82,6 +87,7 @@ export type Hl7EditKind =
   | "address-part"
   | "date-field"
   | "date-component"
+  | "coded-text"
   | "none";
 
 /**
@@ -98,10 +104,12 @@ export interface Hl7Coord {
   /** How to write the transformed value back. */
   readonly edit: Hl7EditKind;
   /**
-   * 1-based component number, for a `date-component` or an `address-part` edit. Absent for every
-   * other edit.
+   * 1-based component number, for a `date-component`, an `address-part` or a `coded-text` edit.
+   * Absent for every other edit.
    */
   readonly component?: number;
+  /** 1-based subcomponent number, for a `coded-text` edit inside a component. Absent otherwise. */
+  readonly subcomponent?: number;
 }
 
 /**
@@ -728,6 +736,47 @@ function collectDateLoci(
   }
 }
 
+/**
+ * Collect the display text of every coded element the segment keeps ({@link codedTextPositions}):
+ * one locus per non-empty text component (or subcomponent), marked `displayText`, so the engine
+ * removes it or, on the caller's opt-in, keeps it, and records it either way. The value is not handed
+ * on: the engine does not read it.
+ */
+function collectCodedTextLoci(
+  found: PositionedLocus[],
+  seg: Segment,
+  type: string,
+  occ: number,
+  examined: Hl7ExaminedPositions,
+): void {
+  for (const { field, component } of examinedCodedComponents(seg, type)) {
+    examined.component(field, component);
+  }
+  for (const position of codedTextPositions(seg, type)) {
+    const { field, rep, component, subcomponent } = position;
+    const suffix = subcomponent === undefined ? "" : `.${String(subcomponent)}`;
+    found.push({
+      field,
+      rep,
+      component,
+      locus: {
+        path: `${fieldPath(type, occ, field, rep)}.${String(component)}${suffix}`,
+        kind: "unknown",
+        displayText: true,
+        value: "",
+      },
+      coord: {
+        segIndex: seg.absoluteIndex,
+        field,
+        rep,
+        edit: "coded-text",
+        component,
+        ...(subcomponent === undefined ? {} : { subcomponent }),
+      },
+    });
+  }
+}
+
 /** Emit a retained segment's loci in document order: ascending field, repetition, then component. */
 function extractRetainedSegment(
   out: Hl7LocusAccumulator,
@@ -740,6 +789,7 @@ function extractRetainedSegment(
   const found: PositionedLocus[] = [];
   collectCarveOutLoci(found, seg, type, occ, retainedLoci, examined);
   collectDateLoci(found, seg, type, occ, examined);
+  collectCodedTextLoci(found, seg, type, occ, examined);
   found.sort((a, b) => a.field - b.field || a.rep - b.rep || a.component - b.component);
   for (const entry of found) push(out, entry.locus, entry.coord);
 }
@@ -872,6 +922,7 @@ function extractObx(
   const found: PositionedLocus[] = [];
   collectObxValueLoci(found, seg, occ, examined);
   collectDateLoci(found, seg, "OBX", occ, examined);
+  collectCodedTextLoci(found, seg, "OBX", occ, examined);
   found.sort((a, b) => a.field - b.field || a.rep - b.rep || a.component - b.component);
   for (const entry of found) push(out, entry.locus, entry.coord);
 }
@@ -992,6 +1043,10 @@ function extractSegment(
     // A position the standard types as a whole ORGANISATION is decided by the party-role test, not
     // by a category rule. Emitted after the flat rules, and high-numbered, so document order holds.
     extractOrganisationParties(out, seg, type, occ, examined);
+    // The coded elements the map leaves in place keep their codes and lose their display text.
+    const coded: PositionedLocus[] = [];
+    collectCodedTextLoci(coded, seg, type, occ, examined);
+    for (const entry of coded) push(out, entry.locus, entry.coord);
     return;
   }
   if (type === "OBX") {
