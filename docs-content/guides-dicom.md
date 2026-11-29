@@ -133,7 +133,11 @@ over passing free text through. A coded list the profile removes, such as Reason
 Procedure Code Sequence `(0040,100A)`, is still removed whole. No Annex E option keeps a Code Meaning,
 so none of the three below changes this. The output is checked twice: a Code Meaning found in the
 returned dataset or in the bytes read back, other than in the run's own De-identification Method Code
-Sequence `(0012,0064)`, refuses the pass with `DEID_OUTPUT_INVALID`.
+Sequence `(0012,0064)`, refuses the pass with `DEID_OUTPUT_INVALID`. A sequence sent as UN of a defined length is read
+as opaque bytes, so no Code Meaning inside it can be found, while a reader that knows the tag reads it
+back as a sequence (PS3.5 6.2.2). When the pass keeps one, the run is refused with
+`DEID_FORMAT_UNSUPPORTED` and returns nothing. One sent as UN of undefined length is read as a sequence
+(CP-246), and its Code Meaning is removed as usual.
 
 The output carries the mandated `Patient Identity Removed = YES` marker and a De-identification Method
 naming the profile and the policy.
@@ -484,7 +488,7 @@ warns rather than giving a false sense of safety.
   Visual Features) are therefore always declared **withheld** and are never written to `(0012,0064)`.
 - **Three Annex E options, no more**: Clean Descriptors, Retain Patient Characteristics and Retain
   Device Identity can be named, none under a policy named `safe-harbor`; every other option is
-  refused. Clean Descriptors refuses a file with a cleaned coded list nested inside a kept sequence. With none named, the full Basic Profile
+  refused. Clean Descriptors refuses a file with a cleaned coded list nested inside a kept sequence. A kept sequence sent as UN of a defined length refuses the run. With none named, the full Basic Profile
   applies (maximal removal) and every option is declared withheld.
 - **Animal patients**: species and breed are kept, the owner (Responsible Person and Organization) is
   removed, and the breed registration is removed beyond Table E.1-1. A breed registration inside a

@@ -701,7 +701,8 @@ DeidError `DEID_POLICY_INVALID` when `annexEOptions` names an option this adapte
 
 DeidError `DEID_FORMAT_UNSUPPORTED` when Clean Descriptors cleaned a sequence nested
   inside a sequence the pass kept: its items would keep their text, and only a top-level sequence is
-  removed.
+  removed. Also when the pass kept a sequence sent as UN of a defined length, which cannot be read
+  into items, so a Code Meaning in it could not be removed.
 
 #### Throws
 

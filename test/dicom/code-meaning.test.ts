@@ -554,3 +554,131 @@ describe("the refusal", () => {
     );
   });
 });
+
+/** One Implicit VR Little Endian code item holding a planted Code Meaning, as UN value bytes. */
+function implicitCodeItem(meaning: string): Buffer {
+  const body = Buffer.concat([
+    implicitElement("00080100", pad(CODE.procedure)),
+    implicitElement("00080102", pad(CODE.scheme)),
+    implicitElement("00080104", pad(meaning)),
+  ]);
+  const item = Buffer.concat([Buffer.from([0xfe, 0xff, 0x00, 0xe0]), Buffer.alloc(4), body]);
+  item.writeUInt32LE(body.length, 4);
+  return item;
+}
+
+describe("a sequence sent as UN of a defined length", () => {
+  // The reader keeps such a value as opaque UN bytes, so no item of it can be looked inside, while a
+  // reader that knows the tag (PS3.5 6.2.2) reads it back as a sequence, Code Meaning included.
+  it.each([
+    ["Procedure Code Sequence", "00081032"],
+    ["Anatomic Region Sequence", "00082218"],
+    ["Requested Procedure Code Sequence", "00321064"],
+    ["Concept Name Code Sequence", "0040A043"],
+    ["View Code Sequence", "00540220"],
+  ])("refuses the run for a kept %s it cannot look inside", (_label, tag) => {
+    const input = parseDicom(
+      buildDicom({
+        transferSyntax: TS_EXPLICIT_LE,
+        mediaStorageSOPInstanceUID: UID.sop,
+        elements: [
+          { tag: "00080018", vr: "UI", value: pad(UID.sop) },
+          { tag, vr: "UN", value: implicitCodeItem(PLANTED.procedure) },
+        ],
+      }),
+    );
+    expect(input.get(tag)?.vr).toBe("UN");
+    for (const call of [
+      () => deidentifyDicom(input),
+      () => deidentifyDicomBuffer(serializeDicom(input, { normalize: true })),
+    ]) {
+      const err = thrownBy(call);
+      expect(err).toBeInstanceOf(DeidError);
+      expect((err as DeidError).code).toBe(FATAL_CODES.DEID_FORMAT_UNSUPPORTED);
+      expect((err as DeidError).message).not.toContain(PLANTED.procedure);
+    }
+  });
+
+  it("does not refuse one the profile removes", () => {
+    const input = buildPhiDataset({
+      extra: [{ tag: "0040100A", vr: "UN", value: implicitCodeItem(PLANTED.reason) }],
+    });
+    const { dataset, text } = run(input);
+    expect(dataset.has("0040100A")).toBe(false);
+    expect(text).not.toContain(PLANTED.reason);
+  });
+
+  it("does not refuse a UN value whose attribute is not a sequence", () => {
+    const input = buildPhiDataset({
+      extra: [{ tag: "00181030", vr: "UN", value: pad("ZZSYNTH PROTOCOL") }],
+    });
+    expect(() => run(input)).not.toThrow();
+  });
+
+  it("reads one of undefined length as a sequence and removes its Code Meaning", () => {
+    const input = cp246Dataset();
+    expect(input.get("00081032")?.vr).toBe("SQ");
+    const { text } = run(input);
+    expect(text).not.toContain(PLANTED.procedure);
+  });
+});
+
+describe("assertNoCodeMeaning on a sequence it cannot look inside", () => {
+  it("names the sequence by its tag in lower case, and nothing else read from it", () => {
+    const err = thrownBy(() => {
+      assertNoCodeMeaning(
+        buildPhiDataset({
+          extra: [{ tag: "0040A043", vr: "UN", value: implicitCodeItem(PLANTED.procedure) }],
+        }),
+      );
+    });
+    expect((err as DeidError).code).toBe(FATAL_CODES.DEID_FORMAT_UNSUPPORTED);
+    expect((err as DeidError).message).toBe(
+      "the sequence (0040,a043) was kept but could not be read into items (a sequence sent as UN of " +
+        "a defined length), so a Code Meaning or other free text in it could not be removed; " +
+        "nothing was de-identified",
+    );
+  });
+
+  it("finds one inside an item of a kept sequence", () => {
+    const err = thrownBy(() => {
+      assertNoCodeMeaning(
+        buildPhiDataset({
+          extra: [
+            {
+              tag: "00082218",
+              items: [
+                {
+                  elements: [
+                    { tag: "00080100", vr: "SH", value: pad(CODE.anatomic) },
+                    { tag: "00082220", vr: "UN", value: implicitCodeItem(PLANTED.modifier) },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+      );
+    });
+    expect((err as DeidError).code).toBe(FATAL_CODES.DEID_FORMAT_UNSUPPORTED);
+  });
+
+  it("looks past an item that holds none to the next one", () => {
+    const err = thrownBy(() => {
+      assertNoCodeMeaning(
+        buildPhiDataset({
+          extra: [
+            {
+              tag: "00081032",
+              items: [
+                { elements: [{ tag: "00080100", vr: "SH", value: pad(CODE.procedure) }] },
+                codeItem(CODE.procedure, PLANTED.procedure),
+              ],
+            },
+          ],
+        }),
+      );
+    });
+    expect((err as DeidError).code).toBe(FATAL_CODES.DEID_OUTPUT_INVALID);
+  });
+});

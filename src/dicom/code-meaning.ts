@@ -24,10 +24,16 @@
  * A Code Meaning inside a sequence the pass then removes or empties gets no row of its own: its
  * position is not in the output, and the sequence's own row records it.
  *
+ * **A sequence the reader could not look inside refuses the pass.** A sequence sent as UN of a defined
+ * length is read as opaque bytes, so no Code Meaning in it can be found here, yet PS3.5 6.2.2 has a
+ * reader that knows the tag read it back as a sequence. When the pass keeps one, the whole pass is
+ * refused with `DEID_FORMAT_UNSUPPORTED`. One sent as UN of undefined length is read as a sequence
+ * (CP-246) and its Code Meaning removed as usual.
+ *
  * @packageDocumentation
  */
 
-import { Dataset, Element, Item } from "@cosyte/dicom";
+import { Dataset, Dictionary, Element, Item } from "@cosyte/dicom";
 
 import { DeidError, FATAL_CODES } from "../codes.js";
 
@@ -218,37 +224,64 @@ export function recordCodeMeaningRemovals<A, R extends { readonly attributes: re
   };
 }
 
-/** Whether a scope holds a Code Meaning at any depth. */
-function holdsCodeMeaning(scope: Dataset): boolean {
-  return scope
-    .elements()
-    .some(
-      (element) => element.tag === TAG_CODE_MEANING || (element.items ?? []).some(holdsCodeMeaning),
-    );
+/**
+ * Whether an element is a sequence by its tag that the reader could not look inside: the dictionary
+ * gives the attribute the VR `SQ`, but the value carries no items. A sequence sent as UN of a defined
+ * length is read that way: PS3.5 6.2.2 says a reader that knows the tag reads its value as an Implicit
+ * VR Little Endian sequence, so its items, any Code Meaning among them, reach whoever reads the
+ * output, while nothing here could see or remove them.
+ */
+function isOpaqueSequence(element: Element): boolean {
+  return element.items === undefined && Dictionary.lookup(element.tag)?.vr.includes("SQ") === true;
 }
 
 /**
- * Refuse a dataset that holds a Code Meaning anywhere but in the run's own De-identification Method
- * Code Sequence `(0012,0064)`, whose terms are the published CID 7050 text.
+ * The tag of the first element in a scope, at any depth, that holds or may hold a Code Meaning: a
+ * Code Meaning itself, or a sequence that could not be read into items.
+ */
+function findCodeMeaning(elements: readonly Element[]): string | undefined {
+  for (const element of elements) {
+    if (element.tag === TAG_CODE_MEANING || isOpaqueSequence(element)) return element.tag;
+    for (const item of element.items ?? []) {
+      const found = findCodeMeaning(item.elements());
+      if (found !== undefined) return found;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Refuse a dataset that holds a Code Meaning, or a sequence it cannot look inside, anywhere but in
+ * the run's own De-identification Method Code Sequence `(0012,0064)`, whose terms are the published
+ * CID 7050 text.
  *
  * @param dataset - The dataset the run returns, or the one read back from its bytes.
- * @throws {@link DeidError} `DEID_OUTPUT_INVALID`, naming no value, when one is found.
+ * @throws {@link DeidError} `DEID_OUTPUT_INVALID`, naming no value, when a Code Meaning is found.
+ * @throws {@link DeidError} `DEID_FORMAT_UNSUPPORTED` when a sequence the pass kept could not be read
+ *   into items (one sent as UN of a defined length), naming its tag, which the dictionary matched.
  * @internal
  */
 export function assertNoCodeMeaning(dataset: Dataset): void {
-  const found = dataset
-    .elements()
-    .some(
-      (element) =>
-        element.tag !== TAG_DEIDENTIFICATION_METHOD_CODE_SEQUENCE &&
-        (element.tag === TAG_CODE_MEANING || (element.items ?? []).some(holdsCodeMeaning)),
-    );
-  if (found) {
+  const found = findCodeMeaning(
+    dataset
+      .elements()
+      .filter((element) => element.tag !== TAG_DEIDENTIFICATION_METHOD_CODE_SEQUENCE),
+  );
+  if (found === TAG_CODE_MEANING) {
     throw new DeidError(
       FATAL_CODES.DEID_OUTPUT_INVALID,
       "a Code Meaning (0008,0104) was found in this run's output after the pass removed every one " +
         "it kept; no de-identified dataset or bytes are returned for output that still holds that " +
         "free text",
+    );
+  }
+  if (found !== undefined) {
+    const tag = found.toLowerCase();
+    throw new DeidError(
+      FATAL_CODES.DEID_FORMAT_UNSUPPORTED,
+      `the sequence (${tag.slice(0, 4)},${tag.slice(4, 8)}) was kept but could not be read into ` +
+        "items (a sequence sent as UN of a defined length), so a Code Meaning or other free text in " +
+        "it could not be removed; nothing was de-identified",
     );
   }
 }
