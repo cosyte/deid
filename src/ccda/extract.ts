@@ -1128,9 +1128,9 @@ function recordOwnCharacterData(
   for (let i = 0; i < nodes.length; i += 1) {
     const n = nodes[i];
     if (n === null || n === undefined) continue;
-    // An element and a text node are counted elsewhere, and an edit that removes every non-element
-    // child node hands none of them through.
-    if (characterDataRemoved || n.nodeType === ELEMENT_NODE || n.nodeType === TEXT_NODE) continue;
+    if (n.nodeType === ELEMENT_NODE || n.nodeType === TEXT_NODE) continue;
+    // An edit that removes every non-element child node hands none of them through.
+    if (characterDataRemoved) continue;
     if ((n.nodeValue ?? "").trim().length === 0) continue; // carries no value: not a residual
     residuals.record(join(path, characterDataSegment(n)));
   }

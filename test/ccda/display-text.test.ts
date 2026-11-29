@@ -372,7 +372,9 @@ describe("the edges of what an originalText holds", () => {
 
   it("removes text written inside the reference, and keeps the reference and its value", () => {
     const { document, manifest, unexaminedResiduals } = run2(
-      entry('<originalText><reference value="#zz-r">ZZREFTEXT</reference></originalText>'),
+      entry(
+        '<originalText><reference value="#zz-r">ZZREFTEXT<!-- ZZREFCOMMENT --></reference></originalText>',
+      ),
     );
     const wire = document.toString();
     expect(wire).not.toContain("ZZREFTEXT");
@@ -382,6 +384,8 @@ describe("the edges of what an originalText holds", () => {
       expect.arrayContaining([`${ORIG}/reference@value`]),
     );
     expect(unexaminedResiduals.map((r) => r.locus)).not.toContain(`${ORIG}/reference`);
+    expect(wire).not.toContain("ZZREFCOMMENT");
+    expect(unexaminedResiduals.map((r) => r.locus)).not.toContain(`${ORIG}/reference/#comment`);
   });
 
   it("counts an element's own text once, at the element, never as character data too", () => {
