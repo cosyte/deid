@@ -148,7 +148,10 @@ export interface Hl7DeidResult {
  * @returns The de-identified message and the value-free manifest.
  * @throws {@link DeidError} `DEID_NO_KEY` when a keyed transform is required for a category present in
  *   the message but no key context was supplied; `DEID_FORMAT_UNSUPPORTED` when the message carries
- *   more than one `MSH` segment (several messages read as one), refused before anything is extracted.
+ *   more than one `MSH` segment (several messages read as one), refused before anything is extracted;
+ *   `DEID_POLICY_INVALID` when `keepDisplayText` is set under a policy named `safe-harbor`;
+ *   `DEID_OUTPUT_INVALID` when the written message still holds the text of a coded element (`CE`,
+ *   `CWE`) the pass keeps and `keepDisplayText` is not set.
  * @example
  * ```ts
  * import { parseHL7 } from "@cosyte/hl7";
@@ -186,7 +189,7 @@ export function deidentifyHl7(msg: Hl7Message, options: DeidOptions = {}): Hl7De
  * @param options - The policy, retention classes and key context (see {@link deidentifyHl7}).
  * @returns The de-identified wire on `hl7`, the transformed message and the value-free manifest.
  * @throws {@link DeidError} `DEID_OUTPUT_INVALID` when the transformed message does not round-trip
- *   through its parser; `DEID_NO_KEY` when a keyed transform is required but no key context was
+ *   through its parser, or still holds the text of a coded element; `DEID_NO_KEY` when a keyed transform is required but no key context was
  *   supplied; `DEID_FORMAT_UNSUPPORTED` when the text holds more than one `MSH` segment;
  *   `DEID_INPUT_UNPARSEABLE` when `parseHL7` refuses the text. Its `Hl7ParseError` is never passed
  *   on, since its `snippet` holds the first characters of the message: the parser's code is on
