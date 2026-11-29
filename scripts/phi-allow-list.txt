@@ -9,14 +9,16 @@
 #
 # Format: `<TAG> <value>` per line. `#` comments and blank lines are ignored.
 #   NAME <token>          synthetic person-name word, matched case-insensitively
-#   DOB <value>           synthetic date of birth (normalize as your detector does)
+#   DOB <value>           synthetic date of birth, as the fixture writes it
 #   ID <value>            synthetic id matching an SSN / MRN / member-id shape
 #   EMAILDOMAIN <domain>  reserved / test email domain that is allowed to appear
 #
-# NOTE: the STARTER scanner only actively consumes EMAILDOMAIN (its floor is
-# SSN + email shapes). NAME / DOB / ID entries are loaded and ready for the
-# structured, field-level detectors you MUST add to scripts/phi-scan.ts before
-# relying on this as a real PHI gate: see the STARTER banner in that file.
+# The field detectors in scripts/phi-scan.ts compare a value with every NAME, ID
+# and DOB line together. A dashed SSN shape is a hit even when an ID line declares
+# it, and an email is cleared by its EMAILDOMAIN only: an EMAIL line clears
+# nothing here. ADDR, ADDRESS, CITY and ZIP lines clear nothing either. The scan
+# engine refuses a PHONE line outside 555-0100 to 555-0199 and a malformed EMAIL
+# line.
 #
 # To add a new synthetic fixture: reuse the tokens below, or append new ones here
 # and commit. Adding a token is a reviewed, intentional act, never silent.

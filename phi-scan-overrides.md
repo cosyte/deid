@@ -1,36 +1,24 @@
 # phi-scan bypass log
 
 This file logs every `--allow-fixture <path>` bypass invocation of
-`scripts/phi-scan.ts`. The scanner refuses to honor a `--allow-fixture <path>`
-flag UNLESS this file contains a `### <path>` subsection referencing the same
-path. The committed log is intentionally annoying: it discourages bypass and
-creates an audit trail.
+`scripts/phi-scan.ts`. The scanner refuses an `--allow-fixture <path>` flag
+UNLESS this file contains a `### <path>` subsection naming the same path. The
+committed log is intentionally annoying: it discourages bypass and creates an
+audit trail.
 
-> **▶ A LOGGED BYPASS NO LONGER BUYS A CLEAN RUN, SO AN ENTRY HERE IS NOT A
-> ROUTE TO GREEN.** `scripts/phi-scan.ts` refuses (exit 2) over a target it
-> enumerated and never read, in every mode, and a withdrawn path is exactly
-> that. The flag, this log and the rejection gate below are all KEPT, so an
-> attempt is RECORDED AND REFUSED rather than silently honoured. Declare a
-> fixture's identifiers TOKEN BY TOKEN in `scripts/phi-allow-list.txt`, or
-> assemble the shape at run time so the source never carries one.
-
-Two further conditions, neither of which this log can express on its own, so the
-scanner enforces them:
-
-- **The path must be a real regular file inside a scan root** (`src/`, `test/`,
-  `scripts/`). A bypass that has been renamed away, deleted, or typed with a
-  stale prefix REFUSES the whole scan (exit 2) rather than quietly subtracting
-  nothing. A directory is refused by the same rule, so a bypass can never widen
-  past the one file it names.
-- **Every bypass that applies is announced on stderr**, on every route and every
-  run, as a `BYPASSED (logged in phi-scan-overrides.md)` line naming the path.
-  Read a CI log and you can see what the gate did not read. The run then refuses
-  and names the same path again as an enumerated-but-unread target.
+> **A LOGGED BYPASS DOES NOT BUY A CLEAN RUN, SO AN ENTRY HERE IS NOT A ROUTE TO
+> GREEN.** `scripts/phi-scan.ts` runs the scan engine from
+> `@cosyte/script-utils`, which refuses (exit 2) a run that withdrew a path it
+> would have read, in every mode, so an attempt is recorded and refused rather
+> than honored. Declare a fixture's identifiers token by token in
+> `scripts/phi-allow-list.txt`, or assemble the shape at run time so the source
+> never carries one.
 
 > **The scan roots are `src/`, `test/` and `scripts/`**: the whole of `test/`,
 > not `test/fixtures/`, because this repo keeps its document text inline in `.ts`
-> test modules. `scripts/phi-scan.ts` carries the derivation and what is still
-> outside it. Prefer a token in `scripts/phi-allow-list.txt` over an entry here.
+> test modules. The sweep also reads the bytes git carries at every tracked path.
+> `scripts/phi-scan.ts` states the scope. Prefer a token in
+> `scripts/phi-allow-list.txt` over an entry here.
 
 ## Format
 
