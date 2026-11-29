@@ -682,3 +682,41 @@ describe("assertNoCodeMeaning on a sequence it cannot look inside", () => {
     expect((err as DeidError).code).toBe(FATAL_CODES.DEID_OUTPUT_INVALID);
   });
 });
+
+describe("an empty UN value of an attribute the dictionary types as a sequence", () => {
+  // A zero-length value holds no item, so nothing in it can carry a Code Meaning.
+  const RESEARCH_CLEAN = { policy: RESEARCH, annexEOptions: ["CleanDescriptors"] } as const;
+
+  it.each([
+    ["Content Sequence under the default policy", "0040A730", {}],
+    [
+      "Reason for Requested Procedure Code Sequence under Clean Descriptors",
+      "0040100A",
+      RESEARCH_CLEAN,
+    ],
+    ["Request Attributes Sequence under Clean Descriptors", "00400275", RESEARCH_CLEAN],
+  ] as const)("returns output for %s sent as UN with an item", (_label, tag, options) => {
+    const input = buildPhiDataset({
+      extra: [{ tag, vr: "UN", value: implicitCodeItem(PLANTED.reason) }],
+    });
+    const { text } = run(input, options);
+    expect(text).not.toContain(PLANTED.reason);
+  });
+
+  it("returns output for a zero-length Procedure Code Sequence sent as UN", () => {
+    const input = buildPhiDataset({
+      extra: [{ tag: "00081032", vr: "UN", value: Buffer.alloc(0) }],
+    });
+    expect(input.get("00081032")?.length).toBe(0);
+    const { text } = run(input);
+    for (const planted of Object.values(PLANTED)) expect(text).not.toContain(planted);
+  });
+
+  it("passes a zero-length UN sequence to the check", () => {
+    expect(() => {
+      assertNoCodeMeaning(
+        buildPhiDataset({ extra: [{ tag: "00081032", vr: "UN", value: Buffer.alloc(0) }] }),
+      );
+    }).not.toThrow();
+  });
+});

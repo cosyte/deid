@@ -226,13 +226,19 @@ export function recordCodeMeaningRemovals<A, R extends { readonly attributes: re
 
 /**
  * Whether an element is a sequence by its tag that the reader could not look inside: the dictionary
- * gives the attribute the VR `SQ`, but the value carries no items. A sequence sent as UN of a defined
+ * gives the attribute the VR `SQ`, but the value is not empty and carries no items. An empty value holds
+ * no item, so it is never one: the pass leaves one where it removed or cleaned a sequence sent as UN.
+ * A sequence sent as UN of a defined
  * length is read that way: PS3.5 6.2.2 says a reader that knows the tag reads its value as an Implicit
  * VR Little Endian sequence, so its items, any Code Meaning among them, reach whoever reads the
  * output, while nothing here could see or remove them.
  */
 function isOpaqueSequence(element: Element): boolean {
-  return element.items === undefined && Dictionary.lookup(element.tag)?.vr.includes("SQ") === true;
+  return (
+    element.items === undefined &&
+    element.length !== 0 &&
+    Dictionary.lookup(element.tag)?.vr.includes("SQ") === true
+  );
 }
 
 /**
