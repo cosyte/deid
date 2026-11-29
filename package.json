@@ -249,7 +249,7 @@
     "@cosyte/ncpdp": "^0.1.7",
     "@cosyte/prettier-config": "^0.1.2",
     "@cosyte/process": "^0.1.8",
-    "@cosyte/script-utils": "^0.1.16",
+    "@cosyte/script-utils": "^0.1.17",
     "@cosyte/test-utils": "^0.1.5",
     "@cosyte/tsconfig": "^0.1.2",
     "@cosyte/tsup-config": "^0.1.5",
