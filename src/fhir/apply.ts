@@ -162,12 +162,9 @@ function rebuildKeptPrimitive(node: FhirPrimitive, id?: string | null): FhirPrim
  * it as a change.
  */
 function carriesMoreThanValue(node: FhirPrimitive): boolean {
-  return Object.keys(node).some(
-    (key) =>
-      key !== "kind" &&
-      key !== "value" &&
-      (key !== "extension" || node.extension?.length !== keptReasons(node)?.length),
-  );
+  const extensions = node.extension ?? [];
+  if (extensions.length !== (keptReasons(node)?.length ?? 0)) return true;
+  return Object.keys(node).some((key) => key !== "kind" && key !== "value" && key !== "extension");
 }
 
 /**

@@ -21,7 +21,7 @@ import { isComplex, isPrimitive, type FhirComplex, type FhirNode } from "@cosyte
 const DATA_ABSENT_REASON_URL = "http://hl7.org/fhir/StructureDefinition/data-absent-reason";
 
 /** Every code of the R4 (4.0.1) DataAbsentReason code system, the value set R4 binds the value to. */
-const DATA_ABSENT_REASON_CODES: ReadonlySet<string> = new Set([
+const DATA_ABSENT_REASON_CODES: ReadonlySet<unknown> = new Set([
   "unknown",
   "asked-unknown",
   "temp-unknown",
@@ -40,19 +40,20 @@ const DATA_ABSENT_REASON_CODES: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The string a property holds when it is a primitive with a string value and nothing else: no
- * element id, no extension and no `_`-sibling text. `undefined` for any other shape.
+ * The value a property holds when it is a primitive with a value and nothing else: no element id, no
+ * extension and no `_`-sibling text. `undefined` for any other shape. The caller compares it with
+ * strings, so a number or a boolean matches nothing.
  */
-function bareString(node: FhirNode | undefined): string | undefined {
+function bareValue(node: FhirNode | undefined): unknown {
   if (node === undefined || !isPrimitive(node)) return undefined;
   if (Object.keys(node).some((key) => key !== "kind" && key !== "value")) return undefined;
-  return typeof node.value === "string" ? node.value : undefined;
+  return node.value;
 }
 
 /**
  * `true` when the node is a `data-absent-reason` extension the pass keeps whole: a structure with
  * exactly two properties, a `url` that is the R4 url and a `valueCode` that is one of the R4 codes,
- * each a bare string. An element id, a second value, a nested extension, any other key, metadata on
+ * each a bare value. An element id, a second value, a nested extension, any other key, metadata on
  * either string, a look-alike url and a code outside the set all make it an ordinary extension.
  *
  * @internal
@@ -61,10 +62,8 @@ export function isDataAbsentReason(node: FhirNode): node is FhirComplex {
   if (!isComplex(node) || node.properties.length !== 2) return false;
   const url = node.properties.find((p) => p.name === "url");
   const code = node.properties.find((p) => p.name === "valueCode");
-  const codeText = bareString(code?.value);
   return (
-    bareString(url?.value) === DATA_ABSENT_REASON_URL &&
-    codeText !== undefined &&
-    DATA_ABSENT_REASON_CODES.has(codeText)
+    bareValue(url?.value) === DATA_ABSENT_REASON_URL &&
+    DATA_ABSENT_REASON_CODES.has(bareValue(code?.value))
   );
 }

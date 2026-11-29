@@ -2099,7 +2099,9 @@ function decideWrittenMetadataBelow(
   if (isPrimitive(node)) {
     if (edit !== "drop") {
       blockSiblingText(out, node, path);
-      blockPrimitiveExtensions(out, node, path, edit === undefined || edit === "primitive-id");
+      // The replacement of the element id is located below, so a primitive written as it arrived has
+      // no edit yet here.
+      blockPrimitiveExtensions(out, node, path, edit === undefined);
     }
     // Only a primitive written as it arrived keeps its id; an edited one is written without it.
     if (edit === undefined) replacePrimitiveId(out, node, path);

@@ -99,6 +99,42 @@ describe("a data-absent-reason is kept", () => {
     }
   });
 
+  it("beside an element id, which is replaced", () => {
+    const { json, manifest } = run({
+      resourceType: "Observation",
+      status: "final",
+      _status: { id: "zz1", extension: [REASON] },
+    });
+    expect(manifest.filter((m) => m.disposition === "blocked")).toEqual([]);
+    expect(JSON.parse(json)).toMatchObject({ _status: { extension: [REASON] } });
+    expect(json).not.toContain("zz1");
+  });
+
+  it("on a complex element, and not counted as an unexamined position", () => {
+    const resource = {
+      resourceType: "Observation",
+      status: "final",
+      valueSampledData: { origin: { extension: [REASON] }, period: 1, dimensions: 1 },
+    };
+    const { resource: parsed } = parseResource(JSON.stringify(resource));
+    const { unexaminedResiduals } = deidentifyFhir(parsed, OPTIONS);
+    const loci = unexaminedResiduals.map((r) => r.locus);
+    expect(loci.filter((locus) => locus.includes("origin"))).toEqual([]);
+  });
+
+  it("with transform labels, a resource whose only extra is a kept reason is not labeled", () => {
+    const labeled = (resource: unknown) =>
+      JSON.parse(run(resource, { transformLabels: true }).json) as { meta?: unknown };
+    expect(
+      labeled({ resourceType: "Observation", status: "final", _status: { extension: [REASON] } })
+        .meta,
+    ).toBeUndefined();
+    const mixed = { extension: [REASON, { url: "http://example.org/zz", valueString: "ZZFREE" }] };
+    expect(
+      labeled({ resourceType: "Observation", status: "final", _status: mixed }).meta,
+    ).toBeDefined();
+  });
+
   it("in either order, and is not counted as an unexamined position", () => {
     const resource = {
       resourceType: "Coverage",
@@ -153,6 +189,7 @@ describe("every other extension shape stays blocked", () => {
     ["a look-alike url", { url: `${URL}/`, valueCode: "unknown" }],
     ["another extension's url", { url: "http://example.org/zz", valueCode: "unknown" }],
     ["a code that is not a string", { url: URL, valueCode: 7 }],
+    ["a code with a free-text key in place of the url", { valueCode: "unknown", note: "ZZFREE" }],
   ])("%s, on a primitive's _-sibling and on an element", (_name, ext) => {
     const before = JSON.stringify(ext);
     for (const resource of [onEndpoint(ext), onElement(ext)]) {
@@ -163,6 +200,41 @@ describe("every other extension shape stays blocked", () => {
       expect(json).not.toContain('"valueCode"');
     }
     expect(JSON.stringify(ext)).toBe(before);
+  });
+
+  it("with a free-text key in place of the code", () => {
+    const ext = { url: URL, note: "ZZFREETEXT" };
+    for (const resource of [onEndpoint(ext), onElement(ext)]) {
+      const { json, manifest } = run(resource);
+      expect(manifest.some((m) => m.disposition === "blocked")).toBe(true);
+      expect(json).not.toContain("ZZFREETEXT");
+    }
+  });
+
+  it("written as one object where R4 puts a list", () => {
+    for (const ext of [REASON, { url: URL, valueString: "ZZFREETEXT" }]) {
+      const { json, manifest } = run({
+        resourceType: "Observation",
+        status: "final",
+        extension: ext,
+      });
+      expect(manifest.map((m) => [m.locus, m.disposition])[0]?.[1]).toBe("blocked");
+      expect(json).not.toContain("ZZFREETEXT");
+      expect(json).not.toContain('"valueCode"');
+    }
+  });
+
+  it("on the _-sibling of an element's own id, which the pass replaces", () => {
+    const { json, manifest } = run({
+      resourceType: "Observation",
+      status: "final",
+      code: { id: "zz1", _id: { extension: [REASON] }, text: "zz" },
+    });
+    expect(manifest.map((m) => [m.locus, m.disposition])).toContainEqual([
+      "Observation.code._id.extension[0]",
+      "blocked",
+    ]);
+    expect(json).not.toContain(URL);
   });
 
   it("with metadata on its code", () => {
