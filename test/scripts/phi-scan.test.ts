@@ -41,19 +41,28 @@ import {
   realpathSync,
   chmodSync,
 } from "node:fs";
-import { join } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 
 import { ON_WINDOWS } from "../_helpers/runtime.js";
 
-// Every case here is skipped on Windows. The scanner is started through the `tsx` launcher with no
-// shell, which Windows cannot start (it is a `.cmd` file there), and the walk cases build symlinks
-// and a FIFO, which Windows does not make the same way. The scanner runs on Linux in CI, in this
-// file on Linux and macOS, and in the pre-commit hook.
+// Every case here is skipped on Windows. The walk cases build symlinks and a FIFO, which Windows
+// does not make the same way. The scanner runs on Linux in CI, in this file on Linux and macOS, and
+// in the pre-commit hook.
 
 const REPO_ROOT = process.cwd();
 const SCANNER_PATH = join(REPO_ROOT, "scripts", "phi-scan.ts");
-const TSX_BIN = join(REPO_ROOT, "node_modules", ".bin", "tsx");
+/**
+ * tsx's command-line entry, read from the `bin` field of its `package.json` and started with this
+ * runtime. The `node_modules/.bin/tsx` launcher is a `.cmd` file on Windows, which only a shell
+ * starts.
+ */
+const TSX_MANIFEST = createRequire(import.meta.url).resolve("tsx/package.json");
+const TSX_CLI = join(
+  dirname(TSX_MANIFEST),
+  (JSON.parse(readFileSync(TSX_MANIFEST, "utf8")) as { bin: string }).bin,
+);
 
 let dir: string;
 
@@ -144,7 +153,7 @@ interface RunResult {
 }
 
 function runScanner(args: string[]): RunResult {
-  const r = spawnSync(TSX_BIN, [SCANNER_PATH, ...args], {
+  const r = spawnSync(process.execPath, [TSX_CLI, SCANNER_PATH, ...args], {
     cwd: REPO_ROOT,
     encoding: "utf8",
     shell: false,
@@ -170,7 +179,9 @@ function hitAt(segment: string): string {
 }
 
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), "phi-scan-"));
+  // Resolved, like every repo root below: on macOS the temp directory sits under `/var`, a link to
+  // `/private/var`, and a scanner that follows nothing must not be handed a path through one.
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "phi-scan-")));
 });
 
 afterAll(() => {
@@ -425,7 +436,11 @@ function gitOut(cwd: string, args: string[]): string {
 }
 
 function runIn(cwd: string, args: string[]): RunResult {
-  const r = spawnSync(TSX_BIN, [SCANNER_PATH, ...args], { cwd, encoding: "utf8", shell: false });
+  const r = spawnSync(process.execPath, [TSX_CLI, SCANNER_PATH, ...args], {
+    cwd,
+    encoding: "utf8",
+    shell: false,
+  });
   return { code: r.status ?? -1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
 

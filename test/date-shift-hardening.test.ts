@@ -12,6 +12,9 @@
  */
 
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
@@ -50,13 +53,17 @@ describe("date-shift is timezone-independent (nit #1)", () => {
       // The strongest proof: run the shift in a child process (via tsx, against source) under two very
       // different zones and require an identical result. Would have differed under the old local parse.
       const runner = fileURLToPath(new URL("./_helpers/run-date-shift.ts", import.meta.url));
-      const tsxBin = fileURLToPath(new URL("../node_modules/.bin/tsx", import.meta.url));
-      // On Windows the `.bin` entry is a `.cmd` file, which only a shell starts.
+      // tsx's own entry, from the `bin` field of its `package.json`, started with this runtime: the
+      // `node_modules/.bin/tsx` launcher is a `.cmd` file on Windows, which only a shell starts.
+      const tsxManifest = createRequire(import.meta.url).resolve("tsx/package.json");
+      const tsxCli = join(
+        dirname(tsxManifest),
+        (JSON.parse(readFileSync(tsxManifest, "utf8")) as { bin: string }).bin,
+      );
       const run = (tz: string): string =>
-        execFileSync(tsxBin, [runner], {
+        execFileSync(process.execPath, [tsxCli, runner], {
           env: { ...process.env, TZ: tz },
           encoding: "utf8",
-          shell: process.platform === "win32",
         }).trim();
       const kolkata = run("Asia/Kolkata"); // UTC+05:30
       const honolulu = run("Pacific/Honolulu"); // UTC-10:00
