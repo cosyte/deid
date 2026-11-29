@@ -102,8 +102,8 @@ result.manifest[0]?.code === DEID_DISPOSITION_CODES.DEID_FREETEXT_BLOCKED; // =>
 ## Display text beside a code
 
 A coded element often carries text beside its code: a FHIR `Coding.display` or `CodeableConcept.text`,
-the text, alternate text and original text components of an HL7 v2 `CE` or `CWE`, a C-CDA
-`@displayName` or `<originalText>`, and a DICOM Code Meaning or Long Code Value. That text is typed by a
+the text components (2, 5, 9 and 11) of an HL7 v2 `CE`, `CWE`, `CNE` or `CF`, a C-CDA
+`displayName` (in any namespace) or the text an `<originalText>` holds, and a DICOM Code Meaning or Long Code Value. That text is typed by a
 person or copied from a local code list, so it can carry a name, a date or a place, while the code
 beside it carries the clinical meaning. So the pass **removes it and keeps the code**, by default and
 under Safe Harbor, and records each removal at its own position as `DEID_DISPLAY_TEXT_REMOVED`, with no

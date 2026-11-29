@@ -20,13 +20,13 @@ import { childElements } from "@cosyte/ccda";
 
 import type { TransformedLocus } from "../locus.js";
 import { CCDA_KEPT_ADDRESS_PARTS } from "./locus-map.js";
-import type { CcdaCoord } from "./extract.js";
-import type { Element, Node } from "@xmldom/xmldom";
+import { isDisplayNameAttribute, isReference, type CcdaCoord } from "./extract.js";
+import type { Attr, Element, Node } from "@xmldom/xmldom";
 
 /** DOM `Node.TEXT_NODE`. @internal */
 const TEXT_NODE = 3 as const;
-/** DOM `Node.CDATA_SECTION_NODE`. */
-const CDATA_SECTION_NODE = 4 as const;
+/** DOM `Node.ELEMENT_NODE`. */
+const ELEMENT_NODE = 1 as const;
 
 /** Remove every child node of an element (elements + text), leaving it empty. */
 function removeAllChildren(el: Element): void {
@@ -52,15 +52,26 @@ function removeDirectText(el: Element): void {
 }
 
 /**
- * Remove an element's text nodes and CDATA sections, keeping its child elements: an
- * `<originalText>` loses its text and keeps a `<reference>` into the narrative.
+ * Remove every child node of an `<originalText>` but its `<reference>` into the narrative: its text,
+ * CDATA sections, comments, processing instructions and any other child element with all it holds.
  */
-function removeCharacterData(el: Element): void {
+function removeOriginalText(el: Element): void {
   const doomed: Node[] = [];
   for (let n = el.firstChild; n !== null; n = n.nextSibling) {
-    if (n.nodeType === TEXT_NODE || n.nodeType === CDATA_SECTION_NODE) doomed.push(n);
+    if (n.nodeType !== ELEMENT_NODE || !isReference(n as Element)) doomed.push(n);
   }
   for (const n of doomed) el.removeChild(n);
+}
+
+/** Remove every `displayName` attribute of an element, in any namespace (`@sdtc:displayName`). */
+function removeDisplayNames(el: Element): void {
+  const doomed: Attr[] = [];
+  const attributes = el.attributes;
+  for (let i = 0; i < attributes.length; i += 1) {
+    const attribute = attributes.item(i);
+    if (attribute !== null && isDisplayNameAttribute(attribute)) doomed.push(attribute);
+  }
+  for (const attribute of doomed) el.removeAttributeNode(attribute);
 }
 
 /**
@@ -196,10 +207,10 @@ export function applyCcda(
         break;
       case "display-name":
         // Display text beside a code: removed, unless the caller kept it on purpose.
-        if (t.disposition !== "retained") node.removeAttribute("displayName");
+        if (t.disposition !== "retained") removeDisplayNames(node);
         break;
       case "original-text":
-        if (t.disposition !== "retained") removeCharacterData(node);
+        if (t.disposition !== "retained") removeOriginalText(node);
         break;
     }
   }

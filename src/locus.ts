@@ -104,8 +104,8 @@ export interface GenericLocus {
   readonly embeddedContentKept?: boolean;
   /**
    * `true` at a locus that holds **display text beside a code**: a FHIR `Coding.display` or
-   * `CodeableConcept.text`, an HL7 v2 `CE` or `CWE` text component, a C-CDA `<originalText>` text or
-   * `@displayName`. The engine removes it and records `DEID_DISPLAY_TEXT_REMOVED`, whatever the policy
+   * `CodeableConcept.text`, an HL7 v2 coded element's text component, a C-CDA `<originalText>` text or
+   * `displayName`. The engine removes it and records `DEID_DISPLAY_TEXT_REMOVED`, whatever the policy
    * assigns its category, unless the options set `keepDisplayText`: then it is kept as it arrived and
    * recorded `DEID_DISPLAY_TEXT_RETAINED`. Either way the row carries no value.
    */

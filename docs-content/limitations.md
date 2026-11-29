@@ -975,19 +975,17 @@ named `safe-harbor`, each recorded `DEID_DISPLAY_TEXT_RETAINED`. What this does 
 <a id="hl7-v2-coded-text"></a>
 
 - **HL7 v2:** the coded positions come from a table derived from the v2.5.1 segment and datatype
-  definitions, like the date table, and fixed at that version. A `CE` or `CWE` position only another
-  version defines is not reached. `OMC` and `MCP` have no definition in the source the table is derived
-  from, and `RXV` is not in v2.5.1, so a coded text in them is handed through and counted as
-  unexamined. A `CNE` or `CF` position (coded with no exceptions, coded formatted text), an `OBX-5`
-  that `OBX-2` types `CNE` or `CF`, and a coded element nested two composites deep are not reached. A
-  field another rule acts on whole is left to that rule: under a retention class that keeps it, a
-  carve-out identifier keeps whatever it holds, the text of a jurisdiction or agency component
-  included.
+  definitions of hl7apy (MIT licence), like the date table fixed at that version. A coded position
+  only another version defines is not reached; the text components read at each one are the widest
+  form's (2, 5, 9 and 11), whatever version the message names. `OMC` and `MCP` have no definition in
+  those files, and `RXV` is not in v2.5.1, so a coded text in them is handed through and counted as
+  unexamined. A coded element nested two composites deep is not reached.
 - **FHIR:** a `display` beside a `code` in a structure R4 does not type as a `Coding` (a
   `CodeSystem.concept`, a `ValueSet.expansion.contains`, a `ConceptMap.group.element`) is a term of the
   terminology resource itself and is kept. A coding that arrived equal to the transform label the pass
   writes (`REDACTED`) loses its display like any other and is not written twice.
-- **C-CDA:** a header `<originalText>` is blocked by the person sweep, which removes its text nodes;
+- **C-CDA:** a header `<originalText>` is blocked by the person sweep, which removes the text nodes of it
+  and of each element inside it;
   one that holds a CDATA section refuses the run (`DEID_OUTPUT_INVALID`) rather than returning it.
 - **DICOM:** Long Code Value holds a code too long for a Code Value, so an item whose only code was a
   Long Code Value keeps its Coding Scheme Designator and no code. No option keeps either attribute.

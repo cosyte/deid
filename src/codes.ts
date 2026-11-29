@@ -260,8 +260,8 @@ export const DEID_DISPOSITION_CODES = {
   DEID_EMBEDDED_CONTENT_RETAINED: "DEID_EMBEDDED_CONTENT_RETAINED",
   /**
    * The **display text beside a code** was removed and the code kept: a FHIR `Coding.display` or
-   * `CodeableConcept.text`, the text components of an HL7 v2 `CE` or `CWE` (text, alternate text and,
-   * for a `CWE`, original text), a C-CDA `<originalText>`'s text or a coded element's `@displayName`.
+   * `CodeableConcept.text`, the text components of an HL7 v2 coded element (`CE`, `CWE`, `CNE`, `CF`:
+   * components 2, 5, 9 and 11), a C-CDA `<originalText>`'s text or a coded element's `displayName`.
    * Such text is typed by a person or copied from a local code list, so it can carry a name, a date or
    * a place, and the code beside it carries the clinical meaning. This is the default, and the only
    * outcome under a policy named `safe-harbor`. The row names the position and carries no value. The

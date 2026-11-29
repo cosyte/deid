@@ -28,7 +28,7 @@ import {
   SAFE_HARBOR_PROFILE,
 } from "../../src/index.js";
 import { applyHl7, deidentifyHl7String, extractHl7Loci } from "../../src/hl7/index.js";
-import { assertNoCodedText } from "../../src/hl7/coded-text.js";
+import { assertNoCodedText, codedTextPositions } from "../../src/hl7/coded-text.js";
 import { HL7_CODED_LOCI, HL7_CODED_LOCI_DOMAIN } from "../../src/hl7/coded-loci.js";
 
 const ctx = createDeidContext({ key: "hl7-coded-text-synthetic-key", patientId: "p" });
@@ -286,5 +286,78 @@ describe("the refusal's message", () => {
         "pass removed every one it reached; no de-identified message is returned for output that " +
         "still holds that free text",
     );
+  });
+});
+
+describe("every text component of every coded datatype, whatever version the message names", () => {
+  const msh = (version: string): string =>
+    `MSH|^~\\&|ZZAPP|ZZFAC|ZZRCV|ZZRFAC|20200101||ORU^R01|ZZMSG4|P|${version}`;
+  /** A coded value with text at components 2, 5, 9 and 11, and a code at every other. */
+  const coded = (tag: string): string =>
+    `${tag}C1^${tag}T2^L^${tag}C4^${tag}T5^L^V7^V8^${tag}T9^${tag}C10^${tag}T11^L`;
+  const texts = (tag: string): string[] => ["T2", "T5", "T9", "T11"].map((t) => `${tag}${t}`);
+  const codes = (tag: string): string[] => ["C1", "C4", "C10"].map((c) => `${tag}${c}`);
+
+  it.each(["2.5.1", "2.7", "2.3"])(
+    "removes 2, 5, 9 and 11 from CE fields under MSH-12 %s",
+    (version) => {
+      const wire = [
+        msh(version),
+        `AL1|1|DA|${coded("ZZAL")}`,
+        `DG1|1||${coded("ZZDG")}`,
+        `OBR|1|||${coded("ZZOB")}`,
+        `OBX|1|NM|${coded("ZZOX")}||42||||||F`,
+        `NTE|1|L||${coded("ZZNT")}`,
+      ].join("\r");
+      const { hl7 } = deidentifyHl7String(wire, { context: ctx });
+      for (const tag of ["ZZAL", "ZZDG", "ZZOB", "ZZOX", "ZZNT"]) {
+        for (const text of texts(tag)) expect(hl7).not.toContain(text);
+        for (const code of codes(tag)) expect(hl7).toContain(code);
+      }
+    },
+  );
+
+  it.each(["CNE", "CF", "CE", "CWE"])("removes the text of an OBX-5 typed %s", (valueType) => {
+    const wire = [msh("2.5.1"), `OBX|1|${valueType}|ZZO^^LN||${coded("ZZVX")}||||||F`].join("\r");
+    const { hl7 } = deidentifyHl7String(wire, { context: ctx });
+    for (const text of texts("ZZVX")) expect(hl7).not.toContain(text);
+    for (const code of codes("ZZVX")) expect(hl7).toContain(code);
+  });
+
+  it("removes the text of a CNE field the table names", () => {
+    const orc = ["ORC", "NW", ...Array.from({ length: 28 }, () => ""), coded("ZZOR")].join("|");
+    const { hl7 } = deidentifyHl7String([msh("2.5.1"), orc].join("\r"), { context: ctx });
+    for (const text of texts("ZZOR")) expect(hl7).not.toContain(text);
+  });
+
+  it("removes a kept identifier's coded jurisdiction text under a retention class", () => {
+    const wire = [msh("2.5.1"), "PV1|1|I|||||||||||||||||ZZVISIT^^^^VN^^^^ZZJ&ZZJURTEXT&L"].join(
+      "\r",
+    );
+    const { hl7 } = deidentifyHl7String(wire, profileOptions(LIMITED_DATA_SET_PROFILE, ctx));
+    expect(hl7).toContain("ZZVISIT");
+    expect(hl7).not.toContain("ZZJURTEXT");
+  });
+
+  it("checks the output by a wider rule than the removal's: a mapped field too", () => {
+    let thrown: unknown;
+    try {
+      assertNoCodedText(
+        parseHL7([msh("2.5.1"), "PID|1||ZZMRN002^^^HOSP^MR^^^^ZZJ&ZZPIDJUR&L"].join("\r")),
+      );
+    } catch (err) {
+      thrown = err;
+    }
+    expect((thrown as DeidError).code).toBe(FATAL_CODES.DEID_OUTPUT_INVALID);
+  });
+});
+
+describe("a segment the enumeration does not cover", () => {
+  it("has no coded text position to remove", () => {
+    const msg = parseHL7(
+      "MSH|^~\\&|ZZAPP|ZZFAC|ZZRCV|ZZRFAC|20200101||ORU^R01|ZZMSG5|P|2.5.1\rZPI|ZZC^ZZT^L",
+    );
+    const zpi = msg.allSegments().find((seg) => seg.type === "ZPI");
+    expect(zpi === undefined ? undefined : codedTextPositions(zpi, "ZPI")).toEqual([]);
   });
 });

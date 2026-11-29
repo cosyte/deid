@@ -736,6 +736,15 @@ function collectDateLoci(
   }
 }
 
+/** The edits that rewrite a whole repetition (or, for `whole-field`, every repetition) of a field. */
+const REWRITES_REPETITION: ReadonlySet<Hl7EditKind> = new Set<Hl7EditKind>([
+  "whole-field",
+  "id-number",
+  "date-field",
+  "address-zip",
+  "address-part",
+]);
+
 /**
  * Collect the display text of every coded element the segment keeps ({@link codedTextPositions}):
  * one locus per non-empty text component (or subcomponent), marked `displayText`, so the engine
@@ -752,8 +761,21 @@ function collectCodedTextLoci(
   for (const { field, component } of examinedCodedComponents(seg, type)) {
     examined.component(field, component);
   }
+  // A repetition another rule of this segment rewrites whole (a blocked field, a replaced identifier,
+  // a reduced date) holds no coded text afterwards, so that rule's row covers it. One a retention
+  // class keeps (the `none` edit) is read here like any other.
+  const rewritten = new Set(
+    found
+      .filter((entry) => REWRITES_REPETITION.has(entry.coord.edit))
+      .map((entry) =>
+        entry.coord.edit === "whole-field"
+          ? String(entry.field)
+          : `${String(entry.field)}[${String(entry.rep)}]`,
+      ),
+  );
   for (const position of codedTextPositions(seg, type)) {
     const { field, rep, component, subcomponent } = position;
+    if (rewritten.has(String(field)) || rewritten.has(`${String(field)}[${String(rep)}]`)) continue;
     const suffix = subcomponent === undefined ? "" : `.${String(subcomponent)}`;
     found.push({
       field,
@@ -926,7 +948,7 @@ function extractObx(
   for (const entry of found) push(out, entry.locus, entry.coord);
 }
 
-/** Extract the free-text locus for an NTE segment (NTE-3, the comment). */
+/** Extract an NTE segment: the free-text comment (NTE-3), and the text of its coded comment type (NTE-4). */
 function extractNte(
   out: Hl7LocusAccumulator,
   seg: Segment,
@@ -934,17 +956,22 @@ function extractNte(
   examined: Hl7ExaminedPositions,
 ): void {
   examined.field(3);
-  if (!hasContent(seg, 3)) return;
-  push(
-    out,
-    {
-      path: fieldPath("NTE", occ, 3),
-      kind: "freetext",
-      category: SAFE_HARBOR_CATEGORIES.OTHER_UNIQUE_ID,
-      value: seg.field(3).value,
-    },
-    { segIndex: seg.absoluteIndex, field: 3, rep: 0, edit: "whole-field" },
-  );
+  if (hasContent(seg, 3)) {
+    push(
+      out,
+      {
+        path: fieldPath("NTE", occ, 3),
+        kind: "freetext",
+        category: SAFE_HARBOR_CATEGORIES.OTHER_UNIQUE_ID,
+        value: seg.field(3).value,
+      },
+      { segIndex: seg.absoluteIndex, field: 3, rep: 0, edit: "whole-field" },
+    );
+  }
+  // The comment type (`NTE-4`, a coded element) keeps its code and loses its text.
+  const coded: PositionedLocus[] = [];
+  collectCodedTextLoci(coded, seg, "NTE", occ, examined);
+  for (const entry of coded) push(out, entry.locus, entry.coord);
 }
 
 /** Fail closed on an unknown/Z-segment: block every populated field (unrecognized structure). */

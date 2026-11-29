@@ -1,7 +1,8 @@
 /**
- * The output check for **display text beside a code** in C-CDA: no `@displayName` and no
- * `<originalText>` holding text may be left in what a run returns, unless the caller set
- * `keepDisplayText`. It reads the edited tree, at any depth, header and body alike.
+ * The output check for **display text beside a code** in C-CDA: no `displayName` attribute in any
+ * namespace and no `<originalText>` holding text, directly or in a child element, may be left in what
+ * a run returns, unless the caller set `keepDisplayText`. It reads the edited tree, at any depth,
+ * header and body alike.
  *
  * @packageDocumentation
  * @internal
@@ -10,12 +11,16 @@
 import { childElements } from "@cosyte/ccda";
 
 import { DeidError, FATAL_CODES } from "../codes.js";
-import { holdsOriginalText } from "./extract.js";
+import { holdsOriginalText, isDisplayNameAttribute } from "./extract.js";
 import type { Element } from "@xmldom/xmldom";
 
 /** Whether an element, or any element below it, holds display text. */
 function holdsDisplayText(el: Element): boolean {
-  if (el.getAttributeNode("displayName") !== null) return true;
+  const attributes = el.attributes;
+  for (let i = 0; i < attributes.length; i += 1) {
+    const attribute = attributes.item(i);
+    if (attribute !== null && isDisplayNameAttribute(attribute)) return true;
+  }
   if (el.localName === "originalText" && holdsOriginalText(el)) return true;
   return childElements(el).some(holdsDisplayText);
 }

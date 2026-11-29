@@ -234,7 +234,7 @@ describe("what the rule reads, and what it leaves", () => {
       `<component><section><text><content displayName="ZZNARRDISPLAY">ZZNARR</content></text>${entry}</section></component></structuredBody>`,
     );
 
-  it("removes an originalText under any namespace prefix, and keeps a comment in it, counted", () => {
+  it("removes an originalText under any namespace prefix, and what it holds but a reference", () => {
     const xml = body(
       `<entry><observation classCode="OBS" moodCode="EVN"><code code="ZZ-F1" codeSystem="2.16.840.1.113883.19.99">` +
         `<x:originalText xmlns:x="urn:example:zz">ZZFOREIGNORIG</x:originalText>` +
@@ -248,10 +248,12 @@ describe("what the rule reads, and what it leaves", () => {
     const wire = document.toString();
     expect(wire).not.toContain("ZZFOREIGNORIG");
     expect(wire).not.toContain("ZZWITHCOMMENT");
-    expect(wire).toContain("ZZCOMMENTKEPT");
+    // An originalText that holds text loses every child but its reference, a comment included; one
+    // that holds only a comment holds no text, keeps it, and it is counted.
+    expect(wire).not.toContain("ZZCOMMENTKEPT");
     expect(wire).toContain("ZZONLYCOMMENT");
     const loci = unexaminedResiduals.map((r) => r.locus);
-    expect(loci.filter((l) => l.endsWith("#comment"))).toHaveLength(2);
+    expect(loci.filter((l) => l.endsWith("#comment"))).toHaveLength(1);
     // Nothing below the blocked narrative is read: its displayName goes with it, and gets no row.
     expect(wire).not.toContain("ZZNARRDISPLAY");
     expect(manifest.filter((m) => m.locus.includes("/text/"))).toEqual([]);
@@ -285,5 +287,68 @@ describe("what the rule reads, and what it leaves", () => {
         "every one it reached; no de-identified document is returned for output that still holds " +
         "that free text",
     );
+  });
+});
+
+describe("text a child element of originalText holds, and a displayName in another namespace", () => {
+  const SDTC = "urn:hl7-org:sdtc";
+  const xml = XML.replace(
+    '<ClinicalDocument xmlns="urn:hl7-org:v3"',
+    `<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:sdtc="${SDTC}"`,
+  ).replace(
+    "</structuredBody>",
+    `<component><section><code code="ZZ-S2" codeSystem="2.16.840.1.113883.19.99" sdtc:displayName="ZZSDTCDISPLAY"/>` +
+      `<entry><observation classCode="OBS" moodCode="EVN"><code code="ZZ-C2" codeSystem="2.16.840.1.113883.19.99">` +
+      `<originalText><content ID="zz-c">ZZCHILDTEXT<sub>ZZDEEPTEXT</sub></content><reference value="#zz-c"/></originalText>` +
+      `</code></observation></entry></section></component></structuredBody>`,
+  );
+
+  it("removes both, keeps the code and the reference, and records each", () => {
+    const { document, manifest, unexaminedResiduals } = deidentifyCcda(parseCcda(xml), {
+      context: ctx,
+    });
+    const wire = document.toString();
+    for (const text of ["ZZCHILDTEXT", "ZZDEEPTEXT", "ZZSDTCDISPLAY"]) {
+      expect(wire).not.toContain(text);
+    }
+    expect(wire).toContain('code="ZZ-C2"');
+    expect(wire).toContain('<reference value="#zz-c"/>');
+    const loci = manifest
+      .filter((m) => m.code === DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_REMOVED)
+      .map((m) => m.locus);
+    expect(loci).toContain("component/structuredBody/component[1]/section/code@sdtc:displayName");
+    expect(loci).toContain(
+      "component/structuredBody/component[1]/section/entry/observation/code/originalText",
+    );
+    const residuals = unexaminedResiduals.map((r) => r.locus);
+    expect(residuals.filter((l) => l.includes("originalText/content"))).toEqual([]);
+  });
+
+  it("is refused by the output check when left behind", () => {
+    const root = (body: string) =>
+      parseSecureXml(
+        `<ClinicalDocument xmlns="urn:hl7-org:v3" xmlns:sdtc="${SDTC}">${body}</ClinicalDocument>`,
+        resolveLimits(undefined),
+        () => {},
+      ).documentElement;
+    for (const body of [
+      '<code code="ZZ" sdtc:displayName="ZZSDTCDISPLAY"/>',
+      '<code code="ZZ"><originalText><content>ZZCHILDTEXT</content></originalText></code>',
+    ]) {
+      const el = root(body);
+      expect(() => {
+        if (el !== null) assertNoCcdaDisplayText(el);
+      }).toThrow(DeidError);
+    }
+  });
+
+  it("keeps both on the caller's opt-in", () => {
+    const { document } = deidentifyCcda(parseCcda(xml), {
+      context: ctx,
+      policy: RESEARCH,
+      keepDisplayText: true,
+    });
+    const wire = document.toString();
+    for (const text of ["ZZCHILDTEXT", "ZZDEEPTEXT", "ZZSDTCDISPLAY"]) expect(wire).toContain(text);
   });
 });

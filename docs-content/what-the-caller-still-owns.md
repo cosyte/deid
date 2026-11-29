@@ -212,7 +212,7 @@ means the position is on `unexaminedResiduals`.
 | Unnamed fields of mapped segments: `NK1-26`, `NK1-38`, the guarantor's employer at `GT1-51`                        | Keeps them, counted                                                | The same                                       |
 | A position only another HL7 version types as a date; the `FHS` and `BHS` timestamps                                | Keeps them, counted                                                | The same                                       |
 | An identifier's assigning authority (`CX.4`)                                                                       | Keeps it, counted                                                  | Remove it after the pass if you need it gone   |
-| The text of a `CNE` or `CF`, and of a coded element in `OMC` or `MCP`                                              | Keeps it, counted                                                  | Remove it after the pass if you need it gone   |
+| The text of a coded element in `OMC` or `MCP`                                                                      | Keeps it, counted                                                  | Remove it after the pass if you need it gone   |
 | Several messages with no batch envelope; a batch with `FHS` / `BHS`                                                | Refuses with `DEID_FORMAT_UNSUPPORTED`; `parseHL7` refuses a batch | Split with `splitBatch` from `@cosyte/hl7`     |
 | Two patients in one message under a date-shift policy                                                              | Shifts both by one offset                                          | Split per patient when offsets matter          |
 

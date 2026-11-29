@@ -119,10 +119,11 @@ interface NamedPositions {
   /** `true` when a rule reached the element's own run of direct character text. */
   text: boolean;
   /**
-   * `true` when an edit removes the element's CDATA sections along with its text (an
-   * `<originalText>` whose display text is removed), so none of them is handed through.
+   * `true` when an edit removes every non-element child node of the element (an `<originalText>`
+   * whose display text is removed: its text, CDATA sections, comments and processing instructions),
+   * so none of them is handed through.
    */
-  cdata: boolean;
+  characterData: boolean;
   /**
    * `true` when a decision consumed everything **below** the element. Deliberately says nothing about
    * the element's own positions: `clear-element` empties an element's children and leaves every one of
@@ -216,7 +217,7 @@ function named(out: CcdaLocusAccumulator, el: Element): NamedPositions {
   const fresh: NamedPositions = {
     attributes: new Set<Attr>(),
     text: false,
-    cdata: false,
+    characterData: false,
     subtree: false,
   };
   out.named.set(el, fresh);
@@ -831,15 +832,53 @@ function isCharacterData(node: Node): node is CharacterData {
 
 /**
  * `true` when an `<originalText>` holds text: a text node or a CDATA section with more than white
- * space in it. An `<originalText>` that only wraps a `<reference>` into the narrative holds none.
+ * space in it, directly or in a child element at any depth, a `<reference>` aside. An
+ * `<originalText>` that only wraps a `<reference>` into the narrative holds none.
  *
  * @internal
  */
 export function holdsOriginalText(el: Element): boolean {
   for (let n = el.firstChild; n !== null; n = n.nextSibling) {
     if (isCharacterData(n) && n.data.trim() !== "") return true;
+    if (
+      n.nodeType === ELEMENT_NODE &&
+      !isReference(n as Element) &&
+      holdsOriginalText(n as Element)
+    ) {
+      return true;
+    }
   }
   return false;
+}
+
+/**
+ * `true` for a `<reference>` (in any namespace): the pointer into the narrative an `<originalText>`
+ * keeps.
+ *
+ * @internal
+ */
+export function isReference(el: Element): boolean {
+  return el.localName === "reference";
+}
+
+/**
+ * The locus segment of a `displayName` attribute: `displayName`, or `prefix:displayName` for one in a
+ * namespace, the prefix bounded as an element name is, so two on one element never share a row.
+ */
+function displayNameSegment(attribute: Attr): string {
+  const prefix = attribute.prefix;
+  return prefix === null || prefix === ""
+    ? "displayName"
+    : `${safeLocusToken(prefix, "xmlName")}:displayName`;
+}
+
+/**
+ * `true` for a `displayName` attribute in any namespace (`@displayName`, `@sdtc:displayName`).
+ *
+ * @internal
+ */
+export function isDisplayNameAttribute(attribute: Attr): boolean {
+  return attribute.localName === "displayName";
 }
 
 /**
@@ -861,11 +900,17 @@ function decideDisplayTextEverywhere(
 ): void {
   for (const { el, path: seg } of childSegments(out.segments, parent)) {
     const childPath = join(path, seg);
-    if (el.getAttributeNode("displayName") !== null) {
-      nameAttributes(out, el, ["displayName"]);
+    const attributes = el.attributes;
+    for (let i = 0; i < attributes.length; i += 1) {
+      const attribute = attributes.item(i);
+      if (attribute === null || !isDisplayNameAttribute(attribute)) continue;
+      named(out, el).attributes.add(attribute);
       push(
         out,
-        { path: `${childPath}@displayName`, ...DISPLAY_TEXT_LOCUS },
+        {
+          path: `${childPath}@${displayNameSegment(attribute)}`,
+          ...DISPLAY_TEXT_LOCUS,
+        },
         { node: el, edit: "display-name" },
       );
     }
@@ -877,7 +922,9 @@ function decideDisplayTextEverywhere(
       holdsOriginalText(el)
     ) {
       nameText(out, el);
-      named(out, el).cdata = true;
+      named(out, el).characterData = true;
+      // Every child element but a `<reference>` goes with the text, so none of it is handed through.
+      for (const child of childElements(el)) if (!isReference(child)) nameWholeElement(out, child);
       push(out, { path: childPath, ...DISPLAY_TEXT_LOCUS }, { node: el, edit: "original-text" });
     }
     if (out.named.get(el)?.subtree !== true) decideDisplayTextEverywhere(out, el, childPath);
@@ -1069,8 +1116,7 @@ function characterDataSegment(node: Node): string {
  * applier's removal does. So these positions are unexamined whatever the rules decided about the
  * element's text, and two edits remove them: one that deletes every child node, which is why the caller
  * checks that first ({@link EDIT_REMOVES_EVERY_CHILD_NODE}), and the removal of an `<originalText>`'s
- * display text, which deletes its CDATA sections (`cdataRemoved`) and leaves its comments and
- * processing instructions.
+ * display text, which deletes every one of them (`characterDataRemoved`).
  *
  * Text nodes are excluded here and only here: they are the element's own direct text and are already
  * counted, at the element's own path, by {@link recordOwnPositions}.
@@ -1079,15 +1125,15 @@ function recordOwnCharacterData(
   residuals: UnexaminedResidualBuilder,
   el: Element,
   path: string,
-  cdataRemoved: boolean,
+  characterDataRemoved: boolean,
 ): void {
   const nodes = el.childNodes;
   for (let i = 0; i < nodes.length; i += 1) {
     const n = nodes[i];
     if (n === null || n === undefined) continue;
-    if (n.nodeType === ELEMENT_NODE || n.nodeType === TEXT_NODE) continue;
-    // An edit that removes the CDATA sections hands none of them through.
-    if (cdataRemoved && n.nodeType === CDATA_SECTION_NODE) continue;
+    // An element and a text node are counted elsewhere, and an edit that removes every non-element
+    // child node hands none of them through.
+    if (characterDataRemoved || n.nodeType === ELEMENT_NODE || n.nodeType === TEXT_NODE) continue;
     if ((n.nodeValue ?? "").trim().length === 0) continue; // carries no value: not a residual
     residuals.record(join(path, characterDataSegment(n)));
   }
@@ -1113,7 +1159,7 @@ function recordUnexaminedCcdaPositions(
   // `<text>`) leaves nothing below it for anything else to have missed. Every other edit hands something
   // below through, so the descent continues under it - an `<addr>` keeps its state / country children.
   if (covered.get(el)?.subtree === true) return;
-  recordOwnCharacterData(residuals, el, ownPath, covered.get(el)?.cdata === true);
+  recordOwnCharacterData(residuals, el, ownPath, covered.get(el)?.characterData === true);
   for (const { el: child, path: seg } of childSegments(segments, el)) {
     const childPath = join(childBase, seg);
     recordUnexaminedCcdaPositions(residuals, child, childPath, childPath, covered, segments);

@@ -637,8 +637,8 @@ The context carrying the consumer's key, required only when the policy uses a ke
 > `readonly` `optional` **keepDisplayText?**: `boolean`
 
 Keep the **display text beside a code** as it arrived: a FHIR `Coding.display` and
-`CodeableConcept.text`, the text components of an HL7 v2 `CE` or `CWE`, and a C-CDA
-`<originalText>` text and `@displayName`. By default each one is removed, the code beside it is
+`CodeableConcept.text`, the text components of an HL7 v2 coded element, and a C-CDA
+`<originalText>` text and `displayName`. By default each one is removed, the code beside it is
 kept, and the manifest records `DEID_DISPLAY_TEXT_REMOVED` at its position. With this set, each is
 kept and recorded `DEID_DISPLAY_TEXT_RETAINED`, so the manifest shows every keep. Such text is
 typed by a person or copied from a local code list and can carry a name, a date or a place, so set
@@ -1329,8 +1329,8 @@ birth dates they locate; a caller building loci by hand sets it on its own.
 > `readonly` `optional` **displayText?**: `boolean`
 
 `true` at a locus that holds **display text beside a code**: a FHIR `Coding.display` or
-`CodeableConcept.text`, an HL7 v2 `CE` or `CWE` text component, a C-CDA `<originalText>` text or
-`@displayName`. The engine removes it and records `DEID_DISPLAY_TEXT_REMOVED`, whatever the policy
+`CodeableConcept.text`, an HL7 v2 coded element's text component, a C-CDA `<originalText>` text or
+`displayName`. The engine removes it and records `DEID_DISPLAY_TEXT_REMOVED`, whatever the policy
 assigns its category, unless the options set `keepDisplayText`: then it is kept as it arrived and
 recorded `DEID_DISPLAY_TEXT_RETAINED`. Either way the row carries no value.
 
@@ -2132,8 +2132,8 @@ A category was removed outright (redaction).
 > `readonly` **DEID\_DISPLAY\_TEXT\_REMOVED**: `"DEID_DISPLAY_TEXT_REMOVED"` = `"DEID_DISPLAY_TEXT_REMOVED"`
 
 The **display text beside a code** was removed and the code kept: a FHIR `Coding.display` or
-`CodeableConcept.text`, the text components of an HL7 v2 `CE` or `CWE` (text, alternate text and,
-for a `CWE`, original text), a C-CDA `<originalText>`'s text or a coded element's `@displayName`.
+`CodeableConcept.text`, the text components of an HL7 v2 coded element (`CE`, `CWE`, `CNE`, `CF`:
+components 2, 5, 9 and 11), a C-CDA `<originalText>`'s text or a coded element's `displayName`.
 Such text is typed by a person or copied from a local code list, so it can carry a name, a date or
 a place, and the code beside it carries the clinical meaning. This is the default, and the only
 outcome under a policy named `safe-harbor`. The row names the position and carries no value. The

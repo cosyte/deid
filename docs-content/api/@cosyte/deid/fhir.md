@@ -219,8 +219,8 @@ The context carrying the consumer's key, required only when the policy uses a ke
 > `readonly` `optional` **keepDisplayText?**: `boolean`
 
 Keep the **display text beside a code** as it arrived: a FHIR `Coding.display` and
-`CodeableConcept.text`, the text components of an HL7 v2 `CE` or `CWE`, and a C-CDA
-`<originalText>` text and `@displayName`. By default each one is removed, the code beside it is
+`CodeableConcept.text`, the text components of an HL7 v2 coded element, and a C-CDA
+`<originalText>` text and `displayName`. By default each one is removed, the code beside it is
 kept, and the manifest records `DEID_DISPLAY_TEXT_REMOVED` at its position. With this set, each is
 kept and recorded `DEID_DISPLAY_TEXT_RETAINED`, so the manifest shows every keep. Such text is
 typed by a person or copied from a local code list and can carry a name, a date or a place, so set
