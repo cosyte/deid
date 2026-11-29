@@ -47,10 +47,16 @@ const DECIDED_FIELDS: ReadonlyMap<string, ReadonlySet<number>> = new Map(
   ),
 );
 
-/** `true` when another rule acts on this field of this segment whole. */
-function decided(type: string, field: number): boolean {
-  return DECIDED_FIELDS.get(type)?.has(field) === true;
-}
+/** The rows of each segment that no other rule decides. Built once when the module loads. */
+const CODED_RULES: ReadonlyMap<string, readonly Hl7CodedLocusRule[]> = new Map(
+  Object.entries(HL7_CODED_LOCI).map(([segment, entry]) => [
+    segment,
+    entry.loci.filter((rule) => DECIDED_FIELDS.get(segment)?.has(rule.field) !== true),
+  ]),
+);
+
+/** A segment the enumeration does not cover has no coded rule. */
+const NO_RULES: readonly Hl7CodedLocusRule[] = Object.freeze([]);
 
 /** The value types that make `OBX-5` a coded element, as `OBX-2` declares it. */
 const OBX_CODED_VALUE_TYPES: ReadonlySet<string> = new Set(["CE", "CWE"]);
@@ -70,7 +76,7 @@ const OBX_VALUE_RULE: Hl7CodedLocusRule = Object.freeze({
  * when `OBX-2` types it as a coded element.
  */
 function codedRules(seg: Segment, type: string): readonly Hl7CodedLocusRule[] {
-  const rows = (HL7_CODED_LOCI[type]?.loci ?? []).filter((rule) => !decided(type, rule.field));
+  const rows = CODED_RULES.get(type) ?? NO_RULES;
   if (type !== "OBX" || !OBX_CODED_VALUE_TYPES.has(seg.field(2).value.toUpperCase())) return rows;
   return [...rows, OBX_VALUE_RULE];
 }
@@ -98,9 +104,9 @@ export function codedTextPositions(seg: Segment, type: string): Hl7CodedTextPosi
         return;
       }
       const { component } = rule;
-      const held = repetition.components[component - 1]?.subcomponents ?? [];
+      const held = repetition.components[component - 1]?.subcomponents;
       for (const subcomponent of parts) {
-        if ((held[subcomponent - 1] ?? "").length > 0) {
+        if ((held?.[subcomponent - 1] ?? "").length > 0) {
           found.push({ field, rep, component, subcomponent });
         }
       }

@@ -769,6 +769,7 @@ function collectCodedTextLoci(
         rep,
         edit: "coded-text",
         component,
+        // Stryker disable next-line ConditionalExpression: with the test always false, an absent subcomponent is written as undefined, which the applier reads as absent
         ...(subcomponent === undefined ? {} : { subcomponent }),
       },
     });

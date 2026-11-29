@@ -58,12 +58,11 @@ function isOwnSecurityLabel(coding: FhirComplex): boolean {
  */
 function holdsDisplayText(node: FhirNode, structure: string | null, labels: boolean): boolean {
   if (isList(node)) return node.items.some((item) => holdsDisplayText(item, structure, labels));
-  if (!isComplex(node) || structure === null) return false;
-  // A resource of a type R4 does not define is read by what every resource carries.
+  if (!isComplex(node)) return false;
+  // A structure R4 does not define (a resource of an unknown type, a complex where R4 puts a
+  // primitive) has no element R4 names, and its extensions are still read.
   const own =
-    structure === ANY_RESOURCE
-      ? (fhirResourceStructure(resourceType(node)) ?? "Resource")
-      : structure;
+    structure === ANY_RESOURCE ? (fhirResourceStructure(resourceType(node)) ?? null) : structure;
   if (labels && isOwnSecurityLabel(node)) return false;
   const elements = fhirElementsOf(own);
   return node.properties.some((prop) => {
