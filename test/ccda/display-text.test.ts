@@ -226,3 +226,64 @@ describe("keepDisplayText keeps them, under a policy that does not claim the lab
     expect((thrown as DeidError).code).toBe(FATAL_CODES.DEID_POLICY_INVALID);
   });
 });
+
+describe("what the rule reads, and what it leaves", () => {
+  const body = (entry: string): string =>
+    XML.replace(
+      "</structuredBody>",
+      `<component><section><text><content displayName="ZZNARRDISPLAY">ZZNARR</content></text>${entry}</section></component></structuredBody>`,
+    );
+
+  it("removes an originalText under any namespace prefix, and keeps a comment in it, counted", () => {
+    const xml = body(
+      `<entry><observation classCode="OBS" moodCode="EVN"><code code="ZZ-F1" codeSystem="2.16.840.1.113883.19.99">` +
+        `<x:originalText xmlns:x="urn:example:zz">ZZFOREIGNORIG</x:originalText>` +
+        `<originalText>ZZWITHCOMMENT<!-- ZZCOMMENTKEPT --></originalText>` +
+        `<originalText><!-- ZZONLYCOMMENT --></originalText>` +
+        `</code></observation></entry>`,
+    );
+    const { document, unexaminedResiduals, manifest } = deidentifyCcda(parseCcda(xml), {
+      context: ctx,
+    });
+    const wire = document.toString();
+    expect(wire).not.toContain("ZZFOREIGNORIG");
+    expect(wire).not.toContain("ZZWITHCOMMENT");
+    expect(wire).toContain("ZZCOMMENTKEPT");
+    expect(wire).toContain("ZZONLYCOMMENT");
+    const loci = unexaminedResiduals.map((r) => r.locus);
+    expect(loci.filter((l) => l.endsWith("#comment"))).toHaveLength(2);
+    // Nothing below the blocked narrative is read: its displayName goes with it, and gets no row.
+    expect(wire).not.toContain("ZZNARRDISPLAY");
+    expect(manifest.filter((m) => m.locus.includes("/text/"))).toEqual([]);
+  });
+
+  it("still counts a CDATA section an edit does not remove", () => {
+    const xml = XML.replace("<patient>", "<patient><zzNote><![CDATA[ZZHEADERCDATA]]></zzNote>");
+    const loci = deidentifyCcda(parseCcda(xml), { context: ctx }).unexaminedResiduals.map(
+      (r) => r.locus,
+    );
+    expect(loci).toContain("recordTarget/patientRole/patient/zzNote/#cdata-section");
+  });
+
+  it("says what was found and that nothing is returned, naming no value", () => {
+    let thrown: unknown;
+    try {
+      deidentifyCcda(
+        parseCcda(
+          XML.replace(
+            `<originalText>${PLANTED.headerOriginal}</originalText>`,
+            `<originalText><![CDATA[${PLANTED.headerOriginal}]]></originalText>`,
+          ),
+        ),
+        { context: ctx },
+      );
+    } catch (err) {
+      thrown = err;
+    }
+    expect((thrown as DeidError).message).toBe(
+      "a displayName or originalText was found in this run's C-CDA output after the pass removed " +
+        "every one it reached; no de-identified document is returned for output that still holds " +
+        "that free text",
+    );
+  });
+});

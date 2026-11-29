@@ -29,6 +29,9 @@ import { FHIR_TRANSFORMED_SECURITY_LABEL } from "./transform-labels.js";
 /** The structure an extension is read as: R4 lists `extension` with no type of its own. */
 const EXTENSION = "Extension";
 
+/** The one element whose codings may hold the run's own transform label. */
+const SECURITY_LABELS = "Meta.security";
+
 /** `true` when a primitive at this property holds a value or carries anything beside one. */
 function holdsText(node: FhirNode): boolean {
   if (!isPrimitive(node)) return true;
@@ -49,20 +52,25 @@ function isOwnSecurityLabel(coding: FhirComplex): boolean {
   );
 }
 
-/** Whether a structure, read as `structure`, holds display text at any depth. */
-function holdsDisplayText(node: FhirNode, structure: string | null, ownLabels: boolean): boolean {
-  if (isList(node)) return node.items.some((item) => holdsDisplayText(item, structure, ownLabels));
+/**
+ * Whether a structure, read as `structure`, holds display text at any depth. `labels` is set for the
+ * codings of `Meta.security`, where the run's own transform label is passed over.
+ */
+function holdsDisplayText(node: FhirNode, structure: string | null, labels: boolean): boolean {
+  if (isList(node)) return node.items.some((item) => holdsDisplayText(item, structure, labels));
   if (!isComplex(node) || structure === null) return false;
-  const own = structure === ANY_RESOURCE ? fhirResourceStructure(resourceType(node)) : structure;
-  if (own === undefined) return false;
-  if (own === "Coding" && ownLabels && isOwnSecurityLabel(node)) return false;
+  // A resource of a type R4 does not define is read by what every resource carries.
+  const own =
+    structure === ANY_RESOURCE
+      ? (fhirResourceStructure(resourceType(node)) ?? "Resource")
+      : structure;
+  if (labels && isOwnSecurityLabel(node)) return false;
   const elements = fhirElementsOf(own);
   return node.properties.some((prop) => {
     if (isDisplayTextElement(own, prop.name)) return holdsText(prop.value);
     const isExtension = prop.name === "extension" || prop.name === "modifierExtension";
-    const type = isExtension ? EXTENSION : elements.get(prop.name);
-    if (type === undefined || type === null || /^[a-z]/.test(type)) return false;
-    return holdsDisplayText(prop.value, type, prop.name === "security" && own === "Meta");
+    const type = isExtension ? EXTENSION : (elements.get(prop.name) ?? null);
+    return holdsDisplayText(prop.value, type, `${own}.${prop.name}` === SECURITY_LABELS);
   });
 }
 
@@ -74,6 +82,7 @@ function holdsDisplayText(node: FhirNode, structure: string | null, ownLabels: b
  * @internal
  */
 export function assertNoFhirDisplayText(resource: FhirComplex): void {
+  // Stryker disable next-line BooleanLiteral: the root is a resource, which is never a three-part coding, so the label test cannot pass it over either way
   if (!holdsDisplayText(resource, ANY_RESOURCE, false)) return;
   throw new DeidError(
     FATAL_CODES.DEID_OUTPUT_INVALID,

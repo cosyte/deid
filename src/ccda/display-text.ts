@@ -11,15 +11,12 @@ import { childElements } from "@cosyte/ccda";
 
 import { DeidError, FATAL_CODES } from "../codes.js";
 import { holdsOriginalText } from "./extract.js";
-import { V3_NS } from "./locus-map.js";
 import type { Element } from "@xmldom/xmldom";
 
 /** Whether an element, or any element below it, holds display text. */
 function holdsDisplayText(el: Element): boolean {
   if (el.getAttributeNode("displayName") !== null) return true;
-  if (el.namespaceURI === V3_NS && el.localName === "originalText" && holdsOriginalText(el)) {
-    return true;
-  }
+  if (el.localName === "originalText" && holdsOriginalText(el)) return true;
   return childElements(el).some(holdsDisplayText);
 }
 

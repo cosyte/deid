@@ -335,3 +335,117 @@ describe("the extractor and the output check", () => {
     for (const planted of Object.values(PLANTED)) expect(json).not.toContain(planted);
   });
 });
+
+describe("what the output check reads", () => {
+  const resource = (props: Parameters<typeof complex>[0]): ReturnType<typeof complex> =>
+    complex([{ name: "resourceType", value: primitive("Observation") }, ...props]);
+  const coding = (parts: Record<string, string>): ReturnType<typeof complex> =>
+    complex(Object.entries(parts).map(([name, value]) => ({ name, value: primitive(value) })));
+  const LABEL = {
+    system: "http://terminology.hl7.org/CodeSystem/v3-ObservationValue",
+    code: "REDACTED",
+    display: "redacted",
+  };
+  const refuses = (node: ReturnType<typeof complex>): boolean => {
+    try {
+      assertNoFhirDisplayText(node);
+      return false;
+    } catch (err) {
+      return err instanceof DeidError;
+    }
+  };
+  const security = (c: ReturnType<typeof complex>) =>
+    resource([{ name: "meta", value: complex([{ name: "security", value: list([c]) }]) }]);
+
+  it("passes over the label only when it is exactly the run's own, and only in meta.security", () => {
+    expect(refuses(security(coding(LABEL)))).toBe(false);
+    expect(refuses(security(coding({ ...LABEL, version: "zz" })))).toBe(true);
+    expect(refuses(security(coding({ ...LABEL, system: "http://example.org/zz" })))).toBe(true);
+    expect(refuses(security(coding({ ...LABEL, code: "ZZ" })))).toBe(true);
+    expect(refuses(security(coding({ ...LABEL, display: "ZZ" })))).toBe(true);
+    const tag = resource([
+      { name: "meta", value: complex([{ name: "tag", value: list([coding(LABEL)]) }]) },
+    ]);
+    expect(refuses(tag)).toBe(true);
+  });
+
+  it("finds one in any item of a list, and in an extension or a modifier extension", () => {
+    const concept = (display: string) =>
+      complex([
+        { name: "coding", value: list([coding({ code: "A" }), coding({ code: "B", display })]) },
+      ]);
+    expect(refuses(resource([{ name: "code", value: concept("ZZ") }]))).toBe(true);
+    for (const name of ["extension", "modifierExtension"]) {
+      const ext = complex([
+        { name: "url", value: primitive("http://example.org/zz") },
+        { name: "valueCoding", value: coding({ code: "A", display: "ZZ" }) },
+      ]);
+      expect(refuses(resource([{ name, value: list([ext]) }]))).toBe(true);
+    }
+  });
+
+  it("finds one in a contained resource of a type R4 does not define, by what every resource carries", () => {
+    const unknown = complex([
+      { name: "resourceType", value: primitive("ZzNotAResource") },
+      {
+        name: "extension",
+        value: list([
+          complex([
+            { name: "url", value: primitive("http://example.org/zz") },
+            { name: "valueCoding", value: coding({ code: "A", display: "ZZ" }) },
+          ]),
+        ]),
+      },
+    ]);
+    expect(refuses(resource([{ name: "contained", value: list([unknown]) }]))).toBe(true);
+  });
+
+  it("reads a primitive where R4 puts a structure as holding none", () => {
+    expect(refuses(resource([{ name: "code", value: primitive("ZZ") }]))).toBe(false);
+  });
+
+  it("says what was found and that nothing is returned, naming no value", () => {
+    let thrown: unknown;
+    try {
+      assertNoFhirDisplayText(security(coding({ code: "ZZ", display: "ZZ" })));
+    } catch (err) {
+      thrown = err;
+    }
+    expect((thrown as DeidError).message).toBe(
+      "a Coding.display or CodeableConcept.text was found in this run's output after the pass " +
+        "removed every one it reached; no de-identified resource is returned for output that still " +
+        "holds that free text",
+    );
+  });
+});
+
+describe("what the extractor decides, and what it leaves", () => {
+  it("does not count a kept display as an unexamined position", () => {
+    const { unexaminedResiduals } = run(bundle(), { policy: RESEARCH, keepDisplayText: true });
+    const loci = unexaminedResiduals.map((r) => r.locus);
+    expect(loci.filter((l) => l.endsWith(".display") || l.endsWith(".text"))).toEqual([]);
+  });
+
+  it("keeps a terminology resource's own display, as a decided position", () => {
+    const { json, manifest, unexaminedResiduals } = run({
+      resourceType: "CodeSystem",
+      status: "active",
+      content: "complete",
+      concept: [{ code: "ZZ-1", display: "ZZTERM" }],
+    });
+    expect(json).toContain('"display":"ZZTERM"');
+    expect(manifest.map((m) => m.locus)).not.toContain("CodeSystem.concept[0].display");
+    expect(unexaminedResiduals.map((r) => r.locus)).not.toContain("CodeSystem.concept[0].display");
+  });
+
+  it("gives a display with no code or system beside it one row, the block", () => {
+    const { manifest } = run({
+      resourceType: "Observation",
+      status: "final",
+      code: { coding: [{ display: PLANTED.codeDisplay }] },
+    });
+    expect(
+      manifest.filter((m) => m.locus === "Observation.code.coding[0].display").map((m) => m.code),
+    ).toEqual([DEID_DISPOSITION_CODES.DEID_LOCUS_BLOCKED]);
+  });
+});

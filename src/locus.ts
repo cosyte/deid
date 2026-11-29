@@ -178,6 +178,18 @@ export interface GenericLocus {
 }
 
 /**
+ * The shape of every display-text locus an adapter emits: no value is handed on, since the engine
+ * removes or keeps the text without reading it, and the kind is the catch-all.
+ *
+ * @internal
+ */
+export const DISPLAY_TEXT_LOCUS = Object.freeze({
+  kind: "unknown",
+  displayText: true,
+  value: "",
+} as const);
+
+/**
  * The format-agnostic input model: a flat list of located candidate values. A per-format adapter
  * produces this from a parsed HL7 / C-CDA / FHIR / X12 / NCPDP / DICOM model.
  *

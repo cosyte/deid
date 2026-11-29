@@ -57,16 +57,8 @@ function removeDirectText(el: Element): void {
  */
 function removeCharacterData(el: Element): void {
   const doomed: Node[] = [];
-  const nodes = el.childNodes;
-  for (let i = 0; i < nodes.length; i += 1) {
-    const n = nodes[i];
-    if (
-      n !== null &&
-      n !== undefined &&
-      (n.nodeType === TEXT_NODE || n.nodeType === CDATA_SECTION_NODE)
-    ) {
-      doomed.push(n);
-    }
+  for (let n = el.firstChild; n !== null; n = n.nextSibling) {
+    if (n.nodeType === TEXT_NODE || n.nodeType === CDATA_SECTION_NODE) doomed.push(n);
   }
   for (const n of doomed) el.removeChild(n);
 }

@@ -89,3 +89,19 @@ describe("a displayText locus", () => {
     expect(manifest[0]?.code).toBe(DEID_DISPOSITION_CODES.DEID_FREETEXT_BLOCKED);
   });
 });
+
+describe("the refusal's message", () => {
+  it("names the option and the label, and says what to do", () => {
+    let thrown: unknown;
+    try {
+      deidentify({ loci: LOCI }, { keepDisplayText: true });
+    } catch (err) {
+      thrown = err;
+    }
+    expect((thrown as DeidError).message).toBe(
+      'a policy carrying the reserved "safe-harbor" label must not keep display text: ' +
+        '"keepDisplayText" keeps free text beside a code that Safe Harbor removes. Name the policy ' +
+        "distinctly.",
+    );
+  });
+});

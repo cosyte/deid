@@ -268,22 +268,23 @@ function writeRoundTripped(document: Hl7Message): {
   readonly reread: Hl7Message;
 } {
   const wire = document.toString();
-  let stable: boolean;
-  let reread: Hl7Message | undefined;
+  let written: { readonly wire: string; readonly reread: Hl7Message } | undefined;
   try {
-    reread = parseHL7(wire);
+    const reread = parseHL7(wire);
     const canonical = reread.toString();
-    stable = canonical === wire || parseHL7(canonical).toString() === canonical;
+    if (canonical === wire || parseHL7(canonical).toString() === canonical) {
+      written = { wire, reread };
+    }
   } catch {
-    stable = false;
+    // Unreadable: refused below.
   }
-  if (!stable || reread === undefined) {
+  if (written === undefined) {
     throw new DeidError(
       FATAL_CODES.DEID_OUTPUT_INVALID,
       "the de-identified HL7 v2 message did not round-trip through its parser; no document is returned",
     );
   }
-  return { wire, reread };
+  return written;
 }
 
 export {

@@ -78,7 +78,7 @@ import {
 import { isAgeCode, isBirthDateCode, type ObservationCodeSystem } from "../age-codes.js";
 import { SAFE_HARBOR_CATEGORIES, type SafeHarborCategory } from "../categories.js";
 import { isWithheldToken, safeLocusToken, WITHHELD_LOCUS_TOKEN } from "../derived-token.js";
-import type { GenericLocus } from "../locus.js";
+import { DISPLAY_TEXT_LOCUS, type GenericLocus } from "../locus.js";
 import {
   enumerateOrFail,
   UnexaminedResidualBuilder,
@@ -412,14 +412,20 @@ function blockFreeText(out: FhirLocusAccumulator, node: FhirNode, path: string):
  * and the kept value is a position a rule decided, so it is not counted as unexamined.
  */
 function handleDisplayText(out: FhirLocusAccumulator, value: FhirNode, path: string): void {
-  const locus: GenericLocus = { path, kind: "unknown", displayText: true, value: "" };
+  const locus: GenericLocus = { path, ...DISPLAY_TEXT_LOCUS };
   if (!out.keepDisplayText) {
     push(out, locus, { node: value, edit: "drop" });
     return;
   }
-  push(out, locus, { node: primitive(undefined), edit: "drop" });
+  push(out, locus, KEPT_DISPLAY_TEXT_COORD);
   out.ruleReached.add(value);
 }
+
+/** The coordinate of a kept display text's record: a stand-in the applier never visits. */
+const KEPT_DISPLAY_TEXT_COORD: FhirCoord = Object.freeze({
+  node: primitive(undefined),
+  edit: "drop",
+});
 
 /** A year-only R4 `date` (`1950`): the coarsest precision the datatype allows. */
 const FHIR_YEAR_ONLY = /^[1-9]\d{3}$/;

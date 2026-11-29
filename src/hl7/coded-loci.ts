@@ -29,8 +29,8 @@
  *
  * **Not here.** A `CNE` or a `CF` position (coded with no exceptions, coded formatted text), and a
  * coded element nested two composites deep, which the HL7 v2 encoding cannot hold apart from its
- * parent component. A field the locus map, the organisation-party rules or the carve-out table
- * already acts on whole is left to that rule.
+ * parent component. A field the locus map or the carve-out table already acts on whole is left to
+ * that rule.
  *
  * @packageDocumentation
  * @internal

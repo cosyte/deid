@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 
 import { DeidError, defineDeidPolicy, FATAL_CODES } from "../../src/index.js";
 import {
+  CODE_MEANING_REMOVED_CODE,
   deidentifyDicom,
   deidentifyDicomBuffer,
   LONG_CODE_VALUE_REMOVED_CODE,
@@ -112,6 +113,12 @@ describe("Long Code Value is removed from every code sequence the pass keeps", (
     expect(rows.every((row) => row.disposition === "removed")).toBe(true);
     const serialized = JSON.stringify(manifest);
     for (const planted of Object.values(PLANTED)) expect(serialized).not.toContain(planted);
+  });
+
+  it("names a Long Code Value removal only, not a Code Meaning one, when only it was removed", () => {
+    const codes = deidentifyDicom(dataset()).warnings.map((w) => w.code);
+    expect(codes).toContain(LONG_CODE_VALUE_REMOVED_CODE);
+    expect(codes).not.toContain(CODE_MEANING_REMOVED_CODE);
   });
 
   it("returns the warning, and only when one was removed", () => {

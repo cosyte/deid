@@ -34,7 +34,7 @@ import { type Hl7Message, type Segment } from "@cosyte/hl7";
 import { isAgeCode, isBirthDateCode, type ObservationCodeSystem } from "../age-codes.js";
 import { SAFE_HARBOR_CATEGORIES } from "../categories.js";
 import { safeLocusToken } from "../derived-token.js";
-import type { GenericLocus } from "../locus.js";
+import { DISPLAY_TEXT_LOCUS, type GenericLocus } from "../locus.js";
 import { classifyPartyRole } from "../party-role.js";
 import {
   enumerateOrFail,
@@ -761,9 +761,7 @@ function collectCodedTextLoci(
       component,
       locus: {
         path: `${fieldPath(type, occ, field, rep)}.${String(component)}${suffix}`,
-        kind: "unknown",
-        displayText: true,
-        value: "",
+        ...DISPLAY_TEXT_LOCUS,
       },
       coord: {
         segIndex: seg.absoluteIndex,

@@ -163,6 +163,7 @@ function applyDateComponent(
 function applyCodedText(field: MutField, coord: Hl7Coord, t: TransformedLocus): void {
   if (t.disposition === "retained") return;
   const repetition = field.repetitions[coord.rep];
+  // Stryker disable next-line ConditionalExpression: the extractor gives every coded-text coordinate a component, and one with none indexes no slot the writer reads
   if (repetition === undefined || coord.component === undefined) return;
   const index = coord.component - 1;
   const component = repetition.components[index];
@@ -171,8 +172,9 @@ function applyCodedText(field: MutField, coord: Hl7Coord, t: TransformedLocus): 
     repetition.components[index] = emptyComponent();
     return;
   }
+  // A subcomponent past the end holds nothing to empty; writing one there adds an empty slot, which
+  // the writer drops.
   const sub = coord.subcomponent - 1;
-  if (sub >= component.subcomponents.length) return;
   component.subcomponents[sub] = "";
   if (component.rawSubcomponents !== undefined) component.rawSubcomponents[sub] = undefined;
 }

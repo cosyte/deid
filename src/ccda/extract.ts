@@ -24,7 +24,7 @@ import { attr, childElements, children, text, xsiType } from "@cosyte/ccda";
 import { isAgeCode, type ObservationCodeSystem } from "../age-codes.js";
 import { SAFE_HARBOR_CATEGORIES, type SafeHarborCategory } from "../categories.js";
 import { WITHHELD_LOCUS_TOKEN, isWithheldToken, safeLocusToken } from "../derived-token.js";
-import type { GenericLocus } from "../locus.js";
+import { DISPLAY_TEXT_LOCUS, type GenericLocus } from "../locus.js";
 import {
   enumerateOrFail,
   UnexaminedResidualBuilder,
@@ -38,7 +38,7 @@ import {
   categoryForIdRoot,
   isRetainedCcdaElement,
 } from "./locus-map.js";
-import type { Attr, Element, Node } from "@xmldom/xmldom";
+import type { Attr, CharacterData, Element, Node } from "@xmldom/xmldom";
 
 /** DOM `Node.ELEMENT_NODE`: a child the walk descends into rather than reading as character data. */
 const ELEMENT_NODE = 1 as const;
@@ -825,7 +825,7 @@ function blockNarrative(out: CcdaLocusAccumulator, el: Element, path: string): v
 }
 
 /** `true` for a character-data node: a text node or a CDATA section. */
-function isCharacterData(node: Node): boolean {
+function isCharacterData(node: Node): node is CharacterData {
   return node.nodeType === TEXT_NODE || node.nodeType === CDATA_SECTION_NODE;
 }
 
@@ -836,18 +836,8 @@ function isCharacterData(node: Node): boolean {
  * @internal
  */
 export function holdsOriginalText(el: Element): boolean {
-  const nodes = el.childNodes;
-  for (let i = 0; i < nodes.length; i += 1) {
-    const n = nodes[i];
-    if (
-      n !== null &&
-      n !== undefined &&
-      isCharacterData(n) &&
-      n.nodeValue !== null &&
-      n.nodeValue.trim() !== ""
-    ) {
-      return true;
-    }
+  for (let n = el.firstChild; n !== null; n = n.nextSibling) {
+    if (isCharacterData(n) && n.data.trim() !== "") return true;
   }
   return false;
 }
@@ -875,23 +865,20 @@ function decideDisplayTextEverywhere(
       nameAttributes(out, el, ["displayName"]);
       push(
         out,
-        { path: `${childPath}@displayName`, kind: "unknown", displayText: true, value: "" },
+        { path: `${childPath}@displayName`, ...DISPLAY_TEXT_LOCUS },
         { node: el, edit: "display-name" },
       );
     }
+    // Read by its local name in any namespace, so an `<originalText>` under a foreign prefix is
+    // removed too rather than handed through.
     if (
-      el.namespaceURI === V3_NS &&
       el.localName === "originalText" &&
       out.named.get(el)?.text !== true &&
       holdsOriginalText(el)
     ) {
       nameText(out, el);
       named(out, el).cdata = true;
-      push(
-        out,
-        { path: childPath, kind: "unknown", displayText: true, value: "" },
-        { node: el, edit: "original-text" },
-      );
+      push(out, { path: childPath, ...DISPLAY_TEXT_LOCUS }, { node: el, edit: "original-text" });
     }
     if (out.named.get(el)?.subtree !== true) decideDisplayTextEverywhere(out, el, childPath);
   }

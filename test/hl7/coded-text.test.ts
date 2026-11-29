@@ -178,6 +178,7 @@ describe("the applier", () => {
       { segIndex, field: 4, rep: 0, edit: "coded-text" },
       { segIndex, field: 4, rep: 0, edit: "coded-text", component: 40 },
       { segIndex, field: 15, rep: 0, edit: "coded-text", component: 1, subcomponent: 9 },
+      { segIndex, field: 15, rep: 0, edit: "coded-text", component: 40, subcomponent: 2 },
     ] as const;
     const out = applyHl7(
       msg,
@@ -224,5 +225,66 @@ describe("the enumeration and the output check", () => {
     expect(() => {
       assertNoCodedText(parseHL7(run().hl7));
     }).not.toThrow();
+  });
+});
+
+describe("which positions the rule reads, and which it leaves to another rule", () => {
+  const msh = "MSH|^~\\&|ZZAPP|ZZFAC|ZZRCV|ZZRFAC|20200101||ORU^R01|ZZMSG3|P|2.5.1";
+  const rows = (wire: string): string[] =>
+    deidentifyHl7String(wire, { context: ctx })
+      .manifest.filter((m) => m.code === DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_REMOVED)
+      .map((m) => m.locus);
+
+  it("leaves a field the locus map or the carve-out table acts on whole to that rule", () => {
+    const wire = [
+      msh,
+      "PID|1||ZZMRN002^^^HOSP^MR||ZZLABFAMILY^ZZLABGIVEN^^^^^^^ZZC&ZZCTXTEXT&L||19850302|F",
+      "PV1|1|I|||||||||||||||||ZZVISIT^^^^VN^^^^ZZJ&ZZJURTEXT&L",
+    ].join("\r");
+    expect(rows(wire)).toEqual([]);
+    const { hl7 } = deidentifyHl7String(wire, { context: ctx });
+    expect(hl7).not.toContain("ZZCTXTEXT");
+    expect(hl7).not.toContain("ZZJURTEXT");
+  });
+
+  it("reads OBX-5 only in an OBX, whatever another segment's second field says", () => {
+    const wire = [msh, "AL1|1|CE|ZZA1^^L||ZZREACTION^ZZSECOND"].join("\r");
+    expect(rows(wire)).toEqual([]);
+    expect(deidentifyHl7String(wire, { context: ctx }).hl7).toContain("ZZREACTION^ZZSECOND");
+  });
+
+  it("reads OBX-2 whatever its case, and a CE value's ninth component as text", () => {
+    const wire = [
+      msh,
+      "OBX|1|cwe|ZZO1^^LN||ZZV1^ZZLOWERTEXT^L||||||F",
+      "OBX|2|CE|ZZO2^^LN||ZZV2^^L^^^^^^ZZNINTH||||||F",
+    ].join("\r");
+    expect(rows(wire)).toEqual(["OBX-5[0].2", "OBX[1]-5[0].9"]);
+    const { hl7 } = deidentifyHl7String(wire, { context: ctx });
+    expect(hl7).not.toContain("ZZLOWERTEXT");
+    expect(hl7).not.toContain("ZZNINTH");
+  });
+
+  it("orders the rows of one field by repetition, then component and subcomponent", () => {
+    const wire = [msh, "OBR|1|ZZP|ZZF|ZZS^^L|||||||||||ZZA&ZZT1&L^ZZB&ZZT2&L~ZZC&ZZT3&L"].join(
+      "\r",
+    );
+    expect(rows(wire)).toEqual(["OBR-15[0].1.2", "OBR-15[0].2.2", "OBR-15[1].1.2"]);
+  });
+});
+
+describe("the refusal's message", () => {
+  it("names the datatype and that nothing is returned, and no value", () => {
+    let thrown: unknown;
+    try {
+      assertNoCodedText(parseHL7(WIRE));
+    } catch (err) {
+      thrown = err;
+    }
+    expect((thrown as DeidError).message).toBe(
+      "the text of a coded element (CE or CWE) was found in this run's HL7 v2 output after the " +
+        "pass removed every one it reached; no de-identified message is returned for output that " +
+        "still holds that free text",
+    );
   });
 });

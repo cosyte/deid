@@ -9,8 +9,8 @@
  * any such text is left. Both read the same positions ({@link codedTextPositions}), so the check
  * cannot drift from the removal.
  *
- * A field another rule already acts on whole (the locus map, the organisation-party rules, the
- * carve-out table) is left to that rule.
+ * A field another rule already acts on whole (the locus map, the carve-out table) is left to that
+ * rule. The organisation-party rules name no coded field.
  *
  * @packageDocumentation
  * @internal
@@ -21,7 +21,7 @@ import { type Hl7Message, type Segment } from "@cosyte/hl7";
 import { DeidError, FATAL_CODES } from "../codes.js";
 import { safeLocusToken } from "../derived-token.js";
 import { HL7_CODED_LOCI, HL7_CODED_TEXT_PARTS, type Hl7CodedLocusRule } from "./coded-loci.js";
-import { HL7_LOCUS_MAP, HL7_ORGANISATION_PARTY_RULES } from "./locus-map.js";
+import { HL7_LOCUS_MAP } from "./locus-map.js";
 import { RETAINED_LOCUS_RULES } from "./retain.js";
 
 /**
@@ -37,40 +37,47 @@ export interface Hl7CodedTextPosition {
   readonly subcomponent?: number;
 }
 
-/** The fields of a segment another rule acts on whole, which this rule leaves to it. */
-function decidedFields(type: string): ReadonlySet<number> {
-  return new Set([
-    ...(HL7_LOCUS_MAP[type] ?? []).map((rule) => rule.field),
-    ...(HL7_ORGANISATION_PARTY_RULES[type] ?? []).map((rule) => rule.field),
-    ...(RETAINED_LOCUS_RULES[type] ?? []).map((rule) => rule.field),
-  ]);
+/**
+ * The fields of each segment another rule acts on whole (the locus map, the carve-out table), which
+ * this rule leaves to it. Built once when the module loads.
+ */
+const DECIDED_FIELDS: ReadonlyMap<string, ReadonlySet<number>> = new Map(
+  [...Object.entries(HL7_LOCUS_MAP), ...Object.entries(RETAINED_LOCUS_RULES)].map(
+    ([segment, rules]) => [segment, new Set(rules.map((rule) => rule.field))],
+  ),
+);
+
+/** `true` when another rule acts on this field of this segment whole. */
+function decided(type: string, field: number): boolean {
+  return DECIDED_FIELDS.get(type)?.has(field) === true;
 }
 
 /** The value types that make `OBX-5` a coded element, as `OBX-2` declares it. */
 const OBX_CODED_VALUE_TYPES: ReadonlySet<string> = new Set(["CE", "CWE"]);
 
 /**
- * The coded rules of one segment: the enumeration's rows, and `OBX-5` when `OBX-2` types it as a
- * coded element.
+ * `OBX-5` read as a coded element. A `CE` is read as a `CWE`, so a ninth component, which a `CE`
+ * does not define, is removed rather than kept.
+ */
+const OBX_VALUE_RULE: Hl7CodedLocusRule = Object.freeze({
+  field: 5,
+  datatype: "CWE",
+  name: "Observation Value",
+});
+
+/**
+ * The coded rules of one segment that no other rule decides: the enumeration's rows, and `OBX-5`
+ * when `OBX-2` types it as a coded element.
  */
 function codedRules(seg: Segment, type: string): readonly Hl7CodedLocusRule[] {
-  const rows = HL7_CODED_LOCI[type]?.loci ?? [];
-  if (type !== "OBX") return rows;
-  const valueType = seg.field(2).value.toUpperCase();
-  if (!OBX_CODED_VALUE_TYPES.has(valueType)) return rows;
-  return [
-    ...rows,
-    {
-      field: 5,
-      datatype: valueType === "CE" ? "CE" : "CWE",
-      name: "Observation Value",
-    },
-  ];
+  const rows = (HL7_CODED_LOCI[type]?.loci ?? []).filter((rule) => !decided(type, rule.field));
+  if (type !== "OBX" || !OBX_CODED_VALUE_TYPES.has(seg.field(2).value.toUpperCase())) return rows;
+  return [...rows, OBX_VALUE_RULE];
 }
 
 /**
- * Every coded text position of one segment that holds a value, in field, repetition, component and
- * subcomponent order.
+ * Every coded text position of one segment that holds a value. The extractor puts them in document
+ * order with the segment's other loci.
  *
  * @param seg - The segment.
  * @param type - Its bounded segment type.
@@ -78,29 +85,23 @@ function codedRules(seg: Segment, type: string): readonly Hl7CodedLocusRule[] {
  * @internal
  */
 export function codedTextPositions(seg: Segment, type: string): Hl7CodedTextPosition[] {
-  const decided = decidedFields(type);
-  const rules = codedRules(seg, type).filter((rule) => !decided.has(rule.field));
-  // Field by field in ascending order (`OBX-5` is the one rule not in the table's order), then each
-  // repetition, then each rule of that field in the table's component order.
-  const fields = [...new Set(rules.map((rule) => rule.field))].sort((a, b) => a - b);
   const found: Hl7CodedTextPosition[] = [];
-  for (const field of fields) {
-    const ofField = rules.filter((rule) => rule.field === field);
+  for (const rule of codedRules(seg, type)) {
+    const { field } = rule;
+    const parts = HL7_CODED_TEXT_PARTS[rule.datatype];
     seg.field(field).repetitions.forEach((repetition, rep) => {
-      for (const rule of ofField) {
-        const parts = HL7_CODED_TEXT_PARTS[rule.datatype];
-        if (rule.component === undefined) {
-          for (const component of parts) {
-            const held = repetition.components[component - 1]?.subcomponents ?? [];
-            if (held.some((s) => s.length > 0)) found.push({ field, rep, component });
-          }
-          continue;
+      if (rule.component === undefined) {
+        for (const component of parts) {
+          const held = repetition.components[component - 1]?.subcomponents ?? [];
+          if (held.some((s) => s.length > 0)) found.push({ field, rep, component });
         }
-        const held = repetition.components[rule.component - 1]?.subcomponents ?? [];
-        for (const subcomponent of parts) {
-          if ((held[subcomponent - 1] ?? "").length > 0) {
-            found.push({ field, rep, component: rule.component, subcomponent });
-          }
+        return;
+      }
+      const { component } = rule;
+      const held = repetition.components[component - 1]?.subcomponents ?? [];
+      for (const subcomponent of parts) {
+        if ((held[subcomponent - 1] ?? "").length > 0) {
+          found.push({ field, rep, component, subcomponent });
         }
       }
     });
@@ -120,9 +121,8 @@ export function examinedCodedComponents(
   seg: Segment,
   type: string,
 ): { readonly field: number; readonly component: number }[] {
-  const decided = decidedFields(type);
   return codedRules(seg, type)
-    .filter((rule) => rule.component === undefined && !decided.has(rule.field))
+    .filter((rule) => rule.component === undefined)
     .flatMap((rule) =>
       HL7_CODED_TEXT_PARTS[rule.datatype].map((component) => ({ field: rule.field, component })),
     );
