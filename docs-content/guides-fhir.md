@@ -361,8 +361,9 @@ manifest.map((entry) => entry.locus); // => ["Observation._status.id", "Observat
   ordinary extension and is blocked: a `valueString` or any other value, a code outside the set, an
   element `id`, a nested extension or any other key beside the code, an `id` or an extension on
   the `url` or the code, a look-alike url, the extension in a `modifierExtension` or nested in
-  another extension, and one beside a primitive whose value the pass replaces (a birth date
-  generalized to its year).
+  another extension, one beside a primitive whose value the pass replaces (a birth date
+  generalized to its year), and one on the `state` or `country` a reduced `Address` keeps, whose
+  extensions are decided as every other extension value is.
 - Every **key R4 does not define** where it sits is **blocked** whole, whatever it holds, at any
   depth of any resource or datatype: `Observation.zzNote`, `Observation.code.coding[0].zzNote`, a key
   in an `Identifier`, in `meta`, in a backbone, in a contained resource or in a `Bundle` entry. It is
