@@ -170,7 +170,9 @@ function hitAt(segment: string): string {
 }
 
 beforeAll(() => {
-  dir = mkdtempSync(join(tmpdir(), "phi-scan-"));
+  // Resolved, like every repo root below: on macOS the temp directory sits under `/var`, a link to
+  // `/private/var`, and a scanner that follows nothing must not be handed a path through one.
+  dir = realpathSync(mkdtempSync(join(tmpdir(), "phi-scan-")));
 });
 
 afterAll(() => {
