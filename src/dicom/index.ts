@@ -68,6 +68,12 @@ import {
   removeBreedRegistration,
 } from "./breed-registration.js";
 import { removeCleanedSequences } from "./cleaned-sequences.js";
+import {
+  assertNoCodeMeaning,
+  CODE_MEANING_REMOVED_WARNING,
+  recordCodeMeaningRemovals,
+  stripCodeMeaning,
+} from "./code-meaning.js";
 import { DICOM_PARSE_CODES, delegateOrRefuse, dicomInputOffset } from "./peer-errors.js";
 import { resolveDicomOptions } from "./policy-map.js";
 import type {
@@ -129,24 +135,32 @@ function runDicomPass(
     ...(resolved.uidRoot !== undefined ? { uidRoot: resolved.uidRoot } : {}),
     ...(resolved.uidMap !== undefined ? { uidMap: resolved.uidMap } : {}),
   };
+  // Table E.1-1 lists no Code Meaning, so the pass would keep each one in the items it walks: it is
+  // free text, so it is taken out of a copy of the input first, and the pass encodes every sequence it
+  // keeps without it. Each removal is recorded below, once the output is known.
+  const codeMeaning = stripCodeMeaning(dataset);
   // The peer's own error is never passed on: its message can repeat an option the caller passed.
-  const delegated = delegateOrRefuse(() => dicomDeidentify(dataset, delegateOptions));
+  const delegated = delegateOrRefuse(() => dicomDeidentify(codeMeaning.dataset, delegateOptions));
   // A sequence the pass cleaned still holds its items, free-text Code Meaning included: it is dropped
   // when the root is rebuilt below, and recorded removed, before anything is serialized or folded.
   const cleaned = removeCleanedSequences(delegated.dataset, delegated.report);
   // Table E.1-1 lists no breed registration, so the pass kept it: it names one animal and leads to
   // its owner, so it is dropped in the same rebuild, recorded removed, and named in a warning.
   const breed = removeBreedRegistration(delegated.dataset, cleaned.report);
-  const { report } = breed;
   const removed = new Set([...cleaned.removed, ...breed.removed]);
 
   const result = attachMethodCodeSequence(delegated.dataset, declaration.appliedTerms, removed);
+  // A Code Meaning gets a row only where its item is in what is returned, and none may be left.
+  const meanings = recordCodeMeaningRemovals(result, breed.report, codeMeaning.stripped);
+  const { report } = meanings;
+  assertNoCodeMeaning(result);
   const bytes = serializeVerified(result, declaration.appliedTerms, whole);
 
   const warnings: readonly DicomDeidWarning[] = Object.freeze([
     ...foldWarnings(report.warnings),
     ...(inputCarriedMethodCodes ? [INPUT_METHOD_CODE_SEQUENCE_DROPPED_WARNING] : []),
     ...(breed.removed.size > 0 ? [BREED_REGISTRATION_REMOVED_WARNING] : []),
+    ...(meanings.recorded ? [CODE_MEANING_REMOVED_WARNING] : []),
   ]);
 
   return {
@@ -211,7 +225,9 @@ function runDicomPass(
  * @throws {@link DeidError} `DEID_DECLARATION_UNNAMEABLE` when a profile or an Annex E option in play has
  *   no naming term in CID 7050, so the coded declaration could only be an approximation.
  * @throws {@link DeidError} `DEID_OUTPUT_INVALID` when the coded declaration cannot be read back out of
- *   this run's own serialized output, so the pass cannot vouch for what a downstream reader will see.
+ *   this run's own serialized output, so the pass cannot vouch for what a downstream reader will see,
+ *   or when a Code Meaning `(0008,0104)` is found in the output dataset or in the bytes read back
+ *   outside that declaration.
  * @throws {@link DeidError} `DEID_FORMAT_UNSUPPORTED` when `@cosyte/dicom`'s Annex E pass refuses the
  *   dataset (an object under a JPIP Referenced Transfer Syntax), and `DEID_POLICY_INVALID` when it
  *   refuses the `uidRoot`. Its own error is never passed on; its code is on `parserCode`.
@@ -288,6 +304,7 @@ export function deidentifyDicomBuffer(
 
 export { BURNED_IN_ANNOTATION_CODE } from "./fold.js";
 export { BREED_REGISTRATION_REMOVED_CODE } from "./breed-registration.js";
+export { CODE_MEANING_REMOVED_CODE } from "./code-meaning.js";
 export { DICOM_ANNEX_E_OPTIONS, type DicomAnnexEOption } from "./annex-e-options.js";
 export { INPUT_METHOD_CODE_SEQUENCE_DROPPED_CODE } from "./method-sequence.js";
 export {

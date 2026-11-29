@@ -584,6 +584,24 @@ CID_7050_VERSION; // => "20170914"
 
 ***
 
+### CODE\_MEANING\_REMOVED\_CODE
+
+> `const` **CODE\_MEANING\_REMOVED\_CODE**: `"DICOM_CODE_MEANING_REMOVED"` = `"DICOM_CODE_MEANING_REMOVED"`
+
+The warning code returned when a run removed one or more Code Meaning `(0008,0104)` values, which
+PS3.15 Table E.1-1 does not list. Exported from `@cosyte/deid/dicom` so a caller can branch on it.
+
+#### Example
+
+```ts
+import { CODE_MEANING_REMOVED_CODE, deidentifyDicom } from "@cosyte/deid/dicom";
+
+const { warnings } = deidentifyDicom(dataset);
+warnings.some((w) => w.code === CODE_MEANING_REMOVED_CODE);
+```
+
+***
+
 ### DICOM\_ANNEX\_E\_OPTIONS
 
 > `const` **DICOM\_ANNEX\_E\_OPTIONS**: readonly [`DicomAnnexEOption`](#dicomannexeoption)[]
@@ -700,7 +718,9 @@ DeidError `DEID_DECLARATION_UNNAMEABLE` when a profile or an Annex E option in p
 #### Throws
 
 DeidError `DEID_OUTPUT_INVALID` when the coded declaration cannot be read back out of
-  this run's own serialized output, so the pass cannot vouch for what a downstream reader will see.
+  this run's own serialized output, so the pass cannot vouch for what a downstream reader will see,
+  or when a Code Meaning `(0008,0104)` is found in the output dataset or in the bytes read back
+  outside that declaration.
 
 #### Throws
 
