@@ -361,3 +361,40 @@ describe("a segment the enumeration does not cover", () => {
     expect(zpi === undefined ? undefined : codedTextPositions(zpi, "ZPI")).toEqual([]);
   });
 });
+
+describe("repetitions of a kept identifier, one replaced and one kept", () => {
+  it("removes the coded text of the kept one, and leaves the replaced one to its own rule", () => {
+    const wire = [
+      "MSH|^~\\&|ZZAPP|ZZFAC|ZZRCV|ZZRFAC|20200101||ADT^A03|ZZMSG6|P|2.5.1",
+      "PV1|1|I|||||||||||||||||ZZMRN002^^^HOSP^MR^^^^ZZJ&ZZJURONE&L~ZZVISIT^^^^VN^^^^ZZJ&ZZJURTWO&L",
+    ].join("\r");
+    const { hl7, manifest } = deidentifyHl7String(
+      wire,
+      profileOptions(LIMITED_DATA_SET_PROFILE, ctx),
+    );
+    expect(hl7).not.toContain("ZZJURONE");
+    expect(hl7).not.toContain("ZZJURTWO");
+    expect(
+      manifest
+        .filter((m) => m.code === DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_REMOVED)
+        .map((m) => m.locus),
+    ).toEqual(["PV1-19[1].9.2"]);
+  });
+
+  it("checks an OBX-5 typed CNE in the output too", () => {
+    let thrown: unknown;
+    try {
+      assertNoCodedText(
+        parseHL7(
+          [
+            "MSH|^~\\&|ZZAPP|ZZFAC|ZZRCV|ZZRFAC|20200101||ORU^R01|ZZMSG7|P|2.5.1",
+            "OBX|1|CNE|ZZO^^LN||ZZV^ZZCNETEXT^L||||||F",
+          ].join("\r"),
+        ),
+      );
+    } catch (err) {
+      thrown = err;
+    }
+    expect((thrown as DeidError).code).toBe(FATAL_CODES.DEID_OUTPUT_INVALID);
+  });
+});

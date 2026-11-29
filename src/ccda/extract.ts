@@ -832,21 +832,14 @@ function isCharacterData(node: Node): node is CharacterData {
 
 /**
  * `true` when an `<originalText>` holds text: a text node or a CDATA section with more than white
- * space in it, directly or in a child element at any depth, a `<reference>` aside. An
- * `<originalText>` that only wraps a `<reference>` into the narrative holds none.
+ * space in it, directly or in a child element at any depth. An `<originalText>` that only wraps an
+ * empty `<reference>` into the narrative holds none.
  *
  * @internal
  */
 export function holdsOriginalText(el: Element): boolean {
   for (let n = el.firstChild; n !== null; n = n.nextSibling) {
-    if (isCharacterData(n) && n.data.trim() !== "") return true;
-    if (
-      n.nodeType === ELEMENT_NODE &&
-      !isReference(n as Element) &&
-      holdsOriginalText(n as Element)
-    ) {
-      return true;
-    }
+    if (isCharacterData(n) ? n.data.trim() !== "" : holdsOriginalText(n as Element)) return true;
   }
   return false;
 }
@@ -857,8 +850,8 @@ export function holdsOriginalText(el: Element): boolean {
  *
  * @internal
  */
-export function isReference(el: Element): boolean {
-  return el.localName === "reference";
+export function isReference(node: Node): boolean {
+  return node.localName === "reference";
 }
 
 /**
@@ -867,18 +860,17 @@ export function isReference(el: Element): boolean {
  */
 function displayNameSegment(attribute: Attr): string {
   const prefix = attribute.prefix;
-  return prefix === null || prefix === ""
-    ? "displayName"
-    : `${safeLocusToken(prefix, "xmlName")}:displayName`;
+  return prefix === null ? "displayName" : `${safeLocusToken(prefix, "xmlName")}:displayName`;
 }
 
 /**
- * `true` for a `displayName` attribute in any namespace (`@displayName`, `@sdtc:displayName`).
+ * The `displayName` attributes of an element, in any namespace (`@displayName`,
+ * `@sdtc:displayName`).
  *
  * @internal
  */
-export function isDisplayNameAttribute(attribute: Attr): boolean {
-  return attribute.localName === "displayName";
+export function displayNameAttributes(el: Element): Attr[] {
+  return [...el.attributes].filter((attribute) => attribute.localName === "displayName");
 }
 
 /**
@@ -900,10 +892,7 @@ function decideDisplayTextEverywhere(
 ): void {
   for (const { el, path: seg } of childSegments(out.segments, parent)) {
     const childPath = join(path, seg);
-    const attributes = el.attributes;
-    for (let i = 0; i < attributes.length; i += 1) {
-      const attribute = attributes.item(i);
-      if (attribute === null || !isDisplayNameAttribute(attribute)) continue;
+    for (const attribute of displayNameAttributes(el)) {
       named(out, el).attributes.add(attribute);
       push(
         out,
@@ -923,8 +912,16 @@ function decideDisplayTextEverywhere(
     ) {
       nameText(out, el);
       named(out, el).characterData = true;
-      // Every child element but a `<reference>` goes with the text, so none of it is handed through.
-      for (const child of childElements(el)) if (!isReference(child)) nameWholeElement(out, child);
+      // Every child element but a `<reference>` goes with the text, and a `<reference>` keeps only its
+      // attributes, so none of what they hold is handed through.
+      for (const child of childElements(el)) {
+        if (!isReference(child)) {
+          nameWholeElement(out, child);
+          continue;
+        }
+        nameText(out, child);
+        nameSubtree(out, child);
+      }
       push(out, { path: childPath, ...DISPLAY_TEXT_LOCUS }, { node: el, edit: "original-text" });
     }
     if (out.named.get(el)?.subtree !== true) decideDisplayTextEverywhere(out, el, childPath);

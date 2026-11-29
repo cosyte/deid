@@ -352,3 +352,46 @@ describe("text a child element of originalText holds, and a displayName in anoth
     for (const text of ["ZZCHILDTEXT", "ZZDEEPTEXT", "ZZSDTCDISPLAY"]) expect(wire).toContain(text);
   });
 });
+
+describe("the edges of what an originalText holds", () => {
+  const entry = (originalText: string): string =>
+    XML.replace(
+      "</structuredBody>",
+      `<component><section><entry><observation classCode="OBS" moodCode="EVN">` +
+        `<code code="ZZ-E1" codeSystem="2.16.840.1.113883.19.99">${originalText}</code>` +
+        `</observation></entry></section></component></structuredBody>`,
+    );
+  const run2 = (xml: string) => deidentifyCcda(parseCcda(xml), { context: ctx });
+  const ORIG = "component/structuredBody/component[1]/section/entry/observation/code/originalText";
+
+  it("leaves one whose only child is an empty element alone, and records nothing", () => {
+    const { document, manifest } = run2(entry('<originalText><content ID="zz-e"/></originalText>'));
+    expect(document.toString()).toContain('<content ID="zz-e"/>');
+    expect(manifest.map((m) => m.locus)).not.toContain(ORIG);
+  });
+
+  it("removes text written inside the reference, and keeps the reference and its value", () => {
+    const { document, manifest, unexaminedResiduals } = run2(
+      entry('<originalText><reference value="#zz-r">ZZREFTEXT</reference></originalText>'),
+    );
+    const wire = document.toString();
+    expect(wire).not.toContain("ZZREFTEXT");
+    expect(wire).toContain('<reference value="#zz-r"/>');
+    expect(manifest.map((m) => m.locus)).toContain(ORIG);
+    expect(unexaminedResiduals.map((r) => r.locus)).toEqual(
+      expect.arrayContaining([`${ORIG}/reference@value`]),
+    );
+    expect(unexaminedResiduals.map((r) => r.locus)).not.toContain(`${ORIG}/reference`);
+  });
+
+  it("counts an element's own text once, at the element, never as character data too", () => {
+    const xml = XML.replace(
+      "</structuredBody>",
+      "<component><section><zzThing>ZZTHINGTEXT</zzThing></section></component></structuredBody>",
+    );
+    const loci = run2(xml).unexaminedResiduals.map((r) => r.locus);
+    expect(loci.filter((l) => l.includes("zzThing"))).toEqual([
+      "component/structuredBody/component[1]/section/zzThing",
+    ]);
+  });
+});

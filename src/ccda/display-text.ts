@@ -11,16 +11,12 @@
 import { childElements } from "@cosyte/ccda";
 
 import { DeidError, FATAL_CODES } from "../codes.js";
-import { holdsOriginalText, isDisplayNameAttribute } from "./extract.js";
+import { displayNameAttributes, holdsOriginalText } from "./extract.js";
 import type { Element } from "@xmldom/xmldom";
 
 /** Whether an element, or any element below it, holds display text. */
 function holdsDisplayText(el: Element): boolean {
-  const attributes = el.attributes;
-  for (let i = 0; i < attributes.length; i += 1) {
-    const attribute = attributes.item(i);
-    if (attribute !== null && isDisplayNameAttribute(attribute)) return true;
-  }
+  if (displayNameAttributes(el).length > 0) return true;
   if (el.localName === "originalText" && holdsOriginalText(el)) return true;
   return childElements(el).some(holdsDisplayText);
 }

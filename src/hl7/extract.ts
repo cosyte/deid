@@ -736,14 +736,12 @@ function collectDateLoci(
   }
 }
 
-/** The edits that rewrite a whole repetition (or, for `whole-field`, every repetition) of a field. */
-const REWRITES_REPETITION: ReadonlySet<Hl7EditKind> = new Set<Hl7EditKind>([
-  "whole-field",
-  "id-number",
-  "date-field",
-  "address-zip",
-  "address-part",
-]);
+/**
+ * The edits that rewrite a whole repetition of a field a coded rule can name: an identifier (`CX`)
+ * replaced or blocked. The other edits of a passed-through segment fall on dates and entity
+ * identifiers, which carry no coded component.
+ */
+const REWRITES_REPETITION: ReadonlySet<Hl7EditKind> = new Set<Hl7EditKind>(["id-number"]);
 
 /**
  * Collect the display text of every coded element the segment keeps ({@link codedTextPositions}):
@@ -767,15 +765,11 @@ function collectCodedTextLoci(
   const rewritten = new Set(
     found
       .filter((entry) => REWRITES_REPETITION.has(entry.coord.edit))
-      .map((entry) =>
-        entry.coord.edit === "whole-field"
-          ? String(entry.field)
-          : `${String(entry.field)}[${String(entry.rep)}]`,
-      ),
+      .map((entry) => `${String(entry.field)}[${String(entry.rep)}]`),
   );
   for (const position of codedTextPositions(seg, type)) {
     const { field, rep, component, subcomponent } = position;
-    if (rewritten.has(String(field)) || rewritten.has(`${String(field)}[${String(rep)}]`)) continue;
+    if (rewritten.has(`${String(field)}[${String(rep)}]`)) continue;
     const suffix = subcomponent === undefined ? "" : `.${String(subcomponent)}`;
     found.push({
       field,
