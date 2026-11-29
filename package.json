@@ -153,11 +153,11 @@
   ],
   "peerDependencies": {
     "@cosyte/ccda": "^0.1.6",
-    "@cosyte/dicom": "^0.2.0",
+    "@cosyte/dicom": "^0.1.11 || ^0.2.0",
     "@cosyte/fhir": "^0.1.8",
     "@cosyte/hl7": "^0.1.8",
-    "@cosyte/ncpdp": "^0.2.0",
-    "@cosyte/x12": "^0.2.0"
+    "@cosyte/ncpdp": "^0.1.6 || ^0.2.0",
+    "@cosyte/x12": "^0.1.10 || ^0.2.0"
   },
   "peerDependenciesMeta": {
     "@cosyte/hl7": {

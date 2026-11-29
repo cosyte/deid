@@ -1,11 +1,12 @@
 /**
  * The one way an adapter turns an error from its format's parser into this library's own.
  *
- * A `@cosyte/*` parser can put raw bytes of the input on its parse error for debugging (a `snippet`
- * holding the first characters of an HL7 v2 message), and a message or a context path can carry
- * more. So nothing a parser throws is passed on, and nothing of it is kept as a `cause`: the caller
- * gets a {@link DeidError} carrying `DEID_INPUT_UNPARSEABLE`, a fixed message naming the format, and
- * the parser's code only when that code is a member of a registry the parser publishes.
+ * Several `@cosyte/*` parsers put raw bytes of the input on their parse error for debugging (a
+ * `snippet` holding the first characters of an HL7 v2 message or an X12 interchange, or 16 bytes of a
+ * DICOM file as hex), and a message or a context path can carry more. So nothing a parser throws is
+ * passed on, and nothing of it is kept as a `cause`: the caller gets a {@link DeidError} carrying
+ * `DEID_INPUT_UNPARSEABLE`, a fixed message naming the format, and the parser's code only when that
+ * code is a member of a registry the parser publishes.
  *
  * @packageDocumentation
  * @internal

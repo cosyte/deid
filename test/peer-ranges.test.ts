@@ -48,14 +48,14 @@ const v = (text: string): Version => {
 /** The lowest release of each peer the lowest-peers job installs and passes the full suite on. */
 const TESTED_FLOOR: Readonly<Record<string, string>> = {
   "@cosyte/ccda": "0.1.6",
-  "@cosyte/dicom": "0.2.0",
+  "@cosyte/dicom": "0.1.11",
   "@cosyte/fhir": "0.1.8",
   "@cosyte/hl7": "0.1.8",
   // The NCPDP refusal of a transmission whose decode carries the transaction count mismatch was
   // written against the 0.1.6 decode, which reads what precedes the first Group Separator as the
   // transmission's own segments. An earlier release decodes that request differently.
-  "@cosyte/ncpdp": "0.2.0",
-  "@cosyte/x12": "0.2.0",
+  "@cosyte/ncpdp": "0.1.6",
+  "@cosyte/x12": "0.1.10",
 };
 
 const peers = Object.entries(pkg.peerDependencies);

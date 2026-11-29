@@ -16,7 +16,7 @@ import { inspect } from "node:util";
 
 import { describe, expect, it } from "vitest";
 import { CcdaDocument, DEFAULT_LIMITS, parseCcda } from "@cosyte/ccda";
-import { Dataset, DicomParseError, OFFSET_FRAMES } from "@cosyte/dicom";
+import { Dataset, DicomParseError, OFFSET_FRAMES, VERSION as DICOM_VERSION } from "@cosyte/dicom";
 
 import {
   createDeidContext,
@@ -32,7 +32,11 @@ import { deidentifyHl7String } from "../src/hl7/index.js";
 import { deidentifyTelecomString } from "../src/ncpdp/index.js";
 import { deidentifyX12String } from "../src/x12/index.js";
 import { knownCodes, parserCodeOf, readOrRefuse, rereadOrRefuse } from "../src/peer-error.js";
-import { delegateOrRefuse, dicomInputOffset } from "../src/dicom/peer-errors.js";
+import {
+  delegateOrRefuse,
+  dicomInputOffset,
+  invalidOptionsCode,
+} from "../src/dicom/peer-errors.js";
 import { buildDicom } from "./_helpers/dicom/build-dicom.js";
 import { buildPhiDataset, pad, TS_EXPLICIT_LE } from "./_helpers/dicom/fixtures.js";
 
@@ -112,6 +116,13 @@ function expectRefusal(err: unknown, expected: Expected): void {
 
 const UNPARSEABLE = FATAL_CODES.DEID_INPUT_UNPARSEABLE;
 
+/**
+ * A `@cosyte/dicom` code as the installed release spells it. The peer range admits 0.1 and 0.2, and
+ * 0.2 renamed these codes, so the lowest-peers job reads the 0.1 name and every other job the 0.2 one.
+ */
+const dicomCode = (v01: string, v02: string): string =>
+  DICOM_VERSION.startsWith("0.1.") ? v01 : v02;
+
 describe("the leak sweep this file relies on", () => {
   it("finds a planted name in a DICOM-style hex snippet, a cause and a plain field", () => {
     expect(() => expectNoPlantedName({ snippet: hexForms(FAMILY)[0] })).toThrow();
@@ -128,7 +139,12 @@ describe("deidentifyDicomBuffer, on bytes the DICOM parser refuses", () => {
     const bytes = Buffer.concat([Buffer.from(PLANTED, "latin1"), Buffer.alloc(16)]);
     expectRefusal(
       thrown(() => deidentifyDicomBuffer(bytes)),
-      { code: UNPARSEABLE, parserCode: "DICOM_NOT_PART_10", byteOffset: 0, label: "DICOM" },
+      {
+        code: UNPARSEABLE,
+        parserCode: dicomCode("NOT_DICOM_PART_10", "DICOM_NOT_PART_10"),
+        byteOffset: 0,
+        label: "DICOM",
+      },
     );
   });
 
@@ -140,14 +156,24 @@ describe("deidentifyDicomBuffer, on bytes the DICOM parser refuses", () => {
     ]);
     expectRefusal(
       thrown(() => deidentifyDicomBuffer(bytes)),
-      { code: UNPARSEABLE, parserCode: "DICOM_INVALID_FILE_META", byteOffset: 132, label: "DICOM" },
+      {
+        code: UNPARSEABLE,
+        parserCode: dicomCode("INVALID_FILE_META", "DICOM_INVALID_FILE_META"),
+        byteOffset: 132,
+        label: "DICOM",
+      },
     );
   });
 
   it("refuses an empty buffer", () => {
     expectRefusal(
       thrown(() => deidentifyDicomBuffer(new Uint8Array(0))),
-      { code: UNPARSEABLE, parserCode: "DICOM_EMPTY_INPUT", byteOffset: 0, label: "DICOM" },
+      {
+        code: UNPARSEABLE,
+        parserCode: dicomCode("EMPTY_INPUT", "DICOM_EMPTY_INPUT"),
+        byteOffset: 0,
+        label: "DICOM",
+      },
     );
   });
 });
@@ -165,7 +191,10 @@ describe("deidentifyDicom, when the delegated Annex E pass refuses", () => {
       thrown(() => deidentifyDicom(jpip)),
       {
         code: FATAL_CODES.DEID_FORMAT_UNSUPPORTED,
-        parserCode: "DICOM_DEIDENT_UNSUPPORTED_TRANSFER_SYNTAX",
+        parserCode: dicomCode(
+          "UNSUPPORTED_TRANSFER_SYNTAX",
+          "DICOM_DEIDENT_UNSUPPORTED_TRANSFER_SYNTAX",
+        ),
         label: "Annex E",
       },
     );
@@ -176,7 +205,7 @@ describe("deidentifyDicom, when the delegated Annex E pass refuses", () => {
       thrown(() => deidentifyDicom(buildPhiDataset(), { uidRoot: PLANTED })),
       {
         code: FATAL_CODES.DEID_POLICY_INVALID,
-        parserCode: "DICOM_DEIDENT_INVALID_OPTIONS",
+        parserCode: dicomCode("INVALID_OPTIONS", "DICOM_DEIDENT_INVALID_OPTIONS"),
         label: "uidRoot",
       },
     );
@@ -188,7 +217,7 @@ describe("deidentifyDicom, when the delegated Annex E pass refuses", () => {
       thrown(() => deidentifyDicomBuffer(bytes, { uidRoot: `2.25.${FAMILY}` })),
       {
         code: FATAL_CODES.DEID_POLICY_INVALID,
-        parserCode: "DICOM_DEIDENT_INVALID_OPTIONS",
+        parserCode: dicomCode("INVALID_OPTIONS", "DICOM_DEIDENT_INVALID_OPTIONS"),
         label: "uidRoot",
       },
     );
@@ -383,10 +412,22 @@ describe("the parser code a refusal keeps", () => {
   });
 });
 
+describe("the option-refusal code of either @cosyte/dicom line", () => {
+  it("reads the 0.2 key, and the 0.1 key when the registry has only that one", () => {
+    expect(
+      invalidOptionsCode({
+        DICOM_DEIDENT_INVALID_OPTIONS: "DICOM_DEIDENT_INVALID_OPTIONS",
+        INVALID_OPTIONS: "INVALID_OPTIONS",
+      }),
+    ).toBe("DICOM_DEIDENT_INVALID_OPTIONS");
+    expect(invalidOptionsCode({ INVALID_OPTIONS: "INVALID_OPTIONS" })).toBe("INVALID_OPTIONS");
+  });
+});
+
 describe("the DICOM byte offset a refusal keeps", () => {
   const at = (offset: number, frame: string): DicomParseError =>
     new DicomParseError(
-      "DICOM_INVALID_FILE_META",
+      dicomCode("INVALID_FILE_META", "DICOM_INVALID_FILE_META") as DicomParseError["code"],
       "fixed",
       offset,
       frame as typeof OFFSET_FRAMES.INPUT,

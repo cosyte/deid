@@ -94,8 +94,8 @@ replaced UID with the `pseudonymize` transform and `reidentificationCode: true`,
 although no key of yours derived it.
 
 Bytes that `parseDicom` cannot read make `deidentifyDicomBuffer` throw a `DeidError` carrying
-`DEID_INPUT_UNPARSEABLE`, never the parser's `DicomParseError`. The parser's code is on
-`err.parserCode` and, when the parser counted it from the start of
+`DEID_INPUT_UNPARSEABLE`, never the parser's `DicomParseError`, whose `snippet` holds 16 raw bytes of
+the file. The parser's code is on `err.parserCode` and, when the parser counted it from the start of
 your buffer, its position is on `err.byteOffset`
 ([codes and categories](./codes-and-categories.md#fatal-codes)).
 
