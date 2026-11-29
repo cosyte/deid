@@ -385,7 +385,8 @@ resource's top level is blocked (an allow-list can never satisfy Safe Harbor cat
 that is not on a `Coding` is treated as a Reference person-label and blocked, including a display-only
 (`{ display }`) or type+display reference that names no target; every extension value (a complex
 `valueAddress` / `valueHumanName`, a `modifierExtension`, a nested extension, or a primitive-level
-`_`-sibling extension) is dropped; and free-text loci (`note` Annotations, `contentString`, an uncoded
+`_`-sibling extension) is dropped, except a coded R4 `data-absent-reason` on an element or on a
+primitive kept as it arrived; and free-text loci (`note` Annotations, `contentString`, an uncoded
 `valueString`) are blocked (the FHIR analogue of the HL7 adapter's OBX-5-`ST` / NTE fail-closed default).
 
 **Fail closed on a newly reached element too.** A swept `Address` this pass cannot read faithfully is

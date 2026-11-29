@@ -90,7 +90,8 @@ const DOCUMENTS: readonly {
   },
   { name: "benchmark Patient", json: fhirPatient(3), rows: 9, extensionRows: 0 },
   { name: "benchmark Bundle of 12 entries", json: fhirBundle(2, 12), rows: 95, extensionRows: 0 },
-  { name: "profiled Patient", json: PROFILED_PATIENT, rows: 5, extensionRows: 2 },
+  // The data-absent-reason on `_code` is kept, so only the birth time on `_birthDate` gets a row.
+  { name: "profiled Patient", json: PROFILED_PATIENT, rows: 4, extensionRows: 1 },
 ];
 
 describe("rows for a dropped `_`-sibling extension, on ordinary documents", () => {

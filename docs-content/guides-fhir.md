@@ -348,9 +348,22 @@ manifest.map((entry) => entry.locus); // => ["Observation._status.id", "Observat
   an extension: a `note` or `comment` beside the `url` is blocked and recorded at its own position
   (`Observation.extension[0].<withheld>[1]`, the key itself withheld), as a value is. Extensions are the FHIR leak frontier; the `url`
   skeleton is kept verbatim, unread, when it is a string in R4's `uri` format (no white space), the
-  element `id` is replaced as every element id is, and everything else is not. The one
-  exception is opt-in: [`keepPatientAnimal`](#keep-an-animal-patients-species-opt-in) keeps the coded
+  element `id` is replaced as every element id is, and everything else is not. One exception is
+  opt-in: [`keepPatientAnimal`](#keep-an-animal-patients-species-opt-in) keeps the coded
   species, breed and gender status of the `patient-animal` extension.
+- A **`data-absent-reason` extension** (`http://hl7.org/fhir/StructureDefinition/data-absent-reason`)
+  is kept whole, with no manifest row, when it is exactly its `url` and a `valueCode` that is one of
+  the fifteen codes of the R4 DataAbsentReason code system (`unknown`, `masked`, `not-applicable`,
+  ...), the set R4 binds that value to, required. It stands in for a value R4 requires and the sender
+  does not have (`MessageHeader.source._endpoint` for a source system with no address), and a code
+  from a closed set carries no text the sender chose. It is kept in an element's own `extension` list
+  and on the `_`-sibling of a primitive whose value is written as it arrived. Every other shape is an
+  ordinary extension and is blocked: a `valueString` or any other value, a code outside the set, an
+  element `id`, a nested extension or any other key beside the code, an `id` or an extension on
+  the `url` or the code, a look-alike url, the extension in a `modifierExtension` or nested in
+  another extension, one beside a primitive whose value the pass replaces (a birth date
+  generalized to its year), and one on the `state` or `country` a reduced `Address` keeps, whose
+  extensions are decided as every other extension value is.
 - Every **key R4 does not define** where it sits is **blocked** whole, whatever it holds, at any
   depth of any resource or datatype: `Observation.zzNote`, `Observation.code.coding[0].zzNote`, a key
   in an `Identifier`, in `meta`, in a backbone, in a contained resource or in a `Bundle` entry. It is
@@ -375,7 +388,8 @@ manifest.map((entry) => entry.locus); // => ["Observation._status.id", "Observat
   `id` or a `uri` (`Smith`) is kept and counted. See
   [primitive formats](./limitations.md#fhir-primitive-formats).
 - An **extension on a primitive's `_`-sibling** that the output does not carry
-  (`_birthDate.extension`, `_code.extension`) is recorded as blocked at its own locus
+  (`_birthDate.extension`, `_code.extension`), every one but a kept `data-absent-reason`, is
+  recorded as blocked at its own locus
   (`Patient._birthDate.extension[0]`), one row each, so the manifest shows the drop.
 - A **`_`-sibling that is not an object** (`"_status": "..."`, a number, a boolean, a `null`, or a
   list in a repeating primitive's slot) is never written back, beside any primitive in any resource.
@@ -619,8 +633,9 @@ The option is off by default, so a call without it returns exactly what it retur
 ## Known limitations (this release)
 
 - Extension values are **block-only**: there is no profile-aware retention, so a `us-core-*`
-  demographic extension is dropped rather than kept. The one exception is the opt-in
-  `keepPatientAnimal`, which keeps the coded species, breed and gender status of an animal patient.
+  demographic extension is dropped rather than kept. The two exceptions are a coded
+  `data-absent-reason`, kept by default, and the opt-in `keepPatientAnimal`, which keeps the coded
+  species, breed and gender status of an animal patient.
 - Resource ids are replaced, but **not every place an id can be written is read**. The server base of a
   `fullUrl`, and of an absolute reference to that server, is kept verbatim: it names the server, and
   a base that carries anything else carries it out. An id written anywhere else is passed through and

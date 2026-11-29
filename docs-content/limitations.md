@@ -364,7 +364,10 @@ Two things follow, and the second is the one that surprises people:
   that locus is `<withheld>`, so the type the sender wrote does not reach the manifest either.
 
   Inside an `extension` or a `modifierExtension`, at any depth and on every resource, only the `url`,
-  the element `id` (replaced, as every element id is) and the nested extensions are kept. Every other
+  the element `id` (replaced, as every element id is) and the nested extensions are kept, bar a
+  `data-absent-reason` extension that is exactly its `url` and one of the fifteen R4 codes, which is
+  kept whole in an element's own `extension` list and on a primitive written as it arrived (see the
+  FHIR guide). Every other
   key is blocked and recorded at its own locus, with no value: a `value[x]`
   (`Observation.extension[0].valueString`), and equally a key R4 does not give an extension (`note`,
   `comment`, any name), whatever it holds, whose row names its position and not the key
@@ -375,13 +378,13 @@ Two things follow, and the second is the one that surprises people:
   (`http://example.org/Smith`, `urn:mrn:12345`) sends that text out unchanged. No option removes it,
   since an extension without its `url` has no meaning; a caller whose senders may do this removes or
   rewrites those extensions after the pass. An extension on a primitive's `_`-sibling is blocked like this on the
-  `state` or `country` an `Address` keeps; every other one is removed with the primitive's metadata,
+  `state` or `country` an `Address` keeps; every other one, bar a kept `data-absent-reason`, is removed with the primitive's metadata,
   and each one removed that way is recorded as blocked at its own locus
   (`Patient._birthDate.extension[0]`), with no value, so a manifest reader sees the drop. A
   primitive the pass removes takes its extensions with it, and its own row covers them. That costs a
   row for each such extension and nothing else: none of the committed FHIR fixtures or the benchmark
   documents carries one, so their manifests are unchanged, and a document that does carry them (a
-  birth time on `_birthDate`, a data-absent reason on a coding's `_code`) gets one more row for each
+  birth time on `_birthDate`, a local extension on a coding's `_code`) gets one more row for each
   (`test/fhir/row-cost.test.ts` pins the counts). A `state` or `country` an `Address` keeps that is not a string (an
   object, a list, a number, a boolean) is blocked whole and recorded at its locus
   (`Patient.address.state`) on a person resource, and a swept `Address` carrying one is removed whole.

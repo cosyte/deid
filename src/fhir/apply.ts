@@ -36,7 +36,9 @@
  * the extractor located for its element `id` alone, **without** its `extension` metadata. A primitive's
  * element id as it arrived is never written: one with no replacement is written with no id. The one exception is a part a rebuilt `Address` keeps,
  * whose extensions the extractor walks and blocks like every other extension, and which are rebuilt
- * through the same edits. Nothing else the reader kept on a primitive reaches the output: a
+ * through the same edits; the other is a `data-absent-reason` extension that is exactly its `url` and
+ * an R4 code (`./data-absent-reason.js`), written back whole on a primitive whose value is written as
+ * it arrived. Nothing else the reader kept on a primitive reaches the output: a
  * `_`-sibling that arrived as a string, a number, a boolean, a `null` or a list rather than an object
  * is not written back (the extractor records it as a block at its own locus), and the extractor
  * records each extension the applier does not write back as a block at its own locus too. Primitive
@@ -69,6 +71,7 @@ import {
 } from "@cosyte/fhir";
 
 import type { LocusKind, TransformedLocus } from "../locus.js";
+import { isDataAbsentReason } from "./data-absent-reason.js";
 import { FHIR_KEPT_ADDRESS_PARTS } from "./locus-map.js";
 import { primitiveString, type FhirCoord, type FhirEditKind } from "./extract.js";
 import { readFhirLiteral } from "./reference.js";
@@ -139,11 +142,29 @@ function rebuildPrimitive(
 }
 
 /**
+ * The `data-absent-reason` extensions on a primitive's `_`-sibling, each rebuilt from its `url` and
+ * code, for a primitive written with its value as it arrived; `undefined` when it carries none. The
+ * extractor wrote no row for these and blocked every other extension there.
+ */
+function keptReasons(node: FhirPrimitive): readonly FhirComplex[] | undefined {
+  const kept = node.extension?.filter(isDataAbsentReason).map((ext) => complex(ext.properties));
+  return kept === undefined || kept.length === 0 ? undefined : kept;
+}
+
+/** Write back a primitive whose value is kept as it arrived, with its kept reasons. */
+function rebuildKeptPrimitive(node: FhirPrimitive, id?: string | null): FhirPrimitive {
+  return rebuildPrimitive(node, id, keptReasons(node));
+}
+
+/**
  * `true` when rebuilding the primitive leaves something of it behind: anything the reader kept beyond
- * its value. The transform labels count it as a change.
+ * its value and the `data-absent-reason` extensions written back with it. The transform labels count
+ * it as a change.
  */
 function carriesMoreThanValue(node: FhirPrimitive): boolean {
-  return Object.keys(node).some((key) => key !== "kind" && key !== "value");
+  const extensions = node.extension ?? [];
+  if (extensions.length !== (keptReasons(node)?.length ?? 0)) return true;
+  return Object.keys(node).some((key) => key !== "kind" && key !== "value" && key !== "extension");
 }
 
 /**
@@ -243,7 +264,7 @@ function applyEdit(node: FhirNode, edit: Edit, edits: ReadonlyMap<FhirNode, Edit
       // Stryker disable next-line ConditionalExpression: the extractor's primitive-id coordinate always names a primitive, so the test only narrows the type
       /* v8 ignore if -- the extractor's primitive-id coordinate always names a primitive */
       if (!isPrimitive(node)) return REMOVE;
-      return rebuildPrimitive(node, edit.value);
+      return rebuildKeptPrimitive(node, edit.value);
   }
 }
 
@@ -280,7 +301,7 @@ function rebuildNode(node: FhirNode, edits: ReadonlyMap<FhirNode, Edit>): Rebuil
   const edit = edits.get(node);
   if (edit !== undefined) return applyEdit(node, edit, edits);
 
-  if (isPrimitive(node)) return rebuildPrimitive(node);
+  if (isPrimitive(node)) return rebuildKeptPrimitive(node);
 
   if (isList(node)) {
     const items: FhirNode[] = [];
@@ -334,7 +355,7 @@ function rebuildLabeled(
 
   if (isPrimitive(node)) {
     if (carriesMoreThanValue(node)) mark?.push(node);
-    return rebuildPrimitive(node);
+    return rebuildKeptPrimitive(node);
   }
 
   if (isList(node)) {
