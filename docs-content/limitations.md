@@ -1054,14 +1054,14 @@ test on a synthetic record (`test/hl7/animal-patient.test.ts`, `test/dicom/anima
 **DICOM.** PS3.15 Table E.1-1 names three of the veterinary Patient Module attributes. This adapter
 removes two more that it does not name.
 
-| Attribute                                                                          | What happens                                                                                                                       |
-| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Patient Species Description and Code Sequence `(0010,2201/2202)`                   | kept: Table E.1-1 has no row for them, so they are counted in `unexaminedResiduals` and get no manifest row                        |
-| Patient Breed Description and Code Sequence `(0010,2292/2293)`                     | kept, the same way                                                                                                                 |
-| Patient's Sex Neutered `(0010,2203)`                                               | removed and recorded under the Basic Profile; kept and recorded `retained` under Retain Patient Characteristics                    |
-| Responsible Person `(0010,2297)`, Responsible Organization `(0010,2299)`           | removed and recorded (Table E.1-1 `X`)                                                                                             |
-| Responsible Person Role `(0010,2298)`                                              | kept: a coded role such as `OWNER`, not a person                                                                                   |
-| Breed Registration Sequence `(0010,2294)`, Breed Registration Number `(0010,2295)` | **removed beyond Table E.1-1**, recorded `removed` under category (R), and named by the `DICOM_BREED_REGISTRATION_REMOVED` warning |
+| Attribute                                                                          | What happens                                                                                                                                                                                       |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Patient Species Description and Code Sequence `(0010,2201/2202)`                   | kept: Table E.1-1 has no row for them, so they are counted in `unexaminedResiduals` and get no manifest row, except each Code Meaning `(0008,0104)` in the sequence, which is removed and recorded |
+| Patient Breed Description and Code Sequence `(0010,2292/2293)`                     | kept, the same way                                                                                                                                                                                 |
+| Patient's Sex Neutered `(0010,2203)`                                               | removed and recorded under the Basic Profile; kept and recorded `retained` under Retain Patient Characteristics                                                                                    |
+| Responsible Person `(0010,2297)`, Responsible Organization `(0010,2299)`           | removed and recorded (Table E.1-1 `X`)                                                                                                                                                             |
+| Responsible Person Role `(0010,2298)`                                              | kept: a coded role such as `OWNER`, not a person                                                                                                                                                   |
+| Breed Registration Sequence `(0010,2294)`, Breed Registration Number `(0010,2295)` | **removed beyond Table E.1-1**, recorded `removed` under category (R), and named by the `DICOM_BREED_REGISTRATION_REMOVED` warning                                                                 |
 
 A breed registration number names one animal, and the registry that issued it holds the owner's name
 and address, so it leads to a person as surely as Responsible Person does. Table E.1-1 lists neither

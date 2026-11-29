@@ -30,6 +30,7 @@ import { Dataset, Element, Item, parseDicom, readCode } from "@cosyte/dicom";
 
 import { DeidError, FATAL_CODES } from "../codes.js";
 
+import { assertNoCodeMeaning } from "./code-meaning.js";
 import type { DicomCodedTerm } from "./method-codes.js";
 import { writeDicom } from "./pixel-data.js";
 
@@ -323,7 +324,8 @@ function failUnverifiableDeclaration(): never {
  * @param terms - The terms the run declared, in the order they were written.
  * @param whole - `true` when the caller returns the bytes, so the whole file is written and read.
  * @returns The verified Part 10 bytes: the whole file when `whole` is `true`.
- * @throws {@link DeidError} `DEID_OUTPUT_INVALID` when the declaration does not read back unchanged.
+ * @throws {@link DeidError} `DEID_OUTPUT_INVALID` when the declaration does not read back unchanged,
+ *   or when the bytes read back hold a Code Meaning outside it.
  * @internal
  */
 export function serializeVerified(
@@ -332,10 +334,13 @@ export function serializeVerified(
   whole: boolean,
 ): Buffer {
   let bytes: Buffer;
+  let reread: Dataset;
   let items: readonly Item[];
   try {
     bytes = writeDicom(dataset, whole);
-    items = parseDicom(bytes).get(TAG_DEIDENTIFICATION_METHOD_CODE_SEQUENCE)?.items ?? [];
+    reread = parseDicom(bytes);
+    // Stryker disable next-line OptionalChaining: with no sequence read back, the mutant throws inside this try and is refused as unverifiable, as the empty list is below
+    items = reread.get(TAG_DEIDENTIFICATION_METHOD_CODE_SEQUENCE)?.items ?? [];
   } catch (err) {
     if (err instanceof DeidError) throw err;
     return failUnverifiableDeclaration();
@@ -354,5 +359,7 @@ export function serializeVerified(
       return failUnverifiableDeclaration();
     }
   }
+  // What a reader of the bytes sees holds no Code Meaning but the declaration's own.
+  assertNoCodeMeaning(reread);
   return bytes;
 }
