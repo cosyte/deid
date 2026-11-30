@@ -560,13 +560,16 @@ describe("closure: the measured inventory over every committed fixture", () => {
   // The HL7 totals rose on purpose (39 to 44, 61 to 62): an identifier's assigning authority (CX.4)
   // is kept as it arrived without being read, so it is now counted as unexamined at every mapped
   // identifier that carries one, where before the whole identifier field was named as examined.
+  // The C-CDA and HL7 ORU totals fell on purpose (62 to 57, 62 to 56): the display text beside a
+  // code (a C-CDA `@displayName`, the text components of an HL7 `CE` or `CWE`) is now removed and
+  // recorded in the manifest, so those positions left this inventory.
   it("the per-fixture totals are pinned, so a class that stops being counted is a number", () => {
     expect(measured).toMatchInlineSnapshot(`
       {
-        "ccda": 62,
+        "ccda": 57,
         "fhir": 38,
         "hl7 adt-a01": 44,
-        "hl7 oru-r01": 62,
+        "hl7 oru-r01": 56,
         "ncpdp request": 15,
         "ncpdp response": 13,
         "x12": 0,

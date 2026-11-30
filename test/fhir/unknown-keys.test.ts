@@ -65,7 +65,7 @@ describe("a key R4 does not define is blocked at any depth", () => {
       status: "final",
       zzTop: "ZZTOP",
       zzObject: { who: "ZZOBJ", list: ["ZZLIST"] },
-      component: [{ code: { text: "zz part" }, zzPart: "ZZPART" }],
+      component: [{ code: { coding: [{ code: "zz part" }] }, zzPart: "ZZPART" }],
       valueQuantity: { value: 1, unit: "mg", zzUnitNote: "ZZQTY" },
       subject: { reference: "Patient/zz1", zzName: "ZZREF" },
       meta: { versionId: "1", zzOwner: "ZZMETA" },
@@ -84,7 +84,7 @@ describe("a key R4 does not define is blocked at any depth", () => {
       expect(rowAt(manifest, locus)).toMatchObject({ disposition: "blocked" });
     }
     // what R4 defines beside them is kept as before
-    expect(json).toContain('"text":"zz part"');
+    expect(json).toContain('"code":"zz part"');
     expect(json).toContain('"unit":"mg"');
     expect(json).toContain('"versionId":"1"');
     // one row for a key holding a structure, none below it
@@ -104,7 +104,7 @@ describe("a key R4 does not define is blocked at any depth", () => {
           resource: {
             resourceType: "Patient",
             gender: "female",
-            communication: [{ language: { text: "zz" }, zzNote: "ZZCOMM" }],
+            communication: [{ language: { coding: [{ code: "zz" }] }, zzNote: "ZZCOMM" }],
             maritalStatus: { coding: [{ code: "M", zzNote: "ZZMARITAL" }] },
           },
         },
@@ -164,7 +164,7 @@ describe("a key R4 does not define is blocked at any depth", () => {
     const { json, manifest } = run({
       resourceType: "Observation",
       status: { zz: "ZZSTATUSOBJ" },
-      category: [{ text: "zz" }],
+      category: [{ coding: [{ code: "zz" }] }],
       code: { text: { zz: "ZZTEXTOBJ" } },
       identifier: [{ system: "urn:oid:2.25.7", value: "zz1", use: [{ zz: "ZZUSELIST" }] }],
     });
@@ -284,7 +284,12 @@ describe("a key R4 does not define is blocked at any depth", () => {
       status: "final",
       extension: [{ url: "http://example.org/e", valueBoolean: true }],
       modifierExtension: [{ url: "http://example.org/m", valueBoolean: true }],
-      component: [{ code: { text: "zz" }, modifierExtension: [{ url: "http://example.org/c" }] }],
+      component: [
+        {
+          code: { coding: [{ code: "zz" }] },
+          modifierExtension: [{ url: "http://example.org/c" }],
+        },
+      ],
     });
     expect(json).toContain('"url":"http://example.org/e"');
     expect(json).toContain('"url":"http://example.org/m"');
@@ -317,11 +322,16 @@ describe("a key R4 does not define is blocked at any depth", () => {
       valueQuantity: { value: 140, unit: "mmol/L", system: "http://unitsofmeasure.org" },
       interpretation: [{ coding: [{ code: "N" }] }],
       referenceRange: [{ low: { value: 135 }, high: { value: 145 } }],
-      component: [{ code: { text: "zz" }, valueCodeableConcept: { text: "zz" } }],
+      component: [
+        { code: { coding: [{ code: "zz" }] }, valueCodeableConcept: { coding: [{ code: "zz" }] } },
+      ],
     };
     const { resource } = parseResource(JSON.stringify(doc));
     const { loci } = extractFhirLoci(resource);
-    expect(loci).toEqual([]);
+    // The one locus is the display text beside the code, which its own rule removes.
+    expect(loci.map((l) => [l.path, l.displayText])).toEqual([
+      ["Observation.code.coding[0].display", true],
+    ]);
   });
 });
 
@@ -480,7 +490,7 @@ describe("a value of a shape R4 does not define where it sits is blocked", () =>
       resourceType: "Observation",
       status: { zz: "ZZSTATUSOBJ" },
       issued: { family: "ZZFAMILY", given: ["ZZGIVEN"] },
-      code: { coding: [{ code: [{ text: "ZZCODELIST" }] }] },
+      code: { coding: [{ code: [{ coding: [{ code: "ZZCODELIST" }] }] }] },
     });
     for (const s of ["ZZSTATUSOBJ", "ZZFAMILY", "ZZGIVEN", "ZZCODELIST"]) {
       expect(json).not.toContain(s);
@@ -496,7 +506,7 @@ describe("a value of a shape R4 does not define where it sits is blocked", () =>
     const { json, manifest } = run({
       resourceType: "Observation",
       status: ["ZZSTATUSLIST"],
-      code: [{ text: "zz" }],
+      code: [{ coding: [{ code: "zz" }] }],
       meta: { versionId: ["ZZVERSION"], tag: [{ code: "t" }] },
     });
     expect(json).not.toContain("ZZSTATUSLIST");
@@ -514,7 +524,7 @@ describe("a value of a shape R4 does not define where it sits is blocked", () =>
     const { json, manifest } = run({
       resourceType: "Observation",
       status: "final",
-      code: { text: "zz" },
+      code: { coding: [{ code: "zz" }] },
       category: { coding: [{ code: "ZZCATEGORY" }] },
       meta: { tag: { code: "ZZTAG" } },
     });
@@ -527,7 +537,11 @@ describe("a value of a shape R4 does not define where it sits is blocked", () =>
   });
 
   it("a null where R4 does not allow one is blocked; one padding a repeating primitive is not", () => {
-    const blocked = run({ resourceType: "Observation", status: null, code: { text: "zz" } });
+    const blocked = run({
+      resourceType: "Observation",
+      status: null,
+      code: { coding: [{ code: "zz" }] },
+    });
     expect(blocked.manifest.map((m) => `${m.locus} ${m.disposition}`)).toEqual([
       "Observation.status blocked",
     ]);
@@ -561,7 +575,7 @@ describe("a value of a shape R4 does not define where it sits is blocked", () =>
     const { json, manifest } = run({
       resourceType: "Observation",
       status: "final",
-      code: { text: "zz" },
+      code: { coding: [{ code: "zz" }] },
       performer: ["2020-03-04"],
     });
     expect(json).not.toContain("2020");
@@ -605,7 +619,7 @@ describe("a value of a shape R4 defines still reaches its own rule", () => {
     const { json, manifest } = run({
       resourceType: "Observation",
       status: "final",
-      code: { text: "zz" },
+      code: { coding: [{ code: "zz" }] },
       subject: { identifier: { system: "http://example.org/mrn", value: "ZZSUBJECTMRN" } },
     });
     expect(json).not.toContain("ZZSUBJECTMRN");

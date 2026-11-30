@@ -391,7 +391,9 @@ describe("fail closed: a newly reached element the pass cannot handle faithfully
       resourceType: "Task",
       status: "requested",
       intent: "order",
-      input: [{ type: { text: "requester" }, valueHumanName: { text: "ZZORGCONTACTFAM" } }],
+      input: [
+        { type: { coding: [{ code: "requester" }] }, valueHumanName: { text: "ZZORGCONTACTFAM" } },
+      ],
     });
     expect(json).not.toContain("ZZORGCONTACTFAM");
     expect(manifest.map((m) => `${m.locus} ${m.disposition}`)).toEqual([
@@ -578,17 +580,21 @@ describe("fail closed: a newly reached element the pass cannot handle faithfully
 
   it("leaves the same ambiguous shape alone at a position R4 does not type as one of these", () => {
     // `{ text }` at a coded element is a CodeableConcept carrying only its text: an Observation code,
-    // a dose unit and an order status all take that shape, and scrubbing one destroys clinical meaning.
+    // a dose unit and an order status all take that shape. The sweep does not read it as a name; the
+    // text itself is display text beside a code, which its own rule removes (`./display-text.test.ts`).
     const { json, manifest } = run({
       resourceType: "Observation",
       status: "final",
       code: { text: "Sodium" },
       valueCodeableConcept: { text: "Normal" },
     });
-    expect(json).toContain("Sodium");
-    expect(json).toContain("Normal");
+    expect(json).not.toContain("Sodium");
+    expect(json).not.toContain("Normal");
     expect(json).toContain('"status":"final"');
-    expect(manifest).toEqual([]);
+    expect(manifest.map((m) => `${m.locus} ${m.code}`)).toEqual([
+      "Observation.code.text DEID_DISPLAY_TEXT_REMOVED",
+      "Observation.valueCodeableConcept.text DEID_DISPLAY_TEXT_REMOVED",
+    ]);
   });
 });
 
@@ -664,8 +670,11 @@ describe("the committed non-person fixture, end to end", () => {
   it("acts on every name- and address-typed element it carries, and nothing else", () => {
     // The logical ids, their fullUrls and the references to them are replaced by their own rule
     // (`resource-ids.test.ts`); every other row is the sweep's.
+    // The display text beside each code is removed by its own rule (`display-text.test.ts`) too.
     const swept = manifest.filter(
-      (m) => m.code !== DEID_DISPOSITION_CODES.DEID_IDENTIFIER_SUBSTITUTED,
+      (m) =>
+        m.code !== DEID_DISPOSITION_CODES.DEID_IDENTIFIER_SUBSTITUTED &&
+        m.code !== DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_REMOVED,
     );
     for (const m of manifest) {
       if (m.code === DEID_DISPOSITION_CODES.DEID_IDENTIFIER_SUBSTITUTED) {
@@ -690,9 +699,10 @@ describe("the committed non-person fixture, end to end", () => {
 
   it("leaves the organisation's own name, its telecom and the clinical values in place", () => {
     const json = JSON.stringify(document);
+    // The display text beside a code is not one of them: it is removed and its code kept.
+    expect(json).not.toContain("ZZORGTYPEDISPLAY");
     for (const survivor of [
       "ZZORGOWNNAME",
-      "ZZORGTYPEDISPLAY",
       "555-000-8881",
       "555-000-8882",
       "ZZLOCNAME",

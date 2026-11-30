@@ -82,15 +82,15 @@ sender, and coverage that depended on that choice would not be coverage at all. 
 resource the map decides instead, which reaches the elements it lists and no others; that is the last
 of the residuals below.
 
-| Scope                                                                                                                  | Loci                                                                                                                                                | Transform                                                                                                                                                                                                                                          |
-| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Person resources**: `Patient` / `RelatedPerson` / `Practitioner` / `Person` (+ nested `Patient.contact`, a relative) | `name`, `telecom`, `photo`, `address`, `birthDate`, `deceasedDateTime`                                                                              | name/telecom/photo **removed**; `address` → safe **3-digit ZIP** (or `000` for a restricted prefix), finer geography dropped; dates → **year**, and a `birthDate` whose year shows an age over 89 is **removed**                                   |
-| **Every resource, by datatype**                                                                                        | any `HumanName`, any `Address`: `Organization.contact.name`, `Location.address`, `Organization.address`, a choice-type `locationAddress`            | name **removed**; address → the same safe **3-digit ZIP** (or `000`), finer geography dropped, that a person resource's address gets                                                                                                               |
-| **Every resource (the universal PHI vectors)**                                                                         | `identifier`, PHI-bearing dates, narrative `text.div`, `extension` / `modifierExtension` values, `Reference.display`                                | identifier **removed** under Safe Harbor, `system` retained (a consistent keyed surrogate by `system` only under a preset that does not claim the label); dates → **year**; narrative div / extension values / reference labels **blocked**        |
-| **Every resource's logical id**                                                                                        | the resource `id`; the id in a `Bundle.entry.fullUrl`, a `Reference.reference`, a `Bundle.entry.request.url` and a `Bundle.entry.response.location` | **replaced**, the same id by the same value throughout the call so every reference still resolves: a per-call stand-in under Safe Harbor, a keyed surrogate under a keyed policy (see [Resource ids and references](#resource-ids-and-references)) |
-| **`Device`**                                                                                                           | `serialNumber`, `lotNumber`, `distinctIdentifier`, `identifier`, and the UDI carrier's `deviceIdentifier`, `carrierHRF` and `carrierAIDC`           | **removed** under Safe Harbor and the Limited Data Set, category (M); the device's name, model, type and status kept (see [Device identifiers and serial numbers](#device-identifiers-and-serial-numbers))                                         |
-| **Contained resources and `Bundle` entries**                                                                           | each nested resource                                                                                                                                | **walked**: the resource role is re-derived at every `resourceType`, so a contained `RelatedPerson` or a Bundled `Patient` is transformed too                                                                                                      |
-| **Clinical resources**: `Observation`, `Condition`, `Encounter`, …                                                     | codes, values, units, statuses, reference ranges, reference wiring                                                                                  | **retained untouched** (the over-scrub guard); the wiring keeps every link, with the ids in it replaced                                                                                                                                            |
+| Scope                                                                                                                  | Loci                                                                                                                                                            | Transform                                                                                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Person resources**: `Patient` / `RelatedPerson` / `Practitioner` / `Person` (+ nested `Patient.contact`, a relative) | `name`, `telecom`, `photo`, `address`, `birthDate`, `deceasedDateTime`                                                                                          | name/telecom/photo **removed**; `address` → safe **3-digit ZIP** (or `000` for a restricted prefix), finer geography dropped; dates → **year**, and a `birthDate` whose year shows an age over 89 is **removed**                                                                               |
+| **Every resource, by datatype**                                                                                        | any `HumanName`, any `Address`: `Organization.contact.name`, `Location.address`, `Organization.address`, a choice-type `locationAddress`                        | name **removed**; address → the same safe **3-digit ZIP** (or `000`), finer geography dropped, that a person resource's address gets                                                                                                                                                           |
+| **Every resource (the universal PHI vectors)**                                                                         | `identifier`, PHI-bearing dates, narrative `text.div`, `extension` / `modifierExtension` values, `Reference.display`, `Coding.display` / `CodeableConcept.text` | identifier **removed** under Safe Harbor, `system` retained (a consistent keyed surrogate by `system` only under a preset that does not claim the label); dates → **year**; narrative div / extension values / reference labels **blocked**; display text beside a code **removed**, code kept |
+| **Every resource's logical id**                                                                                        | the resource `id`; the id in a `Bundle.entry.fullUrl`, a `Reference.reference`, a `Bundle.entry.request.url` and a `Bundle.entry.response.location`             | **replaced**, the same id by the same value throughout the call so every reference still resolves: a per-call stand-in under Safe Harbor, a keyed surrogate under a keyed policy (see [Resource ids and references](#resource-ids-and-references))                                             |
+| **`Device`**                                                                                                           | `serialNumber`, `lotNumber`, `distinctIdentifier`, `identifier`, and the UDI carrier's `deviceIdentifier`, `carrierHRF` and `carrierAIDC`                       | **removed** under Safe Harbor and the Limited Data Set, category (M); the device's name, model, type and status kept (see [Device identifiers and serial numbers](#device-identifiers-and-serial-numbers))                                                                                     |
+| **Contained resources and `Bundle` entries**                                                                           | each nested resource                                                                                                                                            | **walked**: the resource role is re-derived at every `resourceType`, so a contained `RelatedPerson` or a Bundled `Patient` is transformed too                                                                                                                                                  |
+| **Clinical resources**: `Observation`, `Condition`, `Encounter`, …                                                     | codes, values, units, statuses, reference ranges, reference wiring                                                                                              | **retained untouched** (the over-scrub guard); the wiring keeps every link, with the ids in it replaced                                                                                                                                                                                        |
 
 Positive classification is **closed**, and that is the over-scrub guard: an element is a `HumanName`
 only when every property it carries is one FHIR R4 defines on `HumanName`, **and** at least one of them
@@ -113,8 +113,10 @@ An identifier's Safe Harbor category is read from its `system` URI: the US-SSN s
 (`http://hl7.org/fhir/sid/us-ssn` or its OID form) routes to the SSN category, a `Device`'s own
 `identifier` to the device identifier category (M), every other identifier to the medical record number
 category, and the configured policy's transform for that category is what runs, with the `system` retained either way. A `Reference.display` (usually a person's name) is
-blocked, while a `Coding.display` (a coded term such as `Sodium`) is retained: the two are distinguished
-structurally, not by the property name.
+blocked, and a `Coding.display` and a `CodeableConcept.text` (display text beside a code) are removed
+with their codes kept, unless you set `keepDisplayText` (see
+[Free text](./guides-freetext.md#display-text-beside-a-code)): the two are distinguished
+structurally, by the R4 type, not by the property name.
 
 ### An identifier's other children
 
@@ -128,7 +130,7 @@ a contained resource and in a `Bundle` entry:
 | `assigner.reference`                     | the logical id **replaced**, as in every reference                                                    |
 | `assigner.identifier`                    | the identifier rule again, its own `assigner` included                                                |
 | `period.start`, `period.end`             | generalized to the **year**, as every date is                                                         |
-| `use`, `type`, `system`, `assigner.type` | kept, and counted in `unexaminedResiduals`, as a code or a uri is; a `Coding.display` is kept         |
+| `use`, `type`, `system`, `assigner.type` | kept, and counted in `unexaminedResiduals`, as a code or a uri is; a `type`'s display text is removed |
 
 ```ts runnable
 import { deidentifyFhirJson } from "@cosyte/deid/fhir";
@@ -249,7 +251,7 @@ const input = JSON.stringify({
       resource: {
         resourceType: "Observation",
         status: "final",
-        code: { text: "ZZ test" },
+        code: { coding: [{ code: "zz-test" }] },
         subject: { reference: "Patient/zz-mrn-123" },
       },
     },
@@ -309,7 +311,7 @@ const input = JSON.stringify({
   resourceType: "Observation",
   status: "final",
   _status: { id: "zz-free-text" },
-  code: { id: "zz-free-text", text: "ZZ test" },
+  code: { id: "zz-free-text", coding: [{ code: "zz-test" }] },
 });
 
 const { json, manifest } = deidentifyFhirJson(input);
@@ -340,8 +342,12 @@ manifest.map((entry) => entry.locus); // => ["Observation._status.id", "Observat
   `ifMatch` loses the version check that guarded it.
 - A **`display` that is not on a `Coding`** is a Reference person-label and is **blocked**, including a
   display-only (`{ display }`) or type+display reference that names no `reference`/`identifier` target. A
-  Coding is identified positively (a `code`/`system` sibling), so `Coding.display` (a coded term) is
-  retained; every other `display` fails closed.
+  Coding is identified positively (a `code`/`system` sibling); every other `display` fails closed.
+- Every **`Coding.display` and `CodeableConcept.text`**, wherever R4 types one, is display text beside a
+  code: **removed** with a `DEID_DISPLAY_TEXT_REMOVED` row, the `system` and `code` kept, unless you set
+  `keepDisplayText` under a policy not named `safe-harbor`. A `display` beside a `code` in a structure R4
+  does not type as a `Coding` (a `CodeSystem.concept`, a `ValueSet.expansion.contains`) is a term of the
+  terminology resource itself and is kept. The output is checked, and one left behind refuses the run.
 - Every **extension value** is dropped: a complex `valueAddress` / `valueHumanName` / `valueIdentifier`,
   a `modifierExtension`, a deeply nested extension, and a primitive-level `_`-sibling extension alike,
   the one on a `state` or `country` an `Address` keeps included. So is every key R4 does not define on
@@ -594,8 +600,9 @@ out.extension; // => [{ url: "http://hl7.org/fhir/StructureDefinition/patient-an
 **What it keeps, exactly.** On a `Patient` (alone, in a `Bundle` entry, or contained), the first
 extension in its own `extension` list whose `url` is exactly the `patient-animal` URL: the
 `valueCodeableConcept` of the first `species`, `breed` and `genderStatus` sub-extension in it, as
-codes. Each `Coding` keeps its `system`, `version`, `code`, a `userSelected` that is a boolean and,
-beside a `code` or `system`, its `display`. `FHIR_PATIENT_ANIMAL_URL` exports the URL.
+codes. Each `Coding` keeps its `system`, `version`, `code` and a `userSelected` that is a boolean. Its
+`display` beside a `code` or `system` is display text, removed unless you set `keepDisplayText`.
+`FHIR_PATIENT_ANIMAL_URL` exports the URL.
 
 **What stays blocked.** Everything else, as without the option:
 
@@ -611,7 +618,7 @@ beside a `code` or `system`, its `display`. `FHIR_PATIENT_ANIMAL_URL` exports th
   `patient-animal` extension, and the extension anywhere but a `Patient`'s own `extension` list;
 - every other extension.
 
-**How it is recorded.** A kept code gets no manifest row. Like a clinical code, it is counted in
+**How it is recorded.** A kept code gets no manifest row; its removed display gets one. Like a clinical code, it is counted in
 `unexaminedResiduals`, because the pass keeps it by its position and does not read it. A code system
 is the sender's choice, so a code that is really a name passes through: keep the option off unless
 the codes come from a terminology you trust, such as SNOMED CT.
@@ -626,7 +633,7 @@ The option is off by default, so a call without it returns exactly what it retur
   lot and distinct identifier, its `identifier` value and its UDI carrier are gone too, under Safe
   Harbor and the Limited Data Set, on a `Device` alone, contained, or in a `Bundle` entry.
 - **No over-scrub.** Clinical resources (observation and medication codes, values, units, result
-  statuses, reference ranges, coded displays) are retained, and reference **wiring**
+  statuses, reference ranges) are retained, their display text removed, and reference **wiring**
   (`Reference.reference` pointers) is preserved with the ids in it replaced, so intra-document linkage
   survives under a policy that withholds, pseudonymizes or hashes the medical record number category.
 

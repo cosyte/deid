@@ -54,7 +54,8 @@
         "edit: Hl7EditKind",
         "field: number",
         "rep: number",
-        "segIndex: number"
+        "segIndex: number",
+        "subcomponent?: number | undefined"
       ]
     },
     {
@@ -97,6 +98,7 @@
       "members": [
         "\"address-part\"",
         "\"address-zip\"",
+        "\"coded-text\"",
         "\"date-component\"",
         "\"date-field\"",
         "\"id-number\"",

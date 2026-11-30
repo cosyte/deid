@@ -94,8 +94,8 @@ segment tree. Carries no value.
 
 > `readonly` `optional` **component?**: `number`
 
-1-based component number, for a `date-component` or an `address-part` edit. Absent for every
-other edit.
+1-based component number, for a `date-component`, an `address-part` or a `coded-text` edit.
+Absent for every other edit.
 
 ##### edit
 
@@ -120,6 +120,12 @@ How to write the transformed value back.
 > `readonly` **segIndex**: `number`
 
 Absolute index of the segment in `Hl7Message.rawSegments`.
+
+##### subcomponent?
+
+> `readonly` `optional` **subcomponent?**: `number`
+
+1-based subcomponent number, for a `coded-text` edit inside a component. Absent otherwise.
 
 ***
 
@@ -443,7 +449,7 @@ const dt: Hl7DateDatatype = "TS";
 
 ### Hl7EditKind
 
-> **Hl7EditKind** = `"whole-field"` \| `"id-number"` \| `"address-zip"` \| `"address-part"` \| `"date-field"` \| `"date-component"` \| `"none"`
+> **Hl7EditKind** = `"whole-field"` \| `"id-number"` \| `"address-zip"` \| `"address-part"` \| `"date-field"` \| `"date-component"` \| `"coded-text"` \| `"none"`
 
 How the applier writes a transformed locus back onto the cloned raw tree. `none` writes **nothing**:
 it is the coordinate of a locus the profile's retention set kept, which must stay byte-identical
@@ -452,6 +458,10 @@ it is the coordinate of a locus the profile's retention set kept, which must sta
 `date-field` and `date-component` are the two units a date locus can have: the first rewrites **one
 repetition** of a field to the reduced date alone, the second rewrites **one component** of one
 repetition and leaves every sibling component at its own ordinal.
+
+`coded-text` empties the display text of a coded element at its own unit: a text component of a
+`CE` or `CWE` field (component only), or a text subcomponent of a `CE` or `CWE` component of a
+composite field (component and subcomponent). A kept one is not written.
 
 `address-part` is the §164.514(e)(2)(ii) unit: it **reduces the address repetition to the five XAD
 slots the named parts occupy, all empty**, before writing its own component, so the street, the
@@ -822,7 +832,10 @@ The de-identified message and the value-free manifest.
 
 DeidError `DEID_NO_KEY` when a keyed transform is required for a category present in
   the message but no key context was supplied; `DEID_FORMAT_UNSUPPORTED` when the message carries
-  more than one `MSH` segment (several messages read as one), refused before anything is extracted.
+  more than one `MSH` segment (several messages read as one), refused before anything is extracted;
+  `DEID_POLICY_INVALID` when `keepDisplayText` is set under a policy named `safe-harbor`;
+  `DEID_OUTPUT_INVALID` when the written message still holds the text of a coded element (`CE`,
+  `CWE`) the pass keeps and `keepDisplayText` is not set.
 
 #### Example
 
@@ -870,7 +883,7 @@ The de-identified wire on `hl7`, the transformed message and the value-free mani
 #### Throws
 
 DeidError `DEID_OUTPUT_INVALID` when the transformed message does not round-trip
-  through its parser; `DEID_NO_KEY` when a keyed transform is required but no key context was
+  through its parser, or still holds the text of a coded element; `DEID_NO_KEY` when a keyed transform is required but no key context was
   supplied; `DEID_FORMAT_UNSUPPORTED` when the text holds more than one `MSH` segment;
   `DEID_INPUT_UNPARSEABLE` when `parseHL7` refuses the text. Its `Hl7ParseError` is never passed
   on, since its `snippet` holds the first characters of the message: the parser's code is on

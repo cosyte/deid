@@ -154,6 +154,32 @@ function applyDateComponent(
 }
 
 /**
+ * Apply a **coded-text** edit: empty the display text of a coded element at its own unit, and only
+ * when the engine removed it (a kept one is written as it arrived). A text component of a `CE` or
+ * `CWE` field becomes one empty component, every subcomponent and its escape overlay with it; a text
+ * subcomponent of a coded component becomes empty, its escape overlay with it, so the original bytes
+ * can never be written back. Every sibling keeps its bytes and its ordinal.
+ */
+function applyCodedText(field: MutField, coord: Hl7Coord, t: TransformedLocus): void {
+  if (t.disposition === "retained") return;
+  const repetition = field.repetitions[coord.rep];
+  // Stryker disable next-line ConditionalExpression: the extractor gives every coded-text coordinate a component, and one with none indexes no slot the writer reads
+  if (repetition === undefined || coord.component === undefined) return;
+  const index = coord.component - 1;
+  const component = repetition.components[index];
+  if (component === undefined) return;
+  if (coord.subcomponent === undefined) {
+    repetition.components[index] = emptyComponent();
+    return;
+  }
+  // A subcomponent past the end holds nothing to empty; writing one there adds an empty slot, which
+  // the writer drops.
+  const sub = coord.subcomponent - 1;
+  component.subcomponents[sub] = "";
+  if (component.rawSubcomponents !== undefined) component.rawSubcomponents[sub] = undefined;
+}
+
+/**
  * The five XAD slots a §164.514(e)(2)(ii) address can occupy after the reduction, all empty. Street
  * (1), other designation (2), country (6), address type (7), other geographic designation (8), county
  * or parish (9), census tract (10) and every later component are **gone**: the array is rebuilt at
@@ -272,6 +298,9 @@ export function applyHl7(
         break;
       case "date-component":
         applyDateComponent(field, coord.rep, coord.component, t);
+        break;
+      case "coded-text":
+        applyCodedText(field, coord, t);
         break;
       case "none":
         // A locus the profile's retention set kept: byte-identical is the whole point, so nothing is

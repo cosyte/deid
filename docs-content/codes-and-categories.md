@@ -72,6 +72,8 @@ residual, never the value acted on.
 | `DEID_POSITION_UNEXAMINED`        | a value-bearing position inside a structure the pass handed through that no locus rule names; a measurement, not an allegation                                                                                                                                                 |
 | `DEID_EMBEDDED_CONTENT_RETAINED`  | embedded content the pass does not read (a FHIR `Attachment.data`, say) was kept, unread, because you named its kind in `keepEmbeddedContent`; category (R), no value                                                                                                          |
 | `DEID_IDENTIFIER_SUBSTITUTED`     | an identifier other positions point at (a FHIR resource id, the id in a `fullUrl` or a reference) was removed and a per-call sequence number written in its place, the same one for the same identifier throughout the call; not derived from the value, not a keyed surrogate |
+| `DEID_DISPLAY_TEXT_REMOVED`       | display text beside a code (a FHIR `Coding.display` or `CodeableConcept.text`, an HL7 v2 coded element's text component, a C-CDA `displayName` or `<originalText>` text) was removed and the code kept; category (R), no value                                                 |
+| `DEID_DISPLAY_TEXT_RETAINED`      | that display text was kept because you set `keepDisplayText` under a policy not named `safe-harbor`; category (R), no value                                                                                                                                                    |
 
 ## Transforms
 

@@ -181,7 +181,13 @@ describe("AC-1 / AC-2 / AC-2b: safe-harbor generalizes and records every retaine
     // types it NM, so it is out of the class and survives byte-identical.
     const { document, manifest } = run();
     expect(document.get("OBX[5].5")).toBe("20241231");
-    expect(manifest.some((m) => m.locus.startsWith("OBX[5]"))).toBe(false);
+    expect(
+      manifest.some(
+        (m) =>
+          m.locus.startsWith("OBX[5]") &&
+          m.code !== DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_REMOVED,
+      ),
+    ).toBe(false);
   });
 });
 
@@ -399,16 +405,22 @@ describe("AC-6 / AC-14: the over-scrub guard survives, component-wise", () => {
       parseHL7(loadFixture("orm-o01-retained-dates")),
       profileOptions(SAFE_HARBOR_PROFILE, ctx),
     );
-    expect(manifest.some((m) => m.locus.startsWith("OBX[4]"))).toBe(false);
+    expect(
+      manifest.some(
+        (m) =>
+          m.locus.startsWith("OBX[4]") &&
+          m.code !== DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_REMOVED,
+      ),
+    ).toBe(false);
   });
 
   it("a retained segment carrying no date is emitted byte-identical and recorded nowhere", () => {
-    const wire = [MSH, "AL1|1|DA|Z001^Penicillin^L|SV|Rash"].join("\r");
+    const wire = [MSH, "AL1|1|DA|Z001^^L|SV|Rash"].join("\r");
     const { document, manifest } = deidentifyHl7(
       parseHL7(wire),
       profileOptions(SAFE_HARBOR_PROFILE, ctx),
     );
-    expect(document.toString()).toContain("AL1|1|DA|Z001^Penicillin^L|SV|Rash");
+    expect(document.toString()).toContain("AL1|1|DA|Z001^^L|SV|Rash");
     expect(manifest.some((m) => m.locus.startsWith("AL1"))).toBe(false);
   });
 
@@ -446,7 +458,7 @@ describe("AC-11: an empty or absent date locus is unchanged and unrecorded", () 
   });
 
   it("an empty date COMPONENT beside a populated one is unchanged and unrecorded", () => {
-    const spm = "SPM|1|||BLD^Blood^HL70487|||||||||||||^20240315103000";
+    const spm = "SPM|1|||BLD^^HL70487|||||||||||||^20240315103000";
     const { document, manifest } = deidentifyHl7(
       parseHL7([MSH, spm].join("\r")),
       profileOptions(SAFE_HARBOR_PROFILE, ctx),

@@ -103,6 +103,14 @@ export interface GenericLocus {
    */
   readonly embeddedContentKept?: boolean;
   /**
+   * `true` at a locus that holds **display text beside a code**: a FHIR `Coding.display` or
+   * `CodeableConcept.text`, an HL7 v2 coded element's text component, a C-CDA `<originalText>` text or
+   * `displayName`. The engine removes it and records `DEID_DISPLAY_TEXT_REMOVED`, whatever the policy
+   * assigns its category, unless the options set `keepDisplayText`: then it is kept as it arrived and
+   * recorded `DEID_DISPLAY_TEXT_RETAINED`. Either way the row carries no value.
+   */
+  readonly displayText?: boolean;
+  /**
    * `true` when this `date` locus is a **date of birth**. §164.514(b)(2)(i)(C) lets a date keep its
    * year, except a year indicative of an age over 89. So when the configured transform generalizes
    * the date to its year and that year is **90 or more years before the year of the call**, the year
@@ -168,6 +176,18 @@ export interface GenericLocus {
   /** The value at the locus. Consumed by the engine, never copied into the manifest. */
   readonly value: string;
 }
+
+/**
+ * The shape of every display-text locus an adapter emits: no value is handed on, since the engine
+ * removes or keeps the text without reading it, and the kind is the catch-all.
+ *
+ * @internal
+ */
+export const DISPLAY_TEXT_LOCUS = Object.freeze({
+  kind: "unknown",
+  displayText: true,
+  value: "",
+} as const);
 
 /**
  * The format-agnostic input model: a flat list of located candidate values. A per-format adapter

@@ -106,12 +106,35 @@ manifest.some((entry) => entry.locus.startsWith("PID-3") && entry.reidentificati
 | **OBX-12, OBX-14, OBX-19**                                                                                                                                               | the OBX segment's OWN reference-range, observation and analysis timestamps, whatever OBX-2 types the value at OBX-5                                                                             | same as the row above. The segment is handed through by the OBX-2 branch rather than by the retain-list, and a date position inside it is treated no differently for that                                                                                                                                                                 |
 | **OBX-5 typed as a date by OBX-2** (`DT`, `DTM`, `TS`, `DR`)                                                                                                             | the observation value the message itself types as a date                                                                                                                                        | same as the row above: acted on and recorded, per repetition, and per range component for a `DR`. When OBX-3 codes it as a birth date (LOINC `21112-8`), a year that shows an age over 89 is **removed**                                                                                                                                  |
 | **OBX-5 typed `NM` and coded as an age by OBX-3**                                                                                                                        | an age held as a number (OBX-3 `30525-0^Age^LN`, among others), its unit read from OBX-6                                                                                                        | over 89 **removed** (OBX-5 emptied, OBX-6 kept); 89 or under kept exactly as written; recorded either way (see [the limitations page](./limitations.md#ages-over-89))                                                                                                                                                                     |
+| **The text of every coded element the pass keeps** (`CE`, `CWE`, `CNE`, `CF`: components 2, 5, 9 and 11; `NTE-4`; OBX-5 when OBX-2 types it as one of the four)          | display text beside a code: the text, alternate text, original text and second alternate text                                                                                                   | **removed**, codes and coding systems kept, recorded `DEID_DISPLAY_TEXT_REMOVED`; kept only with `keepDisplayText` under a policy not named `safe-harbor`                                                                                                                                                                                 |
 | Retained clinical/administrative segments (an explicit allow-list: OBR, ORC, AL1, DG1, PV1, RX\*, …)                                                                     | every field except the rows above                                                                                                                                                               | **retained untouched** (the over-scrub guard)                                                                                                                                                                                                                                                                                             |
 
 A recognized segment is retained **only** if it is on the explicit retain-list; anything else fails
 closed. OBX-5 is retained only when OBX-2 positively types it as a structured clinical value (numeric,
 coded, or a time of day): narrative (`TX`/`FT`), ambiguous String (`ST`), and any empty/unknown OBX-2
 block, and a **date/time** value type makes OBX-5 a date the pass acts on rather than a value it keeps.
+
+### The text beside a code
+
+A coded element (`CE`, `CWE`, `CNE` or `CF`) carries text beside its codes: text (component 2),
+alternate text (5), original text (9) and, in later versions of the standard, second alternate text
+(11). That text is typed by a person or copied from a local code list, so the pass removes each
+non-empty one wherever it keeps the coded element, whatever version `MSH-12` names (a `CE` is read
+the same way, since a sender can write the later form), and keeps the identifiers, the coding systems
+and the versions. It reaches a coded field (`OBR-4`, `OBX-3`, `OBX-6`, `PID-10`), a coded component
+of a composite field (the specimen source at `OBR-15.1`, whose text is at subcomponent 2), every
+repetition, the comment type at `NTE-4`, and `OBX-5` when `OBX-2` types it as one of the four. Each removal is a row at its own position
+(`OBR-4[0].2`, `OBR-15[0].1.2`) that carries no value. After the message is written, the pass reads it
+back and refuses the run (`DEID_OUTPUT_INVALID`) if any such text is left, by a wider rule than
+the removal's: every coded position of the table, the fields the locus map acts on included. `keepDisplayText` keeps
+the text under a policy not named `safe-harbor` (see
+[Free text](./guides-freetext.md#display-text-beside-a-code)).
+
+The positions come from the HL7 v2.5.1 segment and datatype definitions of hl7apy (MIT licence),
+committed as a table, as the date positions are: an HL7 v2 message does not say which of its fields
+is coded. A field the locus map acts on whole, and a repetition another rule rewrites whole, are left
+to that rule; a repetition a retention class keeps loses its coded text like any other. What the table does not
+reach is in [Limitations](./limitations.md#hl7-v2-coded-text).
 
 ### How a date position is decided, and at which version
 
@@ -163,7 +186,8 @@ date is empty but which holds a value in a later component or subcomponent is bl
 - **No over-scrub.** Structured clinical OBX values, units, LOINC/coded observation identifiers,
   reference ranges, result statuses, times of day (`TM`), and every component of a composite that is not
   itself a date are retained byte-identical: the de-identifier never degenerates into a
-  blanket-blanking "safe but useless" scrubber. The narrowings of that check are stated rather than
+  blanket-blanking "safe but useless" scrubber, except for the display text beside a code, which is
+  removed and its code kept. The other narrowings of that check are stated rather than
   implied, and there are two, both of them dates: an OBX-5 whose OBX-2 types it as a **date** is a date,
   and is acted on and recorded like any other, so a structured OBX value is retained byte-identical
   **except** for that date-typed subset; and the OBX segment's own date/time fields (OBX-12, OBX-14,

@@ -89,6 +89,11 @@ Free text is blocked, not retained. A `note` (`Annotation` text, author and time
 `DEID_FREETEXT_BLOCKED` unless a consumer-supplied redactor returns its own text for them. The
 rendered narrative `text.div` is blocked at any depth, with no redactor. A coded or typed result
 (`valueQuantity`, `valueCodeableConcept`, `valueDateTime`) is kept (the over-scrub guard).
+*Display text beside a code is removed.** Every `Coding.display` and `CodeableConcept.text`,
+wherever R4 types one, is removed with a `DEID_DISPLAY_TEXT_REMOVED` row that carries no value, and
+the code beside it is kept: such text is typed by a person or copied from a local code list. With
+`keepDisplayText`, under a policy not named `safe-harbor`, each one is kept and recorded
+`DEID_DISPLAY_TEXT_RETAINED`. One left in the output refuses the run with `DEID_OUTPUT_INVALID`.
 Five surfaces the datatype sweep deliberately does **not** reach. Three because no datatype types a
 person at the position: a **`ContactPoint` outside a person resource** (widening to telecom would put
 a payer's own switchboard number in scope, which the sibling adapters keep); an **organisation's own
@@ -129,7 +134,8 @@ remove each with a row that carries no value, and keeping embedded content does 
 **Animal patients, opt-in.** With `keepPatientAnimal: true` a `Patient`'s `patient-animal`
 extension keeps the coded `valueCodeableConcept` of its `species`, `breed` and `genderStatus`
 sub-extensions. Only that exact URL and those three parts: a look-alike URL, another sub-extension,
-a `valueString` and the concept's free `text` are blocked as every extension value is. Off by default.
+a `valueString` and the concept's free `text` are blocked as every extension value is, and each
+coding's `display` is display text, removed unless `keepDisplayText` is set. Off by default.
 
 ## Interfaces
 
@@ -207,6 +213,25 @@ The context carrying the consumer's key, required only when the policy uses a ke
 ###### Inherited from
 
 [`DeidOptions`](../deid.md#deidoptions).[`context`](../deid.md#context)
+
+##### keepDisplayText?
+
+> `readonly` `optional` **keepDisplayText?**: `boolean`
+
+Keep the **display text beside a code** as it arrived: a FHIR `Coding.display` and
+`CodeableConcept.text`, the text components of an HL7 v2 coded element, and a C-CDA
+`<originalText>` text and `displayName`. By default each one is removed, the code beside it is
+kept, and the manifest records `DEID_DISPLAY_TEXT_REMOVED` at its position. With this set, each is
+kept and recorded `DEID_DISPLAY_TEXT_RETAINED`, so the manifest shows every keep. Such text is
+typed by a person or copied from a local code list and can carry a name, a date or a place, so set
+it only for documents whose display text you know carries none.
+
+A policy named `safe-harbor` (the default) refuses it with `DEID_POLICY_INVALID`: name the policy
+distinctly. It does not apply to DICOM, where Code Meaning and Long Code Value are always removed.
+
+###### Inherited from
+
+[`DeidOptions`](../deid.md#deidoptions).[`keepDisplayText`](../deid.md#keepdisplaytext)
 
 ##### keepEmbeddedContent?
 
@@ -380,6 +405,17 @@ const options: FhirExtractOptions = { keepPatientAnimal: true };
 
 #### Properties
 
+##### keepDisplayText?
+
+> `readonly` `optional` **keepDisplayText?**: `boolean`
+
+Keep the display text beside a code: every `Coding.display` and `CodeableConcept.text`, wherever
+R4 types one (contained resources and Bundle entries included), and the `display` of a coding an
+animal patient's kept concept carries. By default each one is removed with a row coded
+`DEID_DISPLAY_TEXT_REMOVED` and the code beside it is kept. With this set, each is kept as it
+arrived and recorded at its locus as `DEID_DISPLAY_TEXT_RETAINED`. Pass the same value the engine
+gets as `keepDisplayText`.
+
 ##### keepEmbeddedContent?
 
 > `readonly` `optional` **keepEmbeddedContent?**: readonly [`FhirEmbeddedContentKind`](#fhirembeddedcontentkind)[]
@@ -399,7 +435,8 @@ caller asks.
 Keep the species, breed and gender status of an animal patient. On a `Patient`, the first
 extension whose `url` is exactly [FHIR\_PATIENT\_ANIMAL\_URL](#fhir_patient_animal_url) keeps the `valueCodeableConcept`
 of its first `species`, `breed` and `genderStatus` sub-extension, as codes only: each `Coding`'s
-`system`, `version`, `code`, `userSelected` (a boolean only) and `display`. Everything else in it
+`system`, `version`, `code` and `userSelected` (a boolean only). Its `display` is decided as every
+`Coding.display` is ([keepDisplayText](#keepdisplaytext-1)). Everything else in it
 is blocked as before: the concept's `text`, any other `value[x]` (a `valueString` among them), any
 other sub-extension, any nested extension, and any key R4 does not define there. Every other extension stays blocked. Off by default, so
 the output is unchanged unless a caller asks.
@@ -843,7 +880,9 @@ The de-identified resource and the value-free manifest.
 #### Throws
 
 ["@cosyte/deid".DeidError](../deid.md#deiderror) `DEID_NO_KEY` when a keyed transform is required for a
-  category present in the resource but no key context was supplied.
+  category present in the resource but no key context was supplied; `DEID_POLICY_INVALID` when
+  `keepDisplayText` is set under a policy named `safe-harbor`; `DEID_OUTPUT_INVALID` when a
+  `Coding.display` or `CodeableConcept.text` is left in the output and `keepDisplayText` is not set.
 
 #### Example
 

@@ -460,7 +460,10 @@ describe("stripCodeMeaning", () => {
     expect(dataset.get("00100010")).toBe(input.get("00100010"));
     expect(dataset.get("00082218")?.items?.[0]).toBe(input.get("00082218")?.items?.[0]);
     expect(dataset.get("00082218")?.items?.[1]).not.toBe(input.get("00082218")?.items?.[1]);
-    expect(stripped).toEqual([[{ tag: "00081032", index: 0 }], [{ tag: "00082218", index: 1 }]]);
+    expect(stripped).toEqual([
+      { tag: "00080104", keyword: "Code Meaning", path: [{ tag: "00081032", index: 0 }] },
+      { tag: "00080104", keyword: "Code Meaning", path: [{ tag: "00082218", index: 1 }] },
+    ]);
   });
 
   it("keeps the element's own fields on the copy", () => {
@@ -499,12 +502,16 @@ describe("recordCodeMeaningRemovals", () => {
   it("writes each row in the peer's shape, with no context path at the top level", () => {
     const output = stripCodeMeaning(codedDataset()).dataset;
     const { report: out, recorded } = recordCodeMeaningRemovals(output, report, [
-      [],
-      [{ tag: "00081032", index: 0 }],
-      [
-        { tag: "00082218", index: 0 },
-        { tag: "00082220", index: 0 },
-      ],
+      { tag: "00080104", keyword: "Code Meaning", path: [] },
+      { tag: "00080104", keyword: "Code Meaning", path: [{ tag: "00081032", index: 0 }] },
+      {
+        tag: "00080104",
+        keyword: "Code Meaning",
+        path: [
+          { tag: "00082218", index: 0 },
+          { tag: "00082220", index: 0 },
+        ],
+      },
     ]);
     expect(recorded).toBe(true);
     expect(out.attributes).toEqual([
@@ -530,12 +537,16 @@ describe("recordCodeMeaningRemovals", () => {
   it("writes no row for an item the output does not hold, at any step of its path", () => {
     const output = stripCodeMeaning(codedDataset()).dataset;
     const { report: out, recorded } = recordCodeMeaningRemovals(output, report, [
-      [{ tag: "00081032", index: 1 }],
-      [
-        { tag: "00091001", index: 0 },
-        { tag: "00081032", index: 0 },
-      ],
-      [{ tag: "00081030", index: 0 }],
+      { tag: "00080104", keyword: "Code Meaning", path: [{ tag: "00081032", index: 1 }] },
+      {
+        tag: "00080104",
+        keyword: "Code Meaning",
+        path: [
+          { tag: "00091001", index: 0 },
+          { tag: "00081032", index: 0 },
+        ],
+      },
+      { tag: "00080104", keyword: "Code Meaning", path: [{ tag: "00081030", index: 0 }] },
     ]);
     expect(recorded).toBe(false);
     expect(out).toBe(report);
@@ -548,9 +559,9 @@ describe("the refusal", () => {
       assertNoCodeMeaning(codedDataset());
     });
     expect((err as DeidError).message).toBe(
-      "a Code Meaning (0008,0104) was found in this run's output after the pass removed every one " +
-        "it kept; no de-identified dataset or bytes are returned for output that still holds that " +
-        "free text",
+      "a Code Meaning (0008,0104) or Long Code Value (0008,0119) was found in this run's output " +
+        "after the pass removed every one it kept; no de-identified dataset or bytes are returned " +
+        "for output that still holds that free text",
     );
   });
 });

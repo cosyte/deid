@@ -169,11 +169,14 @@ describe("deidentifyHl7, the over-scrub test (clinical values survive byte-ident
       "OBX[1].6",
       "OBX[1].3.1",
       "OBX[2].3.1", // CWE ABO group code
-      "OBX[2].5.2", // CWE ABO group text
+      "OBX[2].5.1", // CWE ABO group code
     ];
     for (const path of clinical) {
       expect(document.get(path)).toBe(original.get(path));
     }
+    // The display text beside a code is removed, and the code kept (`coded-text.test.ts`).
+    expect(original.get("OBX[2].5.2")).toBe("O positive");
+    expect(document.get("OBX[2].5.2") ?? "").toBe("");
     // The structured clinical OBX-5 values (NM sodium/potassium, CWE ABO group) are NOT acted on.
     const { manifest } = deidentifyHl7(original, { context: ctx });
     const clinicalLoci = manifest.filter((m) =>

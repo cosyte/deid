@@ -52,7 +52,7 @@ const NUMBER_WHERE_STRING: readonly (readonly [string, unknown, string])[] = [
     {
       resourceType: "Observation",
       status: "final",
-      component: [{ code: { text: "a" }, valueString: NUMBER }],
+      component: [{ code: { coding: [{ code: "a" }] }, valueString: NUMBER }],
     },
     "Observation.component[0].valueString",
   ],
@@ -106,7 +106,7 @@ const STRING_WHERE_SCALAR: readonly (readonly [string, unknown, string])[] = [
     {
       resourceType: "Observation",
       status: "final",
-      component: [{ code: { text: "a" }, valueBoolean: TEXT }],
+      component: [{ code: { coding: [{ code: "a" }] }, valueBoolean: TEXT }],
     },
     "Observation.component[0].valueBoolean",
   ],
@@ -115,7 +115,7 @@ const STRING_WHERE_SCALAR: readonly (readonly [string, unknown, string])[] = [
     {
       resourceType: "Observation",
       status: "final",
-      component: [{ code: { text: "a" }, valueInteger: TEXT }],
+      component: [{ code: { coding: [{ code: "a" }] }, valueInteger: TEXT }],
     },
     "Observation.component[0].valueInteger",
   ],
@@ -231,9 +231,9 @@ describe("a primitive of a JSON type R4 does not define at its position is block
       code: { coding: [{ system: "http://loinc.org", code: "2951-2", userSelected: true }] },
       valueQuantity: { value: 1.5, unit: "mg" },
       component: [
-        { code: { text: "a" }, valueBoolean: false },
-        { code: { text: "b" }, valueInteger: 3 },
-        { code: { text: "c" }, valueRange: { low: { value: 0 } } },
+        { code: { coding: [{ code: "a" }] }, valueBoolean: false },
+        { code: { coding: [{ code: "b" }] }, valueInteger: 3 },
+        { code: { coding: [{ code: "c" }] }, valueRange: { low: { value: 0 } } },
       ],
     };
     for (const profile of PROFILES) {

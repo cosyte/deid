@@ -20,7 +20,7 @@ import { childElements } from "@cosyte/ccda";
 
 import type { TransformedLocus } from "../locus.js";
 import { CCDA_KEPT_ADDRESS_PARTS } from "./locus-map.js";
-import type { CcdaCoord } from "./extract.js";
+import { displayNameAttributes, isReference, type CcdaCoord } from "./extract.js";
 import type { Element, Node } from "@xmldom/xmldom";
 
 /** DOM `Node.TEXT_NODE`. @internal */
@@ -47,6 +47,25 @@ function removeDirectText(el: Element): void {
     if (n !== null && n !== undefined && n.nodeType === TEXT_NODE) doomed.push(n);
   }
   for (const n of doomed) el.removeChild(n);
+}
+
+/**
+ * Remove every child node of an `<originalText>` but its `<reference>` into the narrative: its text,
+ * CDATA sections, comments, processing instructions and any other child element with all it holds.
+ * A `<reference>` keeps its attributes and loses anything written inside it.
+ */
+function removeOriginalText(el: Element): void {
+  const children: Node[] = [];
+  for (let n = el.firstChild; n !== null; n = n.nextSibling) children.push(n);
+  for (const n of children) {
+    if (isReference(n)) removeAllChildren(n as Element);
+    else el.removeChild(n);
+  }
+}
+
+/** Remove every `displayName` attribute of an element, in any namespace (`@sdtc:displayName`). */
+function removeDisplayNames(el: Element): void {
+  for (const attribute of displayNameAttributes(el)) el.removeAttributeNode(attribute);
 }
 
 /**
@@ -179,6 +198,13 @@ export function applyCcda(
       case "block-text":
         // Strip stray direct text on a recognized coded element; its coded attributes are retained.
         removeDirectText(node);
+        break;
+      case "display-name":
+        // Display text beside a code: removed, unless the caller kept it on purpose.
+        if (t.disposition !== "retained") removeDisplayNames(node);
+        break;
+      case "original-text":
+        if (t.disposition !== "retained") removeOriginalText(node);
         break;
     }
   }

@@ -569,7 +569,7 @@ describe("pinned: keeps the property reaches that this change does not close", (
     expect(out).toContain("ZQLKAPGN03X");
   });
 
-  it("C-CDA: a header coded element's code and display name, and an id's root, are kept", () => {
+  it("C-CDA: a header coded element's code and an id's root are kept; its display name is not", () => {
     // The root of an id WITH an extension: the assigning authority, not the identifier.
     const xml = `<?xml version="1.0"?>
 <ClinicalDocument xmlns="urn:hl7-org:v3">
@@ -580,6 +580,8 @@ describe("pinned: keeps the property reaches that this change does not close", (
 </patientRole></recordTarget>
 </ClinicalDocument>`;
     const out = deidentifyCcda(parseCcda(xml), { context: ctx }).document.toString();
-    for (const s of ["ZQLKROOT00X", "ZQLKGNDR01X", "ZQLKDISP02X"]) expect(out).toContain(s);
+    for (const s of ["ZQLKROOT00X", "ZQLKGNDR01X"]) expect(out).toContain(s);
+    // The display name beside a code is display text, removed with a row of its own.
+    expect(out).not.toContain("ZQLKDISP02X");
   });
 });

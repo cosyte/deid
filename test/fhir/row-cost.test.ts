@@ -81,15 +81,16 @@ const DOCUMENTS: readonly {
   readonly rows: number;
   readonly extensionRows: number;
 }[] = [
-  { name: "fixture bundle.json", json: FIX("bundle.json"), rows: 51, extensionRows: 0 },
+  // Each count includes one row per display text beside a code, which the pass removes.
+  { name: "fixture bundle.json", json: FIX("bundle.json"), rows: 55, extensionRows: 0 },
   {
     name: "fixture non-person-loci.json",
     json: FIX("non-person-loci.json"),
-    rows: 28,
+    rows: 30,
     extensionRows: 0,
   },
   { name: "benchmark Patient", json: fhirPatient(3), rows: 9, extensionRows: 0 },
-  { name: "benchmark Bundle of 12 entries", json: fhirBundle(2, 12), rows: 95, extensionRows: 0 },
+  { name: "benchmark Bundle of 12 entries", json: fhirBundle(2, 12), rows: 104, extensionRows: 0 },
   // The data-absent-reason on `_code` is kept, so only the birth time on `_birthDate` gets a row.
   { name: "profiled Patient", json: PROFILED_PATIENT, rows: 4, extensionRows: 1 },
 ];

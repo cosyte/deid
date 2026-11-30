@@ -77,7 +77,7 @@ describe("deidentifyHl7, partial values on the wire", () => {
 
   it("acts on the start of a date range whose end is empty, and emits nothing for the end", () => {
     const out = run(
-      message(segment("OBX", { 1: "1", 2: "DR", 3: "1^x^L", 5: "20200101^" })).replace(
+      message(segment("OBX", { 1: "1", 2: "DR", 3: "1^^L", 5: "20200101^" })).replace(
         "ADT^A01",
         "ORU^R01",
       ),
@@ -88,8 +88,8 @@ describe("deidentifyHl7, partial values on the wire", () => {
 
   it("hands a passed-through escape back byte for byte, not as its decoded text", () => {
     // A hex escape decodes to an ordinary character, so only the parser's raw overlay can re-emit it.
-    const out = run(message(segment("AL1", { 1: "1", 2: "DA", 3: "^PEANUT\\X41\\" })));
-    expect(out.wire).toContain("AL1|1|DA|^PEANUT\\X41\\");
+    const out = run(message(segment("AL1", { 1: "1", 2: "DA", 3: "PEANUT\\X41\\^^L" })));
+    expect(out.wire).toContain("AL1|1|DA|PEANUT\\X41\\^^L");
   });
 
   it("locates an unexamined position in a repeating field by its repetition", () => {

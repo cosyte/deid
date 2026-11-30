@@ -99,6 +99,60 @@ result.document.loci[0]?.value; // => null
 result.manifest[0]?.code === DEID_DISPOSITION_CODES.DEID_FREETEXT_BLOCKED; // => true
 ```
 
+## Display text beside a code
+
+A coded element often carries text beside its code: a FHIR `Coding.display` or `CodeableConcept.text`,
+the text components (2, 5, 9 and 11) of an HL7 v2 `CE`, `CWE`, `CNE` or `CF`, a C-CDA
+`displayName` (in any namespace) or the text an `<originalText>` holds, and a DICOM Code Meaning or Long Code Value. That text is typed by a
+person or copied from a local code list, so it can carry a name, a date or a place, while the code
+beside it carries the clinical meaning. So the pass **removes it and keeps the code**, by default and
+under Safe Harbor, and records each removal at its own position as `DEID_DISPLAY_TEXT_REMOVED`, with no
+value. Each adapter then reads its own output back and refuses the run (`DEID_OUTPUT_INVALID`) if any
+such text is left. A redactor does not see display text: it is removed whole, not redacted.
+
+```ts runnable
+import { DEID_DISPOSITION_CODES } from "@cosyte/deid";
+import { deidentifyFhirJson } from "@cosyte/deid/fhir";
+
+const input = JSON.stringify({
+  resourceType: "Observation",
+  status: "final",
+  code: {
+    coding: [
+      { system: "http://loinc.org", code: "2951-2", display: "Sodium, typed by ZZSYNTHTECH" },
+    ],
+  },
+});
+
+const { json, manifest } = deidentifyFhirJson(input);
+
+JSON.parse(json).code; // => { coding: [{ system: "http://loinc.org", code: "2951-2" }] }
+manifest[0]?.code === DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_REMOVED; // => true
+```
+
+`keepDisplayText: true` keeps the text as it arrived, for documents whose display text you know carries
+nothing identifying. Each kept position is recorded as `DEID_DISPLAY_TEXT_RETAINED`, so the manifest
+shows every keep. A policy named `safe-harbor` (the default) refuses it with `DEID_POLICY_INVALID`, so
+name your policy distinctly. It does not apply to DICOM, where Code Meaning and Long Code Value are
+always removed (see the [DICOM guide](./guides-dicom.md)).
+
+```ts runnable
+import { defineDeidPolicy, DEID_DISPOSITION_CODES } from "@cosyte/deid";
+import { deidentifyFhirJson } from "@cosyte/deid/fhir";
+
+const input = JSON.stringify({
+  resourceType: "Observation",
+  status: "final",
+  code: { coding: [{ system: "http://loinc.org", code: "2951-2", display: "Sodium" }] },
+});
+
+const policy = defineDeidPolicy({ name: "site-reviewed-display-text" });
+const { json, manifest } = deidentifyFhirJson(input, { policy, keepDisplayText: true });
+
+JSON.parse(json).code.coding[0].display; // => "Sodium"
+manifest[0]?.code === DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_RETAINED; // => true
+```
+
 ## The honesty boundary (what the library does not check)
 
 When your redactor returns `{ text }`, the engine trusts it as **consumer-asserted**. It does **not**
@@ -126,5 +180,5 @@ path each locus took, never the value.
 - [`deidentify`](./api/@cosyte/deid.md#deidentify) and
   [`DeidOptions`](./api/@cosyte/deid.md#deidoptions): the `redactor` option
 - [`DEID_DISPOSITION_CODES`](./api/@cosyte/deid.md#deid_disposition_codes)
-- [Codes and categories](./codes-and-categories.md#disposition-codes): `DEID_FREETEXT_BLOCKED` and
-  `DEID_FREETEXT_CONSUMER_REDACTED`
+- [Codes and categories](./codes-and-categories.md#disposition-codes): `DEID_FREETEXT_BLOCKED`,
+  `DEID_FREETEXT_CONSUMER_REDACTED`, `DEID_DISPLAY_TEXT_REMOVED` and `DEID_DISPLAY_TEXT_RETAINED`

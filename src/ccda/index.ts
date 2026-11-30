@@ -61,6 +61,7 @@ import { knownCodes, readOrRefuse, rereadOrRefuse } from "../peer-error.js";
 import { type UnexaminedResidual } from "../residual.js";
 import { applyCcda } from "./apply.js";
 import { extractCcdaLoci } from "./extract.js";
+import { assertNoCcdaDisplayText } from "./display-text.js";
 
 /** Every code a `CcdaParseError` can carry. */
 const CCDA_PARSE_CODES: ReadonlySet<string> = knownCodes(CCDA_FATAL_CODES);
@@ -118,7 +119,10 @@ export interface CcdaDeidResult {
  *   text longer); `DEID_OUTPUT_INVALID` when the
  *   de-identified XML does not pass the parser's default limits, which a document parsed under
  *   those same limits can also fail, since a keyed surrogate (64 characters) can make the output
- *   larger than the input. The parser's own error is never passed on: its code is on `parserCode`.
+ *   larger than the input, or when a `@displayName` or the text of an `<originalText>` is left in
+ *   the output and `keepDisplayText` is not set; `DEID_POLICY_INVALID` when `keepDisplayText` is set
+ *   under a policy named `safe-harbor`. The parser's own error is never passed on: its code is on
+ *   `parserCode`.
  * @example
  * ```ts
  * import { parseCcda } from "@cosyte/ccda";
@@ -191,6 +195,8 @@ function transformCcdaXml(source: string, options: DeidOptions): CcdaTransformed
   const { loci, coords, unexaminedResiduals } = extractCcdaLoci(root);
   const { document, manifest } = deidentify({ loci }, options);
   applyCcda(document.loci, coords);
+  // No display text beside a code may be left, unless the caller kept it on purpose.
+  if (options.keepDisplayText !== true) assertNoCcdaDisplayText(root);
 
   // `@xmldom/xmldom` nodes serialize through `toString()` (verified round-trip); the interface makes
   // that override explicit so the serialize is not read as a base Object stringification.

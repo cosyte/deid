@@ -45,8 +45,13 @@ assert.equal(pid[7], "1985", "PID-7, the date of birth, keeps its year only");
 assert.equal(pid[11], "^^^^902", "PID-11 keeps only a safe three-digit ZIP");
 assert.deepEqual(
   obx.map((fields) => fields[5]),
-  ["140", "4.2", "O^O positive^L", "", ""],
-  "structured clinical results survive; string and narrative results are blocked",
+  ["140", "4.2", "O^^L", "", ""],
+  "structured clinical results survive (a coded one loses its display text); string and narrative results are blocked",
+);
+assert.equal(
+  obx[0]?.[3],
+  "2951-2^^LN",
+  "OBX-3 keeps its code and coding system, not its display text",
 );
 
 // Not one identifier from the input survives anywhere in the output, or in the manifest.

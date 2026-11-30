@@ -62,6 +62,7 @@ import {
   CLINICAL,
   UID,
   latin1Text,
+  pad,
 } from "../_helpers/dicom/fixtures.js";
 import { checkProperty } from "../_helpers/property.js";
 
@@ -120,7 +121,7 @@ function hl7Case(): CorpusCase {
     "OBX[1].6",
     "OBX[1].3.1",
     "OBX[2].3.1",
-    "OBX[2].5.2",
+    "OBX[2].5.1",
   ];
   return {
     name: "hl7",
@@ -379,12 +380,13 @@ function fhirNonPersonCase(): CorpusCase {
       "ZZAUDITHOST",
       "ZZPLANCONTACTNAME",
       "ZZVSCONTACTNAME",
+      // A Coding.display: display text beside a code, removed with the code kept.
+      "ZZORGTYPEDISPLAY",
     ],
     survivors: [
       "ZZORGOWNNAME",
       "ZZPLANOWNNAME",
       "ZZVSOWNNAME",
-      "ZZORGTYPEDISPLAY",
       "ZZLOCNAME",
       "555-000-8881",
       "555-000-8882",
@@ -809,7 +811,8 @@ function hl7MissedCase(): CorpusCase {
       "0000041",
       "0000042",
     ],
-    survivors: ["45.5", "30525-0", "21112-8", "SPO", "a^year^UCUM"],
+    // The unit's code and system survive; its display text is removed.
+    survivors: ["45.5", "30525-0", "21112-8", "SPO", "a^^UCUM"],
   };
 }
 
@@ -857,8 +860,9 @@ function fhirMissedCase(): CorpusCase {
     manifest,
     unexaminedResiduals,
     originalWire: raw,
-    sentinels: [...MISSED_SENTINELS, "42.3601", "71.0589"],
-    survivors: ["45.5", "30525-0", "PTRES", "ZZCONDITIONTEXT", "completed"],
+    // A CodeableConcept.text is display text beside a code, removed like every other.
+    sentinels: [...MISSED_SENTINELS, "42.3601", "71.0589", "ZZCONDITIONTEXT"],
+    survivors: ["45.5", "30525-0", "PTRES", "completed"],
   };
 }
 
@@ -1237,6 +1241,212 @@ function dicomCase(): CorpusCase {
   };
 }
 
+// ── Display text beside a code, every format that carries it ──────────────────────────────────────
+/**
+ * Plainly fake display text planted beside a code, at a field and nested where the format nests: each
+ * must be gone after the pass, and each code beside it must survive.
+ */
+const DISPLAY = {
+  hl7Field: "ZZDISPHL7FIELD",
+  hl7Alt: "ZZDISPHL7ALT",
+  hl7Original: "ZZDISPHL7ORIG",
+  hl7Component: "ZZDISPHL7COMP",
+  hl7Mapped: "ZZDISPHL7RACE",
+  fhirDisplay: "ZZDISPFHIRDISPLAY",
+  fhirText: "ZZDISPFHIRTEXT",
+  fhirContained: "ZZDISPFHIRCONTAINED",
+  fhirEntry: "ZZDISPFHIRENTRY",
+  ccdaHeader: "ZZDISPCCDAHEADER",
+  ccdaBody: "ZZDISPCCDABODY",
+  ccdaOriginal: "ZZDISPCCDAORIG",
+  ccdaCdata: "ZZDISPCCDACDATA",
+  ccdaNested: "ZZDISPCCDANESTED",
+  dicomMeaning: "ZZDISPDICOMMEANING",
+  dicomLong: "ZZDISPDICOMLONG",
+  dicomNested: "ZZDISPDICOMNESTED",
+} as const;
+
+function hl7DisplayCase(): CorpusCase {
+  const ctx = createDeidContext({ key: "hl7-display-corpus-synthetic-key", patientId: "p-hl7-d" });
+  const raw = hl7Wire("oru-r01")
+    .split("\r")
+    .map((line) =>
+      line.startsWith("PID|")
+        ? `${line}${"|".repeat(Math.max(0, 10 - line.split("|").length + 1))}`.replace(
+            /^((?:[^|]*\|){10})[^|]*/,
+            `$1ZZR1^${DISPLAY.hl7Mapped}^ZZLOCAL`,
+          )
+        : line,
+    )
+    .concat([
+      `OBR|2|ZZPLD|ZZFLD|ZZSVCD^${DISPLAY.hl7Field}^ZZLOCAL^ZZSVCA^${DISPLAY.hl7Alt}^ZZALTSYS|||||||||||ZZSPCD&${DISPLAY.hl7Component}&ZZLOCAL`,
+      `OBX|9|CWE|ZZOBSD^^LN||ZZVALD^^ZZLOCAL^^^^^^${DISPLAY.hl7Original}||||||F`,
+    ])
+    .join("\r");
+  const { document, manifest, unexaminedResiduals } = deidentifyHl7(parseHL7(raw), {
+    context: ctx,
+  });
+  return {
+    name: "hl7-display-text",
+    deidWire: document.toString(),
+    manifest,
+    unexaminedResiduals,
+    originalWire: raw,
+    sentinels: [
+      DISPLAY.hl7Field,
+      DISPLAY.hl7Alt,
+      DISPLAY.hl7Original,
+      DISPLAY.hl7Component,
+      DISPLAY.hl7Mapped,
+    ],
+    survivors: ["ZZSVCD", "ZZSVCA", "ZZALTSYS", "ZZSPCD", "ZZVALD", "ZZR1"],
+  };
+}
+
+function fhirDisplayCase(): CorpusCase {
+  const ctx = createDeidContext({
+    key: "fhir-display-corpus-synthetic-key",
+    patientId: "p-fhir-d",
+  });
+  const raw = JSON.stringify({
+    resourceType: "Bundle",
+    type: "collection",
+    entry: [
+      {
+        resource: {
+          resourceType: "Observation",
+          status: "final",
+          contained: [
+            {
+              resourceType: "Condition",
+              id: "zzc1",
+              subject: { reference: "Patient/zzp1" },
+              code: { text: DISPLAY.fhirContained },
+            },
+          ],
+          code: {
+            coding: [
+              { system: "http://example.org/zz", code: "ZZFC1", display: DISPLAY.fhirDisplay },
+            ],
+            text: DISPLAY.fhirText,
+          },
+        },
+      },
+      {
+        resource: {
+          resourceType: "Encounter",
+          status: "finished",
+          class: { system: "http://example.org/zz", code: "ZZFC2", display: DISPLAY.fhirEntry },
+        },
+      },
+    ],
+  });
+  const { document, manifest, unexaminedResiduals } = deidentifyFhir(parseResource(raw).resource, {
+    context: ctx,
+  });
+  return {
+    name: "fhir-display-text",
+    deidWire: serializeResource(document),
+    manifest,
+    unexaminedResiduals,
+    originalWire: raw,
+    sentinels: [DISPLAY.fhirDisplay, DISPLAY.fhirText, DISPLAY.fhirContained, DISPLAY.fhirEntry],
+    survivors: ["ZZFC1", "ZZFC2", "http://example.org/zz"],
+  };
+}
+
+function ccdaDisplayCase(): CorpusCase {
+  const ctx = createDeidContext({
+    key: "ccda-display-corpus-synthetic-key",
+    patientId: "p-ccda-d",
+  });
+  const entry =
+    `<component><section><code code="ZZSEC" codeSystem="2.16.840.1.113883.19.99"/>` +
+    `<entry><observation classCode="OBS" moodCode="EVN">` +
+    `<code code="ZZCCD1" codeSystem="2.16.840.1.113883.19.99" displayName="${DISPLAY.ccdaBody}">` +
+    `<originalText>${DISPLAY.ccdaOriginal}</originalText></code>` +
+    `<value xsi:type="CD" code="ZZCCD2" codeSystem="2.16.840.1.113883.19.99">` +
+    `<originalText><![CDATA[${DISPLAY.ccdaCdata}]]></originalText></value>` +
+    `<entryRelationship typeCode="SUBJ"><observation classCode="OBS" moodCode="EVN">` +
+    `<code code="ZZCCD3" codeSystem="2.16.840.1.113883.19.99" displayName="${DISPLAY.ccdaNested}"/>` +
+    `</observation></entryRelationship></observation></entry></section></component>`;
+  const raw = FIX("ccda", "ccd.xml")
+    .replace(
+      '<administrativeGenderCode code="F" codeSystem="2.16.840.1.113883.5.1"/>',
+      `<administrativeGenderCode code="F" codeSystem="2.16.840.1.113883.5.1" displayName="${DISPLAY.ccdaHeader}"/>`,
+    )
+    .replace("</structuredBody>", `${entry}</structuredBody>`);
+  const { document, manifest, unexaminedResiduals } = deidentifyCcda(parseCcda(raw), {
+    context: ctx,
+  });
+  return {
+    name: "ccda-display-text",
+    deidWire: document.toString(),
+    manifest,
+    unexaminedResiduals,
+    originalWire: raw,
+    sentinels: [
+      DISPLAY.ccdaHeader,
+      DISPLAY.ccdaBody,
+      DISPLAY.ccdaOriginal,
+      DISPLAY.ccdaCdata,
+      DISPLAY.ccdaNested,
+    ],
+    survivors: ['code="ZZCCD1"', 'code="ZZCCD2"', 'code="ZZCCD3"', 'code="F"', "2951-2"],
+  };
+}
+
+function dicomDisplayCase(): CorpusCase {
+  const item = (code: string, extra: { tag: string; vr: string; text: string }[]) => ({
+    elements: [
+      { tag: "00080100", vr: "SH", value: pad(code) },
+      { tag: "00080102", vr: "SH", value: pad("99ZZSYN") },
+      ...extra.map((e) => ({ tag: e.tag, vr: e.vr, value: pad(e.text) })),
+    ],
+  });
+  const build = (): ReturnType<typeof buildPhiDataset> =>
+    buildPhiDataset({
+      extra: [
+        {
+          tag: "00081032", // Procedure Code Sequence
+          items: [
+            item("ZZDPROC", [
+              { tag: "00080104", vr: "LO", text: DISPLAY.dicomMeaning },
+              { tag: "00080119", vr: "UC", text: DISPLAY.dicomLong },
+            ]),
+          ],
+        },
+        {
+          tag: "00082218", // Anatomic Region Sequence, with a modifier one level down
+          items: [
+            {
+              elements: [
+                { tag: "00080100", vr: "SH", value: pad("ZZDANAT") },
+                { tag: "00080102", vr: "SH", value: pad("99ZZSYN") },
+                {
+                  tag: "00082220",
+                  items: [
+                    item("ZZDMOD", [{ tag: "00080104", vr: "LO", text: DISPLAY.dicomNested }]),
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+  const { dataset, manifest, unexaminedResiduals } = deidentifyDicom(build());
+  return {
+    name: "dicom-display-text",
+    deidWire: latin1Text(serializeDicom(dataset, { normalize: true })),
+    manifest,
+    unexaminedResiduals,
+    originalWire: latin1Text(serializeDicom(build(), { normalize: true })),
+    sentinels: [DISPLAY.dicomMeaning, DISPLAY.dicomLong, DISPLAY.dicomNested],
+    survivors: ["ZZDPROC", "ZZDANAT", "ZZDMOD", "99ZZSYN"],
+  };
+}
+
 const CASES: readonly CorpusCase[] = [
   hl7Case(),
   hl7EmployerCase(),
@@ -1264,6 +1474,10 @@ const CASES: readonly CorpusCase[] = [
   fhirDeviceCase(true),
   fhirAssignerCase(false),
   fhirAssignerCase(true),
+  hl7DisplayCase(),
+  fhirDisplayCase(),
+  ccdaDisplayCase(),
+  dicomDisplayCase(),
 ];
 
 /** The one leak sweep every gate uses: deliberately the SAME function the tamper test attacks. */
@@ -1400,14 +1614,9 @@ describe("counted, not removed: a carrier's value reaches the wire and never the
   const CARRIER_JSON = JSON.stringify({
     resourceType: "Observation",
     status: "final",
-    code: { text: "ZZCARRIERCODETEXT" },
+    code: { coding: [{ code: "ZZCARRIERCODE" }] },
   });
-  const CARRIER_SENTINELS = [
-    "ZZCARRIERCDATA",
-    "ZZCARRIERCOMMENT",
-    "ZZCARRIERPI",
-    "ZZCARRIERCODETEXT",
-  ];
+  const CARRIER_SENTINELS = ["ZZCARRIERCDATA", "ZZCARRIERCOMMENT", "ZZCARRIERPI", "ZZCARRIERCODE"];
 
   const ccda = deidentifyCcda(parseCcda(CARRIER_XML), {
     context: createDeidContext({
@@ -1445,7 +1654,7 @@ describe("counted, not removed: a carrier's value reaches the wire and never the
         "component/structuredBody/component/section/entry/observation/zzPiNote/#processing-instruction/zzproc",
       ),
     ).toBe(true);
-    expect(loci.has("Observation.code.text")).toBe(true);
+    expect(loci.has("Observation.code.coding[0].code")).toBe(true);
   });
 
   it("and no value from any of them reaches the inventory, the report or its Markdown", () => {

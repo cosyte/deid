@@ -14,7 +14,7 @@
 import { describe, expect, it } from "vitest";
 import { parseHL7 } from "@cosyte/hl7";
 
-import { createDeidContext } from "../../src/index.js";
+import { createDeidContext, DEID_DISPOSITION_CODES } from "../../src/index.js";
 import { HL7_LOCUS_MAP, deidentifyHl7 } from "../../src/hl7/index.js";
 
 /** Plainly fake values: no registry, owner or code system holds any of them. */
@@ -68,21 +68,26 @@ describe("PID-35 to PID-38 describe the animal, and are kept", () => {
     expect(msg.get("PID.38.2")).toBe("ZZSYNTH COMPANION");
   });
 
-  it("keeps each of them whole in the output wire", () => {
+  it("keeps each code in the output wire, and removes the display text beside it", () => {
     const { hl7 } = pass();
     const out = hl7.split("\r").find((s) => s.startsWith("PID|")) ?? "";
     expect(out.split("|").slice(35, 39)).toEqual([
-      FAKE.species,
-      FAKE.breed,
+      "ZZSPC01^^99ZZSYN",
+      "ZZBRD01^^99ZZSYN",
       FAKE.strain,
-      FAKE.productionClass,
+      "ZZPC01^^99ZZSYN",
     ]);
   });
 
-  it("writes no manifest row for them, because the locus map names none of them", () => {
+  it("writes no manifest row for them but the display text removed, as the map names none", () => {
     const { manifest } = pass();
     for (const field of [35, 36, 37, 38]) {
-      expect(manifest.some((e) => e.locus.startsWith(`PID-${String(field)}`))).toBe(false);
+      const rows = manifest.filter((e) => e.locus.startsWith(`PID-${String(field)}`));
+      expect(rows.map((e) => [e.locus, e.code])).toEqual(
+        field === 37
+          ? []
+          : [[`PID-${String(field)}[0].2`, DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_REMOVED]],
+      );
     }
     const mapped = (HL7_LOCUS_MAP["PID"] ?? []).map((r) => r.field);
     for (const field of [35, 36, 37, 38]) expect(mapped).not.toContain(field);

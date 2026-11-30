@@ -99,16 +99,12 @@ const SENTINELS: readonly string[] = [
 /** Clinical / structural values that must SURVIVE (the over-scrub guard + reference-wiring invariant). */
 const CLINICAL: readonly string[] = [
   "2951-2", // LOINC sodium observation code
-  "Sodium [Moles/volume] in Serum or Plasma", // code display, a coded term, not a person label
   "140", // sodium result value
   "mmol/L", // unit
   "135", // reference-range low
   "145", // reference-range high
   "final", // observation status
   "laboratory", // observation category
-  "Married", // maritalStatus coding display (a Coding.display, never a Reference.display)
-  "English", // communication language display
-  "Doctor of Medicine", // qualification display
   // Reference wiring preserved: the ids are replaced by the call's stand-ins, in the order first met
   // (`pat1` is the second, after the Patient entry's own fullUrl; `prac1` the fourth), and every
   // reference names the resource it named before.
@@ -126,18 +122,32 @@ describe("deidentifyFhir, the leak test (zero surviving sentinels across every r
 });
 
 describe("deidentifyFhir, the over-scrub test (clinical values + wiring survive)", () => {
-  it("retains coded values, units, statuses, coded displays, ZIP prefix, and reference wiring", () => {
+  it("retains coded values, units, statuses, ZIP prefix, and reference wiring", () => {
     const { wire } = deid("bundle");
     expect(CLINICAL.filter((s) => !wire.includes(s))).toEqual([]);
   });
 
-  it("never acts on a clinical Observation code/value/unit locus", () => {
+  it("removes the display text beside each code, and keeps the code", () => {
+    const { wire } = deid("bundle");
+    for (const display of [
+      "Sodium [Moles/volume] in Serum or Plasma",
+      "Married",
+      "English",
+      "Doctor of Medicine",
+    ]) {
+      expect(wire).not.toContain(display);
+    }
+    expect(wire).toContain("2951-2");
+  });
+
+  it("never acts on a clinical Observation code/value/unit locus, bar the display text beside it", () => {
     const { manifest } = deid("bundle");
     const clinicalActs = manifest.filter(
       (m) =>
-        m.locus.includes("valueQuantity") ||
-        m.locus.includes("code") ||
-        m.locus.includes("referenceRange"),
+        (m.locus.includes("valueQuantity") ||
+          m.locus.includes("code") ||
+          m.locus.includes("referenceRange")) &&
+        m.code !== DEID_DISPOSITION_CODES.DEID_DISPLAY_TEXT_REMOVED,
     );
     expect(clinicalActs).toEqual([]);
   });
@@ -285,7 +295,7 @@ describe("deidentifyFhir, fail closed on narrative, extensions, and unknown stru
     expect(wire).not.toContain("555-000-4444");
   });
 
-  it("distinguishes a Coding.display (retained) from a Reference.display (blocked)", () => {
+  it("removes a Coding.display as display text and blocks a Reference.display", () => {
     const json = JSON.stringify({
       resourceType: "Observation",
       status: "final",
@@ -293,7 +303,8 @@ describe("deidentifyFhir, fail closed on narrative, extensions, and unknown stru
       subject: { reference: "Patient/1", display: "ZZDROPREF" },
     });
     const { json: out } = deidentifyFhirJson(json, { context: ctx });
-    expect(out).toContain("ZZKEEPCODE"); // Coding.display survives (over-scrub guard)
+    expect(out).not.toContain("ZZKEEPCODE"); // Coding.display is display text: removed
+    expect(out).toContain('"code":"2951-2"'); // the code beside it survives (over-scrub guard)
     expect(out).not.toContain("ZZDROPREF"); // Reference.display blocked
   });
 
@@ -314,7 +325,8 @@ describe("deidentifyFhir, fail closed on narrative, extensions, and unknown stru
     const { json: out } = deidentifyFhirJson(json, { context: ctx });
     expect(out).not.toContain("ZZDISPLAYONLY"); // display-only reference label blocked
     expect(out).not.toContain("ZZTYPEDISPLAY"); // type+display reference label blocked
-    expect(out).toContain("ZZKEEPFEVER"); // a Coding.display (has code+system) is retained
+    expect(out).not.toContain("ZZKEEPFEVER"); // a Coding.display is display text: removed
+    expect(out).toContain('"code":"386661006"'); // and the code beside it is retained
   });
 
   it("blocks free-text loci: Annotation note (text + author), contentString, and an uncoded valueString", () => {

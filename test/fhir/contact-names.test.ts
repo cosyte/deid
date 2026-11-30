@@ -69,7 +69,7 @@ describe("the HumanName on an Organization's or an InsurancePlan's contact", () 
         const out = run({
           resourceType,
           name: "ZZORGOWNNAME",
-          contact: [{ name: value, purpose: { text: "ADMIN" } }],
+          contact: [{ name: value, purpose: { coding: [{ code: "ADMIN" }] } }],
         });
         expect(out.json).not.toContain("ZZCONTACT");
         expect(out.json).toContain("ZZORGOWNNAME");
@@ -80,7 +80,7 @@ describe("the HumanName on an Organization's or an InsurancePlan's contact", () 
         for (const row of out.manifest) expect(row.disposition).toBe("blocked");
         // Nothing at the contact's name is left to count as unexamined.
         expect(loci(out).filter((l) => l.includes("contact"))).toEqual([
-          `${resourceType}.contact[0].purpose.text`,
+          `${resourceType}.contact[0].purpose.coding[0].code`,
         ]);
         expect(JSON.stringify(out.manifest)).not.toContain("ZZCONTACT");
       });
@@ -318,8 +318,12 @@ describe("the open value[x] arms R4 types as a HumanName, a ContactDetail or a C
       resourceType: "Task",
       status: "draft",
       intent: "order",
-      input: [{ type: { text: "who" }, valueContactDetail: { name: "ZZCONTACTNAME" } }],
-      output: [{ type: { text: "who" }, valueContactDetail: { name: "ZZCONTACTOTHER" } }],
+      input: [
+        { type: { coding: [{ code: "who" }] }, valueContactDetail: { name: "ZZCONTACTNAME" } },
+      ],
+      output: [
+        { type: { coding: [{ code: "who" }] }, valueContactDetail: { name: "ZZCONTACTOTHER" } },
+      ],
     });
     expect(task.json).not.toContain("ZZCONTACT");
     expect(categories(task)).toEqual([

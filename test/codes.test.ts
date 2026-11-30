@@ -63,6 +63,11 @@ describe("code surface stability", () => {
   // `DEID_EMBEDDED_CONTENT_RETAINED` is an ADDITION too: no existing code changed name or meaning. It
   // records embedded content the pass does not read, kept because the caller named its kind, which
   // no existing code described: it is not a residual the pass examined, nor a party out of scope.
+  //
+  // `DEID_DISPLAY_TEXT_REMOVED` and `DEID_DISPLAY_TEXT_RETAINED` are ADDITIONS too: no existing code
+  // changed name or meaning. They record display text beside a code (a FHIR `Coding.display`, an HL7
+  // `CE` text component, a C-CDA `@displayName`) removed by default or kept on the caller's opt-in,
+  // which no existing code described.
   it("disposition codes are stable", () => {
     expect(sortedCodeSet(DEID_DISPOSITION_CODES)).toMatchInlineSnapshot(`
       [
@@ -71,6 +76,8 @@ describe("code surface stability", () => {
         "DEID_CATEGORY_HASHED",
         "DEID_CATEGORY_PSEUDONYMIZED",
         "DEID_CATEGORY_REMOVED",
+        "DEID_DISPLAY_TEXT_REMOVED",
+        "DEID_DISPLAY_TEXT_RETAINED",
         "DEID_EMBEDDED_CONTENT_RETAINED",
         "DEID_FREETEXT_BLOCKED",
         "DEID_FREETEXT_CONSUMER_REDACTED",
