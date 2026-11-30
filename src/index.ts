@@ -36,7 +36,7 @@ export { OUTPUT_LABEL } from "./labels.js";
  * typeof VERSION; // => "string"
  * ```
  */
-export const VERSION: string = "0.2.20";
+export const VERSION: string = "0.2.21";
 
 // ── What a manifest locus prints in place of an identifier the adapter would not echo.
 export { WITHHELD_LOCUS_TOKEN } from "./derived-token.js";

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.21
+
+### Patch Changes
+
+- 9dc5a2a: Every entry point now refuses an `options` argument that is not an object (`null`, a string, a number) with a `DeidError` whose code is `DEID_POLICY_INVALID`, before it reads anything; a `null` used to throw a native `TypeError` and a string or a number was read as no options.
+
+  The entry points are `deidentify`, `deidentifyHl7`, `deidentifyHl7String`, `deidentifyFhir`, `deidentifyFhirJson`, `deidentifyX12`, `deidentifyX12String`, `deidentifyTelecom`, `deidentifyTelecomString`, `deidentifyCcda`, `deidentifyDicom` and `deidentifyDicomBuffer`. The message carries no part of the value.
+
+  What a caller must change: a call that passes `null`, a string or a number as `options` passes an options object instead, or leaves the argument out for the built-in Safe Harbor policy.
+
+- 9dc5a2a: `deidentifyFhir` and `deidentifyFhirJson` now record a blocked manifest row for a bare string or a nested list among the objects of an extension list (`Patient.extension[0]`, also on a kept address part's `_state`), which they removed with no row before, and write one row rather than two for a bare string in an `address` list that also holds an object.
+
+  For that `address` list, the row kept at the bare string's position is the blocked `OTHER_UNIQUE_ID` row, and the `GEOGRAPHIC` row that was also written there is dropped, so a manifest holds one fewer `GEOGRAPHIC` row for each such item. The output is unchanged: each such item was already removed.
+
+- 9dc5a2a: `deidentifyFhirJson`, and `deidentifyFhir` given `parseIssues`, now record a blocked manifest row with no value for each key of a primitive's `_`-sibling that `@cosyte/fhir` drops for not modelling it, at that key (`Patient._birthDate.extension`); before, the drop had no row.
+
+  Such a key is an `extension` given as one object rather than a list, an `id` that is not a string, or any other key. The output is unchanged: the reader never carried the dropped key. A key the `Element` type does not define is written as the withheld token at its place.
+
+- 9dc5a2a: The X12 adapter reads its 005010 code lists through a lookup that now sits beside the adapter, while the generated module holds only the lists; nothing a call to `deidentifyX12` or `deidentifyX12String` returns changes.
+
 ## 0.2.20
 
 ### Patch Changes
