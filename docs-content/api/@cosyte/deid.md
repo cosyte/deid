@@ -2909,7 +2909,7 @@ SAFE_HARBOR_PROFILE.standard; // => "safe-harbor"
 
 ### VERSION
 
-> `const` **VERSION**: `string` = `"0.2.19"`
+> `const` **VERSION**: `string` = `"0.2.20"`
 
 Library version string, written from `package.json#version` by the `version` script at release.
 
