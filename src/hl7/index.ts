@@ -92,7 +92,7 @@ import {
 } from "@cosyte/hl7";
 
 import { DeidError, FATAL_CODES } from "../codes.js";
-import { deidentify, type DeidOptions } from "../deidentify.js";
+import { assertOptionsObject, deidentify, type DeidOptions } from "../deidentify.js";
 import { type DeidManifestEntry } from "../manifest.js";
 import { knownCodes, readOrRefuse } from "../peer-error.js";
 import { type UnexaminedResidual } from "../residual.js";
@@ -165,6 +165,7 @@ export interface Hl7DeidResult {
  * ```
  */
 export function deidentifyHl7(msg: Hl7Message, options: DeidOptions = {}): Hl7DeidResult {
+  assertOptionsObject(options);
   // Refuse before anything is extracted, so a refused shape can never leave a partial artifact.
   assertOneMessage(msg);
   const { loci, coords, unexaminedResiduals } = extractHl7Loci(
@@ -205,6 +206,7 @@ export function deidentifyHl7(msg: Hl7Message, options: DeidOptions = {}): Hl7De
  * ```
  */
 export function deidentifyHl7String(raw: string, options: DeidOptions = {}): Hl7DeidResult {
+  assertOptionsObject(options);
   return deidentifyHl7(
     readOrRefuse("hl7", HL7_PARSE_CODES, () => parseHL7(raw)),
     options,

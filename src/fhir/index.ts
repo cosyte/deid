@@ -148,7 +148,7 @@ import {
   type FhirIssue,
 } from "@cosyte/fhir";
 
-import { deidentify, type DeidOptions } from "../deidentify.js";
+import { assertOptionsObject, deidentify, type DeidOptions } from "../deidentify.js";
 import { type DeidManifestEntry } from "../manifest.js";
 import { knownCodes, readOrRefuse } from "../peer-error.js";
 import { type UnexaminedResidual } from "../residual.js";
@@ -278,6 +278,7 @@ export function deidentifyFhir(
   resource: FhirComplex,
   options: FhirDeidOptions = {},
 ): FhirDeidResult {
+  assertOptionsObject(options);
   const { loci, coords, unexaminedResiduals } = extractFhirLoci(resource, {
     keepPatientAnimal: options.keepPatientAnimal === true,
     // Stryker disable next-line ArrayDeclaration: an issue that is not a misplaced sibling is passed over, so a filled default records the same nothing
@@ -322,6 +323,7 @@ export function deidentifyFhirJson(
   json: string,
   options: FhirDeidOptions = {},
 ): FhirDeidResult & { readonly json: string } {
+  assertOptionsObject(options);
   const { resource, issues } = readOrRefuse("fhir", FHIR_PARSE_CODES, () => parseResource(json));
   const result = deidentifyFhir(resource, { ...options, parseIssues: issues });
   return { ...result, json: serializeResource(result.document) };

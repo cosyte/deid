@@ -84,6 +84,7 @@ import type {
   DicomDeidWarning,
 } from "./types.js";
 import { resolveUidReferentialIntegrity } from "./uid-scope.js";
+import { assertOptionsObject } from "../deidentify.js";
 import { readOrRefuse } from "../peer-error.js";
 
 /**
@@ -249,6 +250,7 @@ function runDicomPass(
  * ```
  */
 export function deidentifyDicom(dataset: Dataset, options: DicomDeidOptions = {}): DicomDeidResult {
+  assertOptionsObject(options);
   return runDicomPass(dataset, options, false).result;
 }
 
@@ -281,6 +283,7 @@ export function deidentifyDicomBuffer(
   bytes: Buffer | Uint8Array | ArrayBuffer,
   options: DicomDeidOptions = {},
 ): DicomBufferDeidResult {
+  assertOptionsObject(options);
   // The parser's own error is never passed on: its `snippet` holds raw bytes of the file. An
   // `ArrayBuffer` is handed to `parseDicom` as a view of the same memory, never copied: reading one
   // directly is deprecated in `@cosyte/dicom` 0.2.

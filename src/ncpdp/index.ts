@@ -53,7 +53,7 @@
 
 import { parseTelecom, TELECOM_FATAL_CODES, type TelecomTransaction } from "@cosyte/ncpdp/telecom";
 
-import { deidentify, type DeidOptions } from "../deidentify.js";
+import { assertOptionsObject, deidentify, type DeidOptions } from "../deidentify.js";
 import { type DeidManifestEntry } from "../manifest.js";
 import { knownCodes, readOrRefuse } from "../peer-error.js";
 import { type UnexaminedResidual } from "../residual.js";
@@ -127,6 +127,7 @@ export function deidentifyTelecom(
   tx: TelecomTransaction,
   options: DeidOptions = {},
 ): TelecomDeidResult {
+  assertOptionsObject(options);
   // Refuse before anything is extracted, so a refused format can never leave a partial artifact.
   assertNotScriptModel(tx);
   assertSingleTransaction(tx);
@@ -161,6 +162,7 @@ export function deidentifyTelecom(
  * ```
  */
 export function deidentifyTelecomString(raw: string, options: DeidOptions = {}): TelecomDeidResult {
+  assertOptionsObject(options);
   // Refuse before `parseTelecom` sees the bytes: a refusal that ran after a parse would already have
   // read the document it declines to handle.
   assertNotScriptText(raw);

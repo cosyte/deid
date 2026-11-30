@@ -698,6 +698,24 @@ function handleLocus(
 }
 
 /**
+ * Refuse a caller's options that are no object (a `null` above all, which a default parameter does
+ * not replace) with this library's own error, before anything reads them: reading a key of one
+ * throws a native `TypeError`, which carries no code to branch on. Every entry point calls it first.
+ *
+ * @param options - The options argument as the caller passed it.
+ * @throws {DeidError} A `DeidError` with `DEID_POLICY_INVALID` when `options` is not an object.
+ * @internal
+ */
+export function assertOptionsObject(options: unknown): void {
+  if (options === null || typeof options !== "object") {
+    throw new DeidError(
+      FATAL_CODES.DEID_POLICY_INVALID,
+      "de-identify requires its options to be an object: pass one, or leave the argument out for the built-in Safe Harbor policy",
+    );
+  }
+}
+
+/**
  * De-identify a format-agnostic {@link LocusModel} under a policy. Returns the transformed document
  * and a value-free manifest. The input model is never mutated; the result is deeply frozen.
  *
@@ -733,15 +751,7 @@ export function deidentify(
   if (inputLoci === undefined || inputLoci === null) {
     throw new DeidError(FATAL_CODES.EMPTY_INPUT, "de-identify requires a model with a loci array");
   }
-  // A caller's options that are no object (a `null` above all, which the default does not replace)
-  // are refused with this library's own error, never read: reading a key of one throws a native
-  // `TypeError`, which carries no code to branch on.
-  if (options === null || typeof options !== "object") {
-    throw new DeidError(
-      FATAL_CODES.DEID_POLICY_INVALID,
-      "de-identify requires its options to be an object: pass one, or leave the argument out for the built-in Safe Harbor policy",
-    );
-  }
+  assertOptionsObject(options);
   const policy = resolvePolicy(options.policy);
   // Fail closed on the label: a "safe-harbor"-labelled policy may not retain, however the options bag
   // was built. This is the one route no profile-level check can see.

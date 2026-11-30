@@ -57,7 +57,7 @@
 
 import { FATAL_CODES as X12_FATAL_CODES, parseX12, type X12Interchange } from "@cosyte/x12";
 
-import { deidentify, type DeidOptions } from "../deidentify.js";
+import { assertOptionsObject, deidentify, type DeidOptions } from "../deidentify.js";
 import { type DeidManifestEntry } from "../manifest.js";
 import { knownCodes, readOrRefuse } from "../peer-error.js";
 import { type UnexaminedResidual } from "../residual.js";
@@ -124,6 +124,7 @@ export function deidentifyX12(
   interchange: X12Interchange,
   options: DeidOptions = {},
 ): X12DeidResult {
+  assertOptionsObject(options);
   const { loci, coords, unexaminedResiduals } = extractX12Loci(interchange);
   const { document, manifest } = deidentify({ loci }, options);
   const x12 = applyX12(interchange, document.loci, coords);
@@ -152,6 +153,7 @@ export function deidentifyX12(
  * ```
  */
 export function deidentifyX12String(raw: string, options: DeidOptions = {}): X12DeidResult {
+  assertOptionsObject(options);
   return deidentifyX12(
     readOrRefuse("x12", X12_PARSE_CODES, () => parseX12(raw)),
     options,
