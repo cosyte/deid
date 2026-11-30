@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   DEID_DISPOSITION_CODES,
+  DeidError,
   FATAL_CODES,
   SAFE_HARBOR_CATEGORIES,
   createDeidContext,
@@ -271,6 +272,24 @@ describe("deidentify, fatal conditions", () => {
     expect(() => deidentify({}, {})).toThrowError(
       expect.objectContaining({ code: FATAL_CODES.EMPTY_INPUT }),
     );
+  });
+
+  it("refuses options that are not an object with its own error, and never echoes them", () => {
+    const model = {
+      loci: [loc({ path: "PID-19", kind: "identifier", category: C.SSN, value: "ZZSSN" })],
+    };
+    for (const options of [null, "ZZOPTIONSSENTINEL", 42, true]) {
+      let thrown: unknown;
+      try {
+        deidentify(model, options as never);
+      } catch (err) {
+        thrown = err;
+      }
+      expect(thrown).toBeInstanceOf(DeidError);
+      expect(thrown).toMatchObject({ code: FATAL_CODES.DEID_POLICY_INVALID });
+      expect((thrown as Error).message).toMatch(/options/);
+      expect((thrown as Error).message).not.toContain("ZZ");
+    }
   });
 
   it("throws DEID_NO_KEY when a keyed transform is needed but no context is supplied", () => {
