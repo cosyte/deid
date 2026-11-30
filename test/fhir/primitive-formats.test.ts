@@ -745,6 +745,10 @@ describe("a key of a primitive's `_`-sibling the reader drops gets a manifest ro
           _status: { id: "s1", extension: [{ url: "http://example.org/x" }] },
           code: { coding: [{ code: "a" }] },
           issued: "2026-01-01T00:00:00Z",
+          effectiveDateTime: "2026-01-01",
+          _effectiveDateTime: { id: "e1" },
+          language: "en",
+          _language: { extension: [{ url: "http://example.org/x" }] },
           zzKey: { a: 1 },
         }),
       );
@@ -761,6 +765,18 @@ describe("a key of a primitive's `_`-sibling the reader drops gets a manifest ro
       // The tree still holds the extension list and the string id: their own rules decide them.
       expect(added("Observation.status.extension")).toEqual([]);
       expect(added("Observation.status.id")).toEqual([]);
+      // A sibling holding only an id, or only an extension list, keeps that key and no other.
+      expect(added("Observation.effectiveDateTime.id")).toEqual([]);
+      expect(added("Observation.effectiveDateTime.zz")).toEqual([
+        "Observation._effectiveDateTime.<withheld>[0]",
+      ]);
+      expect(added("Observation.language.extension")).toEqual([]);
+      expect(added("Observation.language.zz")).toEqual(["Observation._language.<withheld>[0]"]);
+      // The primitive itself, and a position that starts with a dot, name no key of a sibling.
+      expect(added("Observation.status")).toEqual([]);
+      expect(added(".zz")).toEqual([]);
+      // A split falls only at a dot, never inside a name that starts with a primitive's.
+      expect(added("Observation.issuedZz.zz")).toEqual([]);
       // Below a list index, at a structure's own key, and at a place the tree does not hold.
       expect(added("Observation.status.extension[0].zz")).toEqual([]);
       expect(added("Observation.code.zz")).toEqual([]);
