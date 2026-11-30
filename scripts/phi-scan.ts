@@ -668,7 +668,71 @@ function scanTelecom(view: View, allowed: ReadonlySet<string>, emit: Emit): void
 // ---------------------------------------------------------------------------
 
 const DASHED_SSN = /\b\d{3}-\d{2}-\d{4}\b/g;
-const EMAIL_SHAPE = /\b[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/g;
+
+/** The characters of an address's local part, of its domain, and of a word, as the floor reads them. */
+const LOCAL_CHAR = /[A-Za-z0-9._%+-]/;
+const DOMAIN_CHAR = /[A-Za-z0-9.-]/;
+const LETTER = /[A-Za-z]/;
+const WORD_CHAR = /\w/;
+
+/**
+ * Every email shape in a text: what `matchAll` finds with the floor's pattern
+ * `\b[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b`, the same matches at the same offsets, in
+ * time linear in the text. The pattern tries each start in a long run of local-part characters
+ * and reads to the run's end from each, which is quadratic on a line with no `@`; this reads from
+ * each `@` instead. The local part is the run of local-part characters before the `@`, starting at
+ * its first word boundary at or after the end of the last match. The domain is the longest run of
+ * domain characters after the `@` that ends in a dot, two or more letters and a word boundary.
+ */
+export function* emailMatches(
+  text: string,
+): Generator<{ index: number; value: string; domain: string }> {
+  let lastEnd = 0;
+  for (let at = text.indexOf("@"); at >= 0; at = text.indexOf("@", at + 1)) {
+    if (at < lastEnd) continue;
+    let start = at;
+    while (start > lastEnd && LOCAL_CHAR.test(text.charAt(start - 1))) start -= 1;
+    let index = -1;
+    for (let p = start; p < at; p += 1) {
+      if (wordAt(text, p - 1) !== wordAt(text, p)) {
+        index = p;
+        break;
+      }
+    }
+    if (index < 0) continue;
+    const end = domainEnd(text, at + 1);
+    if (end < 0) continue;
+    yield { index, value: text.slice(index, end), domain: text.slice(at + 1, end) };
+    lastEnd = end;
+  }
+}
+
+/** Whether the character at `i` is a word character; outside the text it is not. */
+function wordAt(text: string, i: number): boolean {
+  return i >= 0 && i < text.length && WORD_CHAR.test(text.charAt(i));
+}
+
+/**
+ * Where the domain that starts at `from` ends, or `-1`: the end of the longest run of domain
+ * characters there that is at least one character, a dot, two or more letters, and then no word
+ * character. A letter run can only end at a word boundary where it ends, so each dot is tried once,
+ * from the right.
+ */
+function domainEnd(text: string, from: number): number {
+  let end = from;
+  while (end < text.length && DOMAIN_CHAR.test(text.charAt(end))) end += 1;
+  let letters = end;
+  for (let dot = end - 1; dot > from; dot -= 1) {
+    const ch = text.charAt(dot);
+    if (ch === ".") {
+      if (letters - dot - 1 >= 2 && !wordAt(text, letters)) return letters;
+      letters = dot;
+    } else if (!LETTER.test(ch)) {
+      letters = dot;
+    }
+  }
+  return -1;
+}
 
 /** The engine's reading of an address it compares with an `EMAIL` line. */
 function withRunBefore(text: string, index: number, matched: string): string {
@@ -702,9 +766,9 @@ function scanFloor(
     }
   }
   const fileEmails = allow.fileEmails.get(path);
-  for (const m of text.matchAll(EMAIL_SHAPE)) {
-    if (allow.emailDomains.has((m[1] ?? "").toLowerCase())) continue;
-    const value = m[0];
+  for (const m of emailMatches(text)) {
+    if (allow.emailDomains.has(m.domain.toLowerCase())) continue;
+    const value = m.value;
     if (view.literal) {
       if (!rawValues.has(`(email)\0${value}`)) emit("(email)", "email", m.index, value);
       continue;

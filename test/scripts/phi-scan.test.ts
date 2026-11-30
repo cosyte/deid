@@ -43,6 +43,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   ccdaHeaderValues,
   deidFieldDetector,
+  emailMatches,
   isStagedReadable,
   isWalkReadable,
   lineIndex,
@@ -662,6 +663,25 @@ describe("deid-fields: the floor", () => {
 // The shape of a finding, and time
 // ---------------------------------------------------------------------------
 
+describe("deid-fields: the email shape, read in linear time", () => {
+  it("finds exactly what the floor's pattern finds, at the same offsets", () => {
+    const pattern = new RegExp(`\\b[A-Za-z0-9._%+-]+${AT}([A-Za-z0-9.-]+\\.[A-Za-z]{2,})\\b`, "g");
+    const piece = fc.oneof(
+      fc.constantFrom(AT, ".", HYPHEN, "_", "%", "+", "a", "Z", "1", " ", "\n", "co", "x.y", ":"),
+      fc.string({ unit: "binary-ascii", maxLength: 4 }),
+    );
+    checkProperty(
+      "email matches equal the floor pattern",
+      fc.property(fc.array(piece, { maxLength: 30 }), (pieces) => {
+        const text = pieces.join("");
+        const byPattern = [...text.matchAll(pattern)].map((m) => [m.index, m[0], m[1]]);
+        const found = [...emailMatches(text)].map((m) => [m.index, m.value, m.domain]);
+        expect(found).toEqual(byPattern);
+      }),
+    );
+  });
+});
+
 describe("deid-fields: what a finding carries", () => {
   it("carries a declared place, a rule and a line, and no other key", () => {
     const detector = deidFieldDetector({ decodeSourceLiterals, isSourceLiteralContainer });
@@ -728,6 +748,17 @@ describe("deid-fields: time in proportion to the file, not its square", () => {
         expect(found).toEqual([]);
         expect(ms).toBeLessThan(BOUND_MS);
       }
+    }
+  });
+
+  it("reads one long line of address characters within the bound", { timeout: 60_000 }, () => {
+    for (const text of [
+      `${"a".concat(HYPHEN).repeat(100_000)}\n`,
+      `${`x${AT}${"a.".repeat(50)}`.repeat(2_000)}\n`,
+    ]) {
+      const { ms, found } = timed("test/fixtures/long.txt", text);
+      expect(found).toEqual([]);
+      expect(ms).toBeLessThan(BOUND_MS);
     }
   });
 
