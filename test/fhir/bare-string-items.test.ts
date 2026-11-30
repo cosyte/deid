@@ -328,3 +328,47 @@ describe("a bare string where an Address or a HumanName is expected, outside a p
     expect(out.manifest).toEqual([]);
   });
 });
+
+describe("a bare string or a nested list among the items of an extension list", () => {
+  const EXTENSION = { url: "http://example.org/x", valueString: "ZZEXTVALUE" };
+
+  /** The rows of a result, as `locus disposition`. */
+  function rows(result: { readonly manifest: readonly { locus: string; disposition: string }[] }) {
+    return result.manifest.map((m) => `${m.locus} ${m.disposition}`);
+  }
+
+  it("removes it and records it at its own locus, once, beside an extension object", () => {
+    const out = run({
+      resourceType: "Patient",
+      extension: ["ZZBAREEXT", EXTENSION],
+      modifierExtension: [["ZZNESTEDEXT"], EXTENSION],
+      address: [{ state: "ZZ", _state: { extension: ["ZZPARTEXT"] } }],
+    });
+    expect(out.json).not.toContain("ZZBAREEXT");
+    expect(out.json).not.toContain("ZZNESTEDEXT");
+    expect(out.json).not.toContain("ZZPARTEXT");
+    expect(out.json).not.toContain("ZZEXTVALUE");
+    const found = rows(out);
+    for (const row of [
+      "Patient.extension[0] blocked",
+      "Patient.modifierExtension[0] blocked",
+      "Patient.address._state.extension[0] blocked",
+    ]) {
+      expect(found.filter((r) => r === row)).toEqual([row]);
+    }
+    expect(new Set(out.manifest.map((m) => m.locus)).size).toBe(out.manifest.length);
+  });
+
+  it("writes one row for a bare string in a list that mixes one with an Address", () => {
+    for (const address of [
+      ["ZZBAREADDRESS", { city: "ZZCITY" }],
+      [{ city: "ZZCITY" }, "ZZBAREADDRESS"],
+    ]) {
+      const out = run({ resourceType: "Patient", address });
+      expect(out.json).not.toContain("ZZBAREADDRESS");
+      expect(out.json).not.toContain("ZZCITY");
+      const loci = out.manifest.map((m) => m.locus);
+      expect(loci.sort()).toEqual(["Patient.address[0]", "Patient.address[1]"]);
+    }
+  });
+});

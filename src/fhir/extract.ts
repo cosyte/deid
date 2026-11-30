@@ -554,14 +554,15 @@ function handleIdentifiers(
 
 /**
  * Handle an `address` property: one generalize locus per `Address` complex (ZIP → safe 3-digit form).
- * An item that is not an object (a bare string where an `Address` belongs) cannot be reduced to its
- * Safe Harbor parts, so it is blocked whole rather than handed through.
+ * An item that is not an object (a bare string where an `Address` belongs, which the reader keeps as
+ * an empty structure when the list also holds an object) cannot be reduced to its Safe Harbor parts,
+ * so it is blocked whole rather than handed through, with one row.
  */
 function handleAddresses(out: FhirLocusAccumulator, value: FhirNode, path: string): void {
   const items = isList(value) ? value.items : [value];
   items.forEach((item, i) => {
     const itemPath = items.length > 1 ? idx(path, i) : path;
-    if (!isComplex(item)) {
+    if (!isComplex(item) || out.unknownKeys.has(item)) {
       blockNode(out, item, itemPath);
       return;
     }
@@ -684,6 +685,12 @@ function blockExtension(out: FhirLocusAccumulator, value: FhirNode, path: string
     return;
   }
   if (!isComplex(value)) return;
+  // A string, a number or a nested list beside objects in an extension list is kept by the reader as
+  // an empty structure: malformed input too, so it is blocked whole and recorded the same way.
+  if (value.nonObjectSource !== undefined || value.nestedArray === true) {
+    blockNode(out, value, path);
+    return;
+  }
   value.properties.forEach((prop, i) => {
     blockExtensionProperty(out, prop.name, prop.value, i, path);
   });
