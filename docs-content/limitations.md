@@ -388,15 +388,19 @@ Two things follow, and the second is the one that surprises people:
   (`test/fhir/row-cost.test.ts` pins the counts). A `state` or `country` an `Address` keeps that is not a string (an
   object, a list, a number, a boolean) is blocked whole and recorded at its locus
   (`Patient.address.state`) on a person resource, and a swept `Address` carrying one is removed whole.
-  A key on a `_`-sibling itself other than `id` and `extension` is not read by `@cosyte/fhir` and does
-  not reach the output, and it gets no manifest row, since the parsed resource does not carry it.
+  A key on a `_`-sibling that `@cosyte/fhir` does not model (an `extension` given as one object
+  rather than a list, an `id` that is not a string, any key other than `id` and `extension`) is
+  dropped by the reader, which raises `UNKNOWN_PROPERTY` at it, so it does not reach the output; the
+  pass reads that issue and records a blocked row at that key of the `_`-sibling
+  (`Patient._birthDate.extension`), with no value, and a key `Element` does not define is written as
+  the withheld token (`Patient._birthDate.<withheld>[0]`).
   A `_`-sibling written beside an element that is not a primitive (`"_code": { ... }` beside a
   `CodeableConcept`, or beside a list of structures) is dropped whole by `@cosyte/fhir`, which raises
   `MISPLACED_PRIMITIVE_EXTENSION` at the element, so it never reaches the output either; the pass
   reads that issue and records a blocked row at the `_`-sibling's locus (`Observation._code`), with
   no value. `deidentifyFhirJson` does this itself; a caller of `deidentifyFhir` who parsed the
   resource passes the issues `parseResource` returned as `parseIssues` to get the same rows, and
-  without them the dropped sibling gets none. A sibling inside a value blocked whole, or at a place
+  without them a dropped sibling or key gets none. A sibling inside a value blocked whole, or at a place
   the pass cannot find in the tree, is recorded at the root as the withheld token
   (`Observation._<withheld>[0]`), so no key of the sender's reaches the row.
 

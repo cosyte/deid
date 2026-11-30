@@ -224,8 +224,9 @@ export interface FhirDeidOptions extends DeidOptions {
   /**
    * The issues `parseResource` returned beside the resource, so that each `_`-sibling the reader
    * dropped for being written beside an element that is not a primitive gets a blocked row
-   * (`Observation._code`), with no value. {@link deidentifyFhirJson} passes them itself. See
-   * {@link FhirExtractOptions}.
+   * (`Observation._code`), with no value, and so does each key of a primitive's `_`-sibling the
+   * reader dropped for not modelling it (`Patient._birthDate.extension`, for an `extension` given as
+   * one object). {@link deidentifyFhirJson} passes them itself. See {@link FhirExtractOptions}.
    */
   readonly parseIssues?: readonly FhirIssue[];
   /**
@@ -298,8 +299,9 @@ export function deidentifyFhir(
  * Convenience: parse raw FHIR JSON, de-identify it, and return the transformed resource, the serialized
  * de-identified JSON, and the value-free manifest in one call. The parse warnings are read for one
  * thing: each `_`-sibling the reader dropped for being written beside an element that is not a
- * primitive gets a blocked row ({@link FhirDeidOptions.parseIssues}). They are not returned; call
- * `parseResource` directly if you need them.
+ * primitive, and each key of a primitive's `_`-sibling it dropped for not modelling it, gets a
+ * blocked row ({@link FhirDeidOptions.parseIssues}). They are not returned; call `parseResource`
+ * directly if you need them.
  *
  * @param json - Raw FHIR JSON text.
  * @param options - The policy and key context (see {@link deidentifyFhir}).

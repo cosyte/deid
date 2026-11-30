@@ -261,8 +261,9 @@ output is unchanged unless a caller asks. See [FhirExtractOptions](#fhirextracto
 
 The issues `parseResource` returned beside the resource, so that each `_`-sibling the reader
 dropped for being written beside an element that is not a primitive gets a blocked row
-(`Observation._code`), with no value. [deidentifyFhirJson](#deidentifyfhirjson) passes them itself. See
-[FhirExtractOptions](#fhirextractoptions).
+(`Observation._code`), with no value, and so does each key of a primitive's `_`-sibling the
+reader dropped for not modelling it (`Patient._birthDate.extension`, for an `extension` given as
+one object). [deidentifyFhirJson](#deidentifyfhirjson) passes them itself. See [FhirExtractOptions](#fhirextractoptions).
 
 ##### policy?
 
@@ -451,8 +452,12 @@ beside a list of structures), since FHIR JSON gives it no meaning there, and rai
 `MISPLACED_PRIMITIVE_EXTENSION` at the element (`FHIR_MISPLACED_PRIMITIVE_EXTENSION` from
 `@cosyte/fhir` 0.2 on; either spelling is read). For each such issue the pass records a blocked
 row at the `_`-sibling's locus (`Observation._code`), with no value, so a manifest reader sees
-the drop. Every other issue is ignored. Without it, the dropped sibling gets no row, and nothing
-else changes.
+the drop. The reader also drops a key of a primitive's `_`-sibling it does not model (an
+`extension` given as one object rather than a list, an `id` that is not a string, any other key)
+and raises `UNKNOWN_PROPERTY` (`FHIR_UNKNOWN_PROPERTY`) at it; for each such key the pass records
+a blocked row at that key of the `_`-sibling (`Patient._birthDate.extension`), with no value.
+Every other issue is ignored. Without it, a dropped sibling or key gets no row, and nothing else
+changes.
 
 ## Type Aliases
 
@@ -907,8 +912,9 @@ serializeResource(document); // transformed FHIR JSON
 Convenience: parse raw FHIR JSON, de-identify it, and return the transformed resource, the serialized
 de-identified JSON, and the value-free manifest in one call. The parse warnings are read for one
 thing: each `_`-sibling the reader dropped for being written beside an element that is not a
-primitive gets a blocked row ([FhirDeidOptions.parseIssues](#parseissues)). They are not returned; call
-`parseResource` directly if you need them.
+primitive, and each key of a primitive's `_`-sibling it dropped for not modelling it, gets a
+blocked row ([FhirDeidOptions.parseIssues](#parseissues)). They are not returned; call `parseResource`
+directly if you need them.
 
 #### Parameters
 

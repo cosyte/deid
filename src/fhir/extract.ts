@@ -51,9 +51,10 @@
  * belongs, a list where one value belongs and the reverse), and a resource whose `resourceType` is missing or not one R4
  * defines, whole. So is a primitive that does not fit the format R4 defines for its type, or a code
  * outside the value set R4 binds it to, required (`./primitive-format.js`). An extension on a
- * primitive's `_`-sibling that the output does not carry gets a row of its own, and so does a
- * `_`-sibling the reader dropped for sitting beside a structure, when the caller passes the parse
- * issues ({@link FhirExtractOptions.parseIssues}).
+ * primitive's `_`-sibling that the output does not carry gets a row of its own, and so do a
+ * `_`-sibling the reader dropped for sitting beside a structure and a key of a primitive's `_`-sibling
+ * the reader dropped for not modelling it, when the caller passes the parse issues
+ * ({@link FhirExtractOptions.parseIssues}).
  *
  * The `@cosyte/fhir` model is **immutable**, so the extractor never edits the tree; the applier rebuilds
  * a fresh tree from these coordinates (see `./apply.js`).
@@ -247,8 +248,12 @@ export interface FhirExtractOptions {
    * `MISPLACED_PRIMITIVE_EXTENSION` at the element (`FHIR_MISPLACED_PRIMITIVE_EXTENSION` from
    * `@cosyte/fhir` 0.2 on; either spelling is read). For each such issue the pass records a blocked
    * row at the `_`-sibling's locus (`Observation._code`), with no value, so a manifest reader sees
-   * the drop. Every other issue is ignored. Without it, the dropped sibling gets no row, and nothing
-   * else changes.
+   * the drop. The reader also drops a key of a primitive's `_`-sibling it does not model (an
+   * `extension` given as one object rather than a list, an `id` that is not a string, any other key)
+   * and raises `UNKNOWN_PROPERTY` (`FHIR_UNKNOWN_PROPERTY`) at it; for each such key the pass records
+   * a blocked row at that key of the `_`-sibling (`Patient._birthDate.extension`), with no value.
+   * Every other issue is ignored. Without it, a dropped sibling or key gets no row, and nothing else
+   * changes.
    */
   readonly parseIssues?: readonly FhirIssue[];
   /**
@@ -1821,8 +1826,8 @@ export function extractFhirLoci(
   walkComplex(out, resource, rt, false, "");
   // The same reach as the enumeration below, so a tree it cannot walk fails the same way.
   enumerateOrFail(rt, () => {
-    // Stryker disable next-line ArrayDeclaration: an issue that is not a misplaced sibling is passed over, so a filled default records the same nothing
-    recordMisplacedSiblings(out, resource, rt, options.parseIssues ?? []);
+    // Stryker disable next-line ArrayDeclaration: an issue that names no drop is passed over, so a filled default records the same nothing
+    recordReaderDrops(out, resource, rt, options.parseIssues ?? []);
   });
   const ruled = new Map<FhirNode, FhirEditKind>();
   for (const coord of out.coords) ruled.set(coord.node, coord.edit);
@@ -1865,29 +1870,50 @@ const MISPLACED_SIBLING: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Record a blocked row, with no value, for each `_`-sibling the reader dropped because it was written
- * beside an element that is not a primitive ({@link FhirExtractOptions.parseIssues}). The issue names
- * the element as the reader wrote its position (`Bundle.entry[0].resource.code`), from the keys of
- * the document, so the position is found in the tree and the row is written at the `_`-sibling of
- * that element's own locus, with a key R4 does not define withheld as every other row withholds it
- * (`Observation._code`). A position the tree does not hold, or holds below a value blocked whole (whose
- * keys are the sender's text), is written as the withheld token at the root with the issue's place
- * among the issues (`Observation._<withheld>[0]`). The coordinate names a
- * stand-in primitive, which the applier never visits, so it writes nothing.
+ * The code of the issue the reader raises where it met content it does not model, in both spellings.
+ * Beside a primitive, that content is a key of the primitive's `_`-sibling, and the reader drops it.
  */
-function recordMisplacedSiblings(
+const UNKNOWN_PROPERTY: ReadonlySet<string> = new Set([
+  "UNKNOWN_PROPERTY",
+  "FHIR_UNKNOWN_PROPERTY",
+]);
+
+/**
+ * Record a blocked row, with no value, for each part of the document the reader dropped and named in
+ * an issue ({@link FhirExtractOptions.parseIssues}), so a manifest reader sees every drop:
+ *
+ * - a `_`-sibling written beside an element that is not a primitive (`MISPLACED_PRIMITIVE_EXTENSION`).
+ *   The issue names the element as the reader wrote its position (`Bundle.entry[0].resource.code`),
+ *   from the keys of the document, so the position is found in the tree and the row is written at the
+ *   `_`-sibling of that element's own locus, with a key R4 does not define withheld as every other row
+ *   withholds it (`Observation._code`). A position the tree does not hold, or holds below a value
+ *   blocked whole (whose keys are the sender's text), is written as the withheld token at the root
+ *   with the issue's place among those issues (`Observation._<withheld>[0]`);
+ * - a key of a primitive's `_`-sibling the reader did not model (`UNKNOWN_PROPERTY`): an `extension`
+ *   given as one object rather than a list, an `id` that is not a string, any other key. The issue
+ *   names the primitive and the key (`Patient.birthDate.extension`), and the row is written at that
+ *   key of the primitive's `_`-sibling (`Patient._birthDate.extension`), a key the `Element` type does
+ *   not define withheld at the issue's place among those issues. A key the tree still holds (an
+ *   `extension` list, a string `id`) is decided by the rules that read it, and a position below a
+ *   list index (an item of a kept `extension` list) is left to them too. An issue at any other
+ *   position, a structure's own key the reader kept as written among them, is not a drop.
+ *
+ * Each coordinate names a stand-in primitive, which the applier never visits, so it writes nothing.
+ */
+function recordReaderDrops(
   out: FhirLocusAccumulator,
   resource: FhirComplex,
   rt: string,
   issues: readonly FhirIssue[],
 ): void {
   const misplaced = issues.filter((issue) => MISPLACED_SIBLING.has(issue.code));
+  const unmodelled = issues.filter((issue) => UNKNOWN_PROPERTY.has(issue.code));
   // Stryker disable next-line ConditionalExpression,BlockStatement: with no issue the walk below finds positions and records nothing, so the early return changes the time taken and nothing a test can read
-  if (misplaced.length === 0) return;
-  // Each position as the reader writes it, mapped to the locus this pass writes for it.
-  const loci = new Map<string, string>();
+  if (misplaced.length === 0 && unmodelled.length === 0) return;
+  // Each position as the reader writes it, mapped to the node there and the locus this pass writes.
+  const loci = new Map<string, { readonly node: FhirNode; readonly path: string }>();
   const visit = (node: FhirNode, expression: string, path: string): void => {
-    loci.set(expression, path);
+    loci.set(expression, { node, path });
     // Below a value blocked whole, a key is the sender's text, and the value's own row covers it.
     if (out.unknownKeys.has(node)) return;
     if (isList(node)) {
@@ -1904,9 +1930,42 @@ function recordMisplacedSiblings(
   // root, its `resourceType`, is the root of this pass's loci too.
   visit(resource, rt, rt);
   misplaced.forEach((issue, k) => {
-    const path = loci.get(issue.expression) ?? join(rt, withheldSegment(k));
+    const path = loci.get(issue.expression)?.path ?? join(rt, withheldSegment(k));
     blockNode(out, primitive(undefined), underscoreSibling(path));
   });
+  unmodelled.forEach((issue, k) => {
+    const dropped = droppedSiblingKey(loci, issue.expression);
+    if (dropped === undefined) return;
+    const meta = underscoreSibling(dropped.path);
+    blockNode(out, primitive(undefined), join(meta, definedSegment("Element", dropped.key, k)));
+  });
+}
+
+/**
+ * The primitive whose `_`-sibling held the key an `UNKNOWN_PROPERTY` issue names, and that key, when
+ * the reader dropped it; `undefined` when the issue names anything else. The position is split at
+ * each dot from the right until what is left of it names a primitive in the tree, so a key with a
+ * dot in it is still found; a rest that holds a list index is below a key the tree kept.
+ */
+function droppedSiblingKey(
+  loci: ReadonlyMap<string, { readonly node: FhirNode; readonly path: string }>,
+  expression: string,
+): { readonly path: string; readonly key: string } | undefined {
+  for (let cut = expression.lastIndexOf("."); cut > 0; cut = expression.lastIndexOf(".", cut - 1)) {
+    const key = expression.slice(cut + 1);
+    if (key.includes("[")) return undefined;
+    const owner = loci.get(expression.slice(0, cut));
+    if (owner === undefined) continue;
+    if (!isPrimitive(owner.node) || keepsSiblingKey(owner.node, key)) return undefined;
+    return { path: owner.path, key };
+  }
+  return undefined;
+}
+
+/** `true` when the tree still holds this key of the primitive's `_`-sibling. */
+function keepsSiblingKey(node: FhirPrimitive, key: string): boolean {
+  if (key === "extension") return node.extension !== undefined;
+  return key === "id" && node.id !== undefined;
 }
 
 /**
