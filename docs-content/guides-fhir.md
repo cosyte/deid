@@ -403,8 +403,11 @@ manifest.map((entry) => entry.locus); // => ["Observation._status.id", "Observat
   the extensions it kept. The sibling is recorded as a block at its own locus (`Observation._status`), with no value.
 - A **`_`-sibling beside an element that is not a primitive** (`"_code": { ... }` beside a
   `CodeableConcept`) is dropped by `@cosyte/fhir`, which raises `MISPLACED_PRIMITIVE_EXTENSION`; the
-  pass records a blocked row at its locus (`Observation._code`), with no value. `deidentifyFhirJson`
-  reads the parse issues itself; a caller of `deidentifyFhir` passes them as `parseIssues`.
+  pass records a blocked row at its locus (`Observation._code`), with no value. A key of a
+  primitive's `_`-sibling that `@cosyte/fhir` drops for not modelling it (an `extension` given as one
+  object rather than a list) gets a blocked row at that key (`Patient._birthDate.extension`) the same
+  way. `deidentifyFhirJson` reads the parse issues itself; a caller of `deidentifyFhir` passes them as
+  `parseIssues`.
 - A **swept `Address` the pass cannot read faithfully** is removed **whole**, never partly retained: a
   `postalCode` that is not a whole zip code (a four-digit `0110` still has three leading digits, and
   keeping them would retain a fragment of something that was never a ZIP), or an unexpected JSON shape

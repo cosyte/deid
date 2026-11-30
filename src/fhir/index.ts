@@ -148,7 +148,7 @@ import {
   type FhirIssue,
 } from "@cosyte/fhir";
 
-import { deidentify, type DeidOptions } from "../deidentify.js";
+import { assertOptionsObject, deidentify, type DeidOptions } from "../deidentify.js";
 import { type DeidManifestEntry } from "../manifest.js";
 import { knownCodes, readOrRefuse } from "../peer-error.js";
 import { type UnexaminedResidual } from "../residual.js";
@@ -224,8 +224,9 @@ export interface FhirDeidOptions extends DeidOptions {
   /**
    * The issues `parseResource` returned beside the resource, so that each `_`-sibling the reader
    * dropped for being written beside an element that is not a primitive gets a blocked row
-   * (`Observation._code`), with no value. {@link deidentifyFhirJson} passes them itself. See
-   * {@link FhirExtractOptions}.
+   * (`Observation._code`), with no value, and so does each key of a primitive's `_`-sibling the
+   * reader dropped for not modelling it (`Patient._birthDate.extension`, for an `extension` given as
+   * one object). {@link deidentifyFhirJson} passes them itself. See {@link FhirExtractOptions}.
    */
   readonly parseIssues?: readonly FhirIssue[];
   /**
@@ -277,6 +278,7 @@ export function deidentifyFhir(
   resource: FhirComplex,
   options: FhirDeidOptions = {},
 ): FhirDeidResult {
+  assertOptionsObject(options);
   const { loci, coords, unexaminedResiduals } = extractFhirLoci(resource, {
     keepPatientAnimal: options.keepPatientAnimal === true,
     // Stryker disable next-line ArrayDeclaration: an issue that is not a misplaced sibling is passed over, so a filled default records the same nothing
@@ -298,8 +300,9 @@ export function deidentifyFhir(
  * Convenience: parse raw FHIR JSON, de-identify it, and return the transformed resource, the serialized
  * de-identified JSON, and the value-free manifest in one call. The parse warnings are read for one
  * thing: each `_`-sibling the reader dropped for being written beside an element that is not a
- * primitive gets a blocked row ({@link FhirDeidOptions.parseIssues}). They are not returned; call
- * `parseResource` directly if you need them.
+ * primitive, and each key of a primitive's `_`-sibling it dropped for not modelling it, gets a
+ * blocked row ({@link FhirDeidOptions.parseIssues}). They are not returned; call `parseResource`
+ * directly if you need them.
  *
  * @param json - Raw FHIR JSON text.
  * @param options - The policy and key context (see {@link deidentifyFhir}).
@@ -320,6 +323,7 @@ export function deidentifyFhirJson(
   json: string,
   options: FhirDeidOptions = {},
 ): FhirDeidResult & { readonly json: string } {
+  assertOptionsObject(options);
   const { resource, issues } = readOrRefuse("fhir", FHIR_PARSE_CODES, () => parseResource(json));
   const result = deidentifyFhir(resource, { ...options, parseIssues: issues });
   return { ...result, json: serializeResource(result.document) };

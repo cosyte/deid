@@ -54,7 +54,7 @@ import {
   type CcdaDocument,
 } from "@cosyte/ccda";
 
-import { deidentify, type DeidOptions } from "../deidentify.js";
+import { assertOptionsObject, deidentify, type DeidOptions } from "../deidentify.js";
 import { DeidError, FATAL_CODES } from "../codes.js";
 import { type DeidManifestEntry } from "../manifest.js";
 import { knownCodes, readOrRefuse, rereadOrRefuse } from "../peer-error.js";
@@ -136,6 +136,7 @@ export interface CcdaDeidResult {
  * ```
  */
 export function deidentifyCcda(doc: CcdaDocument, options: DeidOptions = {}): CcdaDeidResult {
+  assertOptionsObject(options);
   // The parser retains the source XML; re-parsing it yields a fresh DOM independent of the caller's
   // model, so nothing the caller holds is ever mutated.
   const { xml, manifest, unexaminedResiduals } = transformCcdaXml(sourceOf(doc), options);

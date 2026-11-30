@@ -48,7 +48,7 @@
  */
 
 import { SAFE_HARBOR_CATEGORIES, type SafeHarborCategory } from "../categories.js";
-import { x12CodeList } from "../generated/x12-code-lists.js";
+import { x12CodeList } from "./code-lists.js";
 import { COUNTRY_CODES, STATE_OR_PROVINCE_CODES } from "./element-shapes.js";
 import {
   classifyPartyRole,

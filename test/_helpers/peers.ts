@@ -8,6 +8,7 @@
 import { VERSION as CCDA_VERSION } from "@cosyte/ccda";
 import { parseResource, VERSION as FHIR_VERSION, type FhirComplex } from "@cosyte/fhir";
 import { VERSION as HL7_VERSION } from "@cosyte/hl7";
+import * as x12Arbitraries from "@cosyte/x12/arbitraries";
 
 const onFirstLine = (version: string): boolean => version.startsWith("0.1.");
 
@@ -77,3 +78,14 @@ export function fhirReadCodes(json: string): readonly string[] {
   } = parseResource(json);
   return (parsed.warnings ?? parsed.issues ?? []).map((w) => w.code);
 }
+
+/** The `@cosyte/x12/arbitraries` exports, read by name. */
+const X12_ARBITRARIES: Readonly<Record<string, unknown>> = x12Arbitraries;
+
+/**
+ * The generator of a spec `buildInterchange` builds, on either line: 0.2 names it
+ * `interchangeInput`, and 0.1, which the lowest end of the peer range installs, names it only by
+ * its former name, which 0.2 deprecates.
+ */
+export const interchangeInput = (X12_ARBITRARIES["interchangeInput"] ??
+  X12_ARBITRARIES["interchangeSpec"]) as typeof x12Arbitraries.interchangeInput;

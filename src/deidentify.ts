@@ -698,6 +698,24 @@ function handleLocus(
 }
 
 /**
+ * Refuse a caller's options that are no object (a `null` above all, which a default parameter does
+ * not replace) with this library's own error, before anything reads them: reading a key of one
+ * throws a native `TypeError`, which carries no code to branch on. Every entry point calls it first.
+ *
+ * @param options - The options argument as the caller passed it.
+ * @throws {DeidError} A `DeidError` with `DEID_POLICY_INVALID` when `options` is not an object.
+ * @internal
+ */
+export function assertOptionsObject(options: unknown): void {
+  if (options === null || typeof options !== "object") {
+    throw new DeidError(
+      FATAL_CODES.DEID_POLICY_INVALID,
+      "de-identify requires its options to be an object: pass one, or leave the argument out for the built-in Safe Harbor policy",
+    );
+  }
+}
+
+/**
  * De-identify a format-agnostic {@link LocusModel} under a policy. Returns the transformed document
  * and a value-free manifest. The input model is never mutated; the result is deeply frozen.
  *
@@ -709,7 +727,8 @@ function handleLocus(
  *   built-in Safe Harbor policy, no retention, no key, and no redactor.
  * @returns The frozen {@link DeidResult}: transformed document + value-free manifest.
  * @throws {@link DeidError} `EMPTY_INPUT` if the model is null or carries no locus list; `DEID_NO_KEY`
- *   if a keyed transform is required but no key context was supplied; `DEID_POLICY_INVALID` if a
+ *   if a keyed transform is required but no key context was supplied; `DEID_POLICY_INVALID` if
+ *   `options` is given but is not an object (`null`, a string, a number), or if a
  *   `safe-harbor`-labelled policy is asked to retain an identifying locus or to keep display text.
  * @example
  * ```ts
@@ -732,6 +751,7 @@ export function deidentify(
   if (inputLoci === undefined || inputLoci === null) {
     throw new DeidError(FATAL_CODES.EMPTY_INPUT, "de-identify requires a model with a loci array");
   }
+  assertOptionsObject(options);
   const policy = resolvePolicy(options.policy);
   // Fail closed on the label: a "safe-harbor"-labelled policy may not retain, however the options bag
   // was built. This is the one route no profile-level check can see.

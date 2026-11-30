@@ -3368,7 +3368,8 @@ The frozen [DeidResult](#deidresult): transformed document + value-free manifest
 #### Throws
 
 [DeidError](#deiderror) `EMPTY_INPUT` if the model is null or carries no locus list; `DEID_NO_KEY`
-  if a keyed transform is required but no key context was supplied; `DEID_POLICY_INVALID` if a
+  if a keyed transform is required but no key context was supplied; `DEID_POLICY_INVALID` if
+  `options` is given but is not an object (`null`, a string, a number), or if a
   `safe-harbor`-labelled policy is asked to retain an identifying locus or to keep display text.
 
 #### Example

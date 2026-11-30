@@ -667,3 +667,139 @@ describe("a `_`-sibling beside a structure gets a manifest row", () => {
     },
   );
 });
+
+describe("a key of a primitive's `_`-sibling the reader drops gets a manifest row", () => {
+  const EXTENSION = { url: "http://example.org/x", valueString: "Zzsmith" };
+  const dropped = {
+    resourceType: "Bundle",
+    type: "collection",
+    entry: [
+      {
+        resource: {
+          resourceType: "Patient",
+          birthDate: "1970-01-01",
+          // One extension object where FHIR JSON writes a list.
+          _birthDate: { extension: EXTENSION },
+          gender: "male",
+          // An element id that is not a string, and a key FHIR does not define on an element.
+          _gender: { id: { zz: "Zzsmith" }, zzNote: "Zzsmith" },
+        },
+      },
+      {
+        resource: {
+          resourceType: "Observation",
+          status: "final",
+          code: { coding: [{ code: "a" }] },
+          // A sibling with no value beside it.
+          _issued: { extension: EXTENSION },
+        },
+      },
+    ],
+  };
+
+  it("from the JSON entry point, at that key, with no value", () => {
+    for (const profile of PROFILES) {
+      const { json, manifest } = run(dropped, profile);
+      expect(json).not.toContain("Zzsmith");
+      expect(JSON.stringify(manifest)).not.toContain("Zzsmith");
+      expect(JSON.stringify(manifest)).not.toContain("zzNote");
+      const rows = manifest.map((m) => m.locus);
+      for (const locus of [
+        "Bundle.entry[0].resource._birthDate.extension",
+        "Bundle.entry[0].resource._gender.id",
+        "Bundle.entry[1].resource._issued.extension",
+      ]) {
+        expect(manifest.filter((m) => m.locus === locus)).toEqual([
+          expect.objectContaining({ disposition: "blocked" }),
+        ]);
+      }
+      // The key `Element` does not define is written as the withheld token.
+      expect(
+        rows.filter((l) => l.startsWith("Bundle.entry[0].resource._gender.<withheld>[")),
+      ).toHaveLength(1);
+      expect(new Set(rows).size).toBe(rows.length);
+    }
+  });
+
+  it("leaves the output exactly as it was", () => {
+    const { json } = run(dropped, SAFE_HARBOR_PROFILE);
+    const without = deidentifyFhir(readFhir(JSON.stringify(dropped)), {
+      ...profileOptions(SAFE_HARBOR_PROFILE, ctx),
+    });
+    expect(json).toBe(serializeResource(without.document));
+  });
+
+  /** One issue of the reader's at `expression`, in the spelling `code`. */
+  function issue(code: string, expression: string): FhirIssue {
+    return { code: code as FhirIssue["code"], severity: "warning", expression };
+  }
+
+  // `@cosyte/fhir` 0.1 spells the code bare and 0.2 with its prefix: either is read.
+  it.each(["UNKNOWN_PROPERTY", "FHIR_UNKNOWN_PROPERTY"])(
+    "records a key the tree does not hold, and nothing for a key it holds (%s)",
+    (code) => {
+      const resource = readFhir(
+        JSON.stringify({
+          resourceType: "Observation",
+          status: "final",
+          _status: { id: "s1", extension: [{ url: "http://example.org/x" }] },
+          code: { coding: [{ code: "a" }] },
+          issued: "2026-01-01T00:00:00Z",
+          effectiveDateTime: "2026-01-01",
+          _effectiveDateTime: { id: "e1" },
+          language: "en",
+          _language: { extension: [{ url: "http://example.org/x" }] },
+          zzKey: { a: 1 },
+        }),
+      );
+      const before = extractFhirLoci(resource).loci.map((l) => l.path);
+      /** The rows one issue adds to what the pass records without it. */
+      const added = (expression: string): string[] =>
+        extractFhirLoci(resource, { parseIssues: [issue(code, expression)] })
+          .loci.map((l) => l.path)
+          .filter((p) => !before.includes(p));
+      // A dropped key, a key with a dot in it, and a key the `Element` type does not define.
+      expect(added("Observation.issued.extension")).toEqual(["Observation._issued.extension"]);
+      expect(added("Observation.issued.id")).toEqual(["Observation._issued.id"]);
+      expect(added("Observation.issued.zz.yy")).toEqual(["Observation._issued.<withheld>[0]"]);
+      // The tree still holds the extension list and the string id: their own rules decide them.
+      expect(added("Observation.status.extension")).toEqual([]);
+      expect(added("Observation.status.id")).toEqual([]);
+      // A sibling holding only an id, or only an extension list, keeps that key and no other.
+      expect(added("Observation.effectiveDateTime.id")).toEqual([]);
+      expect(added("Observation.effectiveDateTime.zz")).toEqual([
+        "Observation._effectiveDateTime.<withheld>[0]",
+      ]);
+      expect(added("Observation.language.extension")).toEqual([]);
+      expect(added("Observation.language.zz")).toEqual(["Observation._language.<withheld>[0]"]);
+      // The primitive itself, and a position that starts with a dot, name no key of a sibling.
+      expect(added("Observation.status")).toEqual([]);
+      expect(added(".zz")).toEqual([]);
+      // A split falls only at a dot, never inside a name that starts with a primitive's.
+      expect(added("Observation.issuedZz.zz")).toEqual([]);
+      // Below a list index, at a structure's own key, and at a place the tree does not hold.
+      expect(added("Observation.status.extension[0].zz")).toEqual([]);
+      expect(added("Observation.code.zz")).toEqual([]);
+      expect(added("Observation.zzGone.extension")).toEqual([]);
+      expect(added("zz")).toEqual([]);
+    },
+  );
+
+  it("counts each key's place among those issues for a withheld key", () => {
+    const resource = readFhir(
+      JSON.stringify({ resourceType: "Observation", status: "final", issued: "2026-01-01" }),
+    );
+    const { loci } = extractFhirLoci(resource, {
+      parseIssues: [
+        issue(fhirCode("UNKNOWN_PROPERTY"), "Observation.issued.zz"),
+        issue(fhirCode("MISPLACED_PRIMITIVE_EXTENSION"), "Observation.zzGone"),
+        issue(fhirCode("UNKNOWN_PROPERTY"), "Observation.status.zz"),
+      ],
+    });
+    expect(loci.map((l) => l.path).filter((p) => p.includes("<withheld>"))).toEqual([
+      "Observation._<withheld>[0]",
+      "Observation._issued.<withheld>[0]",
+      "Observation._status.<withheld>[1]",
+    ]);
+  });
+});

@@ -35,7 +35,7 @@
  * @internal
  */
 
-import { x12CodeList, type X12CodeListElement } from "../generated/x12-code-lists.js";
+import { x12CodeList, type X12CodeListElement } from "./code-lists.js";
 
 /** What a shape test may read besides the value: the delimiters, and the segment the value sits in. */
 export interface X12ShapeContext {

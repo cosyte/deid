@@ -27,7 +27,7 @@ import {
 } from "@cosyte/x12";
 import { describe, expect, it } from "vitest";
 
-import { X12_CODE_LIST_ELEMENTS, x12CodeList } from "../../src/generated/x12-code-lists.js";
+import { X12_CODE_LIST_ELEMENTS, x12CodeList } from "../../src/x12/code-lists.js";
 import {
   X12_ELEMENT_SHAPES,
   type X12ElementShape,

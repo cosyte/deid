@@ -36,19 +36,23 @@
  * that is a whole `${identifier.path}` substitution site is a hole in a template, not a value, and
  * is skipped.
  *
- * TWO VIEWS OF EVERY FILE, AS BEFORE. The detectors read the raw text, and then the file's string
- * literals with `\r`, `\n`, `\t`, `\xHH` and `\uHHHH` decoded, joined by CR LF, in addition and
- * never instead: a test module here spells a message inside one quoted literal, so its bytes hold
- * a backslash and an `r` where the message holds a CR. The literal view adds only what the raw view
- * did not find. The engine also hands a JavaScript or TypeScript source back with its own decoding;
- * the plug-in reads that view with the engine's floor only, since its own literal view is the one
- * its rules were written against.
+ * THREE VIEWS OF EVERY FILE. The detectors read the raw text, and then the file's string literals
+ * with `\r`, `\n`, `\t`, `\xHH` and `\uHHHH` decoded, joined by CR LF, in addition and never
+ * instead: a test module here spells a message inside one quoted literal, so its bytes hold a
+ * backslash and an `r` where the message holds a CR. The literal view adds only what the raw view
+ * did not find. Then the same literals once more with every escape read as JavaScript reads it, as
+ * the engine decodes a source (`\u{7c}` for a separator, `\-` for a dash), which adds only a value
+ * at a place and line the first two did not report. The engine also hands a JavaScript or
+ * TypeScript source back with its own decoding of the whole file; the plug-in reads nothing from
+ * it, since a decoded quote there lets a value run on into the code after its literal, and the
+ * third view reads the same escapes inside each literal.
  *
  * TWO FLOOR RULES THE ENGINE IS LOOSER ON, KEPT. The engine clears a dashed SSN shape that an `ID`
  * line declares, and an email that an `EMAIL` line declares. This repository's scanner did
  * neither, so the plug-in reports exactly those, and the engine reports every other floor finding
- * itself. The plug-in also runs the whole floor over its literal view, which the engine does not
- * build.
+ * itself. The plug-in also runs the floor over its literal view, which the engine does not build,
+ * and reports from it what the engine does not: a value the engine's floor reports from the raw
+ * text or its own decoded view of a source is not reported a second time.
  *
  * SCOPE. The sweep walks `src/`, `test/` and `scripts/`, and the engine adds the bytes git carries
  * at every tracked path. Markdown is read under those three roots and nowhere else: a document
@@ -150,35 +154,108 @@ function decodeEscape(seq: string): string {
   return String.fromCharCode(parseInt(seq.slice(1), 16));
 }
 
+/** Appends one literal's decoded text to `out`, and the file offset of each character to `offsets`. */
+type LiteralDecoder = (raw: string, base: number, out: string[], offsets: number[]) => void;
+
 /**
- * Every non-empty string and template literal in a text, escapes decoded, joined by CR LF, with
- * the file offset of each character. A separator maps to the end of the literal before it.
+ * The escapes this scanner's rules were written against: `\r`, `\n`, `\t`, `\xHH` and `\uHHHH`,
+ * each found wherever a backslash stands before one, a doubled backslash included.
  */
-function literalView(text: string): View | undefined {
-  let out = "";
+const decodeWireEscapes: LiteralDecoder = (raw, base, out, offsets) => {
+  let last = 0;
+  for (const e of raw.matchAll(SOURCE_ESCAPE)) {
+    for (let i = last; i < e.index; i += 1) offsets.push(base + i);
+    out.push(raw.slice(last, e.index), decodeEscape(e[1] ?? ""));
+    offsets.push(base + e.index);
+    last = e.index + e[0].length;
+  }
+  for (let i = last; i < raw.length; i += 1) offsets.push(base + i);
+  out.push(raw.slice(last));
+};
+
+/** The single-character escapes JavaScript decodes to another character. */
+const SIMPLE_ESCAPES: Readonly<Record<string, string>> = {
+  n: "\n",
+  r: "\r",
+  t: "\t",
+  b: "\b",
+  f: "\f",
+  v: "\v",
+  0: "\0",
+};
+
+const HEX4 = /^[0-9a-fA-F]{4}$/;
+const HEX2 = /^[0-9a-fA-F]{2}$/;
+const HEX_CODE_POINT = /^[0-9a-fA-F]{1,6}$/;
+
+/**
+ * Every escape as JavaScript reads it, the way the scan engine decodes a source: a doubled
+ * backslash is one backslash and is never read again, `\u{H...}` is a code point, `\uHHHH` and
+ * `\xHH` a code unit, the single-character escapes their character, and any other escaped
+ * character (`\-`, `\|`) itself.
+ */
+const decodeJavaScriptEscapes: LiteralDecoder = (raw, base, out, offsets) => {
+  let i = 0;
+  while (i < raw.length) {
+    const slash = raw.indexOf("\\", i);
+    const plainEnd = slash < 0 ? raw.length : slash;
+    for (let j = i; j < plainEnd; j += 1) offsets.push(base + j);
+    out.push(raw.slice(i, plainEnd));
+    if (slash < 0) return;
+    // A backslash at the very end stays one: it escapes nothing.
+    const next = slash + 1 < raw.length ? raw.charAt(slash + 1) : "\\";
+    let decoded: string = SIMPLE_ESCAPES[next] ?? next;
+    let width = slash + 1 < raw.length ? 2 : 1;
+    // The first `}` within reach of six digits; a farther one cannot close a valid code point.
+    const near =
+      next === "u" && raw.charAt(slash + 2) === "{" ? raw.slice(slash + 3, slash + 10) : "";
+    const close = near.indexOf("}");
+    const body = close < 0 ? "" : near.slice(0, close);
+    const cp = HEX_CODE_POINT.test(body) ? parseInt(body, 16) : -1;
+    if (cp >= 0 && cp <= 0x10ffff) {
+      decoded = String.fromCodePoint(cp);
+      width = close + 4;
+    } else if (next === "u" && HEX4.test(raw.slice(slash + 2, slash + 6))) {
+      decoded = String.fromCharCode(parseInt(raw.slice(slash + 2, slash + 6), 16));
+      width = 6;
+    } else if (next === "x" && HEX2.test(raw.slice(slash + 2, slash + 4))) {
+      decoded = String.fromCharCode(parseInt(raw.slice(slash + 2, slash + 4), 16));
+      width = 4;
+    }
+    for (let k = 0; k < decoded.length; k += 1) offsets.push(base + slash);
+    out.push(decoded);
+    i = slash + width;
+  }
+};
+
+/** One literal's text with every escape read as JavaScript reads it. */
+export function decodeLiteral(raw: string): string {
+  const out: string[] = [];
+  decodeJavaScriptEscapes(raw, 0, out, []);
+  return out.join("");
+}
+
+/**
+ * Every non-empty string and template literal in a text, decoded by `decode`, joined by CR LF,
+ * with the file offset of each character. A separator maps to the end of the literal before it.
+ */
+function literalView(text: string, decode: LiteralDecoder): View | undefined {
+  const out: string[] = [];
   const offsets: number[] = [];
   for (const m of text.matchAll(SOURCE_LITERAL)) {
     const raw = m[1] ?? m[2] ?? m[3];
     if (raw === undefined || raw.length === 0) continue;
     const base = m.index + 1;
-    if (out.length > 0) {
-      out += "\r\n";
+    if (offsets.length > 0) {
+      out.push("\r\n");
       const prev = offsets[offsets.length - 1] ?? base;
       offsets.push(prev, prev);
     }
-    let last = 0;
-    for (const e of raw.matchAll(SOURCE_ESCAPE)) {
-      for (let i = last; i < e.index; i += 1) offsets.push(base + i);
-      out += raw.slice(last, e.index);
-      out += decodeEscape(e[1] ?? "");
-      offsets.push(base + e.index);
-      last = e.index + e[0].length;
-    }
-    for (let i = last; i < raw.length; i += 1) offsets.push(base + i);
-    out += raw.slice(last);
+    decode(raw, base, out, offsets);
   }
-  if (out.length === 0 || out === text) return undefined;
-  return { text: out, at: (o) => offsets[o] ?? offsets[offsets.length - 1] ?? 0, literal: true };
+  const joined = out.join("");
+  if (joined.length === 0 || joined === text) return undefined;
+  return { text: joined, at: (o) => offsets[o] ?? offsets[offsets.length - 1] ?? 0, literal: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -346,15 +423,148 @@ const CCDA_ELEMENTS: ReadonlyArray<readonly [string, PhiRule]> = [
   ["county", "address"],
 ];
 
-const CCDA_ELEMENT_RES: ReadonlyArray<readonly [string, PhiRule, RegExp]> = CCDA_ELEMENTS.map(
-  ([el, rule]) =>
-    [el, rule, new RegExp(`<(?:\\w+:)?${el}\\b[^>]*>([^<]*)</(?:\\w+:)?${el}>`, "g")] as const,
-);
+/**
+ * For each element, the start of its tag (`<given`, `<v3:given`) and its closing tag, read at one
+ * place. The text between is found with {@link NextIndex}, so the scan stays linear in the header.
+ */
+const CCDA_ELEMENT_RES: ReadonlyArray<readonly [string, PhiRule, RegExp, RegExp]> =
+  CCDA_ELEMENTS.map(
+    ([el, rule]) =>
+      [
+        el,
+        rule,
+        new RegExp(`<(?:\\w+:)?${el}\\b`, "g"),
+        new RegExp(`</(?:\\w+:)?${el}>`, "y"),
+      ] as const,
+  );
+
+/** The start of a `birthTime` tag. */
+const BIRTH_TIME_OPEN = /<(?:\w+:)?birthTime\b/g;
+
+/** Every `value="` that starts a word, the only one the `birthTime` rule reads. */
+const VALUE_ATTRIBUTE = /\bvalue="/g;
+
+/**
+ * Where a character next occurs at or after each offset of a text, built once per text: `-1` when it
+ * does not occur again. One pass, so every lookup after it is constant time.
+ */
+type NextIndex = Int32Array;
+
+function nextIndex(text: string, ch: string): NextIndex {
+  const table = new Int32Array(text.length + 1);
+  let next = -1;
+  table[text.length] = next;
+  for (let i = text.length - 1; i >= 0; i -= 1) {
+    if (text.charAt(i) === ch) next = i;
+    table[i] = next;
+  }
+  return table;
+}
+
+/**
+ * Each header element's direct text, as `<el ...>text</el>` reads it with a prefix allowed on
+ * either tag: the first `>` after the tag name ends the start tag, the text runs to the next `<`,
+ * and the closing tag must start there. Matches do not overlap, and a start that fails is followed
+ * by a search from the next character, so this finds what the single pattern
+ * `<(?:\w+:)?el\b[^>]*>([^<]*)</(?:\w+:)?el>` finds with `matchAll`, in time linear in the header
+ * however many start tags are never closed.
+ */
+function* elementTexts(
+  header: string,
+  open: RegExp,
+  close: RegExp,
+  gt: NextIndex,
+  lt: NextIndex,
+): Generator<{ text: string; at: number }> {
+  open.lastIndex = 0;
+  for (let m = open.exec(header); m !== null; m = open.exec(header)) {
+    const end = gt[m.index + m[0].length] ?? -1;
+    const textEnd = end < 0 ? -1 : (lt[end + 1] ?? -1);
+    close.lastIndex = textEnd;
+    if (textEnd >= 0 && close.test(header)) {
+      yield { text: header.slice(end + 1, textEnd), at: m.index };
+      open.lastIndex = close.lastIndex;
+    } else {
+      open.lastIndex = m.index + 1;
+    }
+  }
+}
+
+/**
+ * Each `birthTime` tag's `value` attribute: the last word-initial `value` with an opening quote
+ * before the tag's first `>`, whose value runs to the next quote, or failing that the one before it.
+ * Matches do not overlap, so this finds what the single pattern
+ * `<(?:\w+:)?birthTime\b[^>]*\bvalue="([^"]*)"` finds with `matchAll`, in linear time.
+ */
+function* birthTimeValues(
+  header: string,
+  gt: NextIndex,
+  quote: NextIndex,
+): Generator<{ text: string; at: number }> {
+  const values = [...header.matchAll(VALUE_ATTRIBUTE)].map((v) => v.index);
+  BIRTH_TIME_OPEN.lastIndex = 0;
+  for (let m = BIRTH_TIME_OPEN.exec(header); m !== null; m = BIRTH_TIME_OPEN.exec(header)) {
+    const from = m.index + m[0].length;
+    const tagEnd = gt[from] ?? -1;
+    const limit = tagEnd < 0 ? header.length : tagEnd;
+    // The last `value="` that starts in the tag, then the one before it.
+    let i = lastBelow(values, limit);
+    let found: { text: string; at: number; end: number } | undefined;
+    for (let tries = 0; tries < 2 && i >= 0 && (values[i] ?? -1) >= from; tries += 1, i -= 1) {
+      const valueAt = (values[i] ?? 0) + 7;
+      const valueEnd = quote[valueAt] ?? -1;
+      if (valueEnd >= 0) {
+        found = { text: header.slice(valueAt, valueEnd), at: m.index, end: valueEnd + 1 };
+        break;
+      }
+    }
+    if (found === undefined) {
+      BIRTH_TIME_OPEN.lastIndex = m.index + 1;
+      continue;
+    }
+    yield { text: found.text, at: found.at };
+    BIRTH_TIME_OPEN.lastIndex = found.end;
+  }
+}
+
+/** The index in an ascending list of the last entry below `limit`, or `-1` when there is none. */
+function lastBelow(sorted: readonly number[], limit: number): number {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((sorted[mid] ?? limit) < limit) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo - 1;
+}
 
 const CCDA_PLACES: readonly string[] = [
   ...CCDA_ELEMENTS.map(([el]) => `<${el}>`),
   "birthTime@value",
 ];
+
+/**
+ * Every value the C-CDA rules read in a document header, in the order they are checked: each
+ * element's direct text, then each `birthTime` value, with the place, the rule and the offset of
+ * the tag.
+ */
+export function ccdaHeaderValues(
+  header: string,
+): { text: string; place: string; rule: PhiRule; at: number }[] {
+  const out: { text: string; place: string; rule: PhiRule; at: number }[] = [];
+  const gt = nextIndex(header, ">");
+  const lt = nextIndex(header, "<");
+  for (const [el, rule, open, close] of CCDA_ELEMENT_RES) {
+    for (const m of elementTexts(header, open, close, gt, lt)) {
+      out.push({ text: m.text, place: `<${el}>`, rule, at: m.at });
+    }
+  }
+  for (const m of birthTimeValues(header, gt, nextIndex(header, '"'))) {
+    out.push({ text: m.text, place: "birthTime@value", rule: "birth-date", at: m.at });
+  }
+  return out;
+}
 
 function scanCcda(view: View, allowed: ReadonlySet<string>, emit: Emit): void {
   const content = view.text;
@@ -371,12 +581,7 @@ function scanCcda(view: View, allowed: ReadonlySet<string>, emit: Emit): void {
     if (v.length === 0 || SUBSTITUTION_SITE.test(v)) return;
     if (!allowed.has(v.toUpperCase())) emit(place, rule, at, v);
   };
-  for (const [el, rule, re] of CCDA_ELEMENT_RES) {
-    for (const m of header.matchAll(re)) check(m[1] ?? "", `<${el}>`, rule, m.index);
-  }
-  for (const m of header.matchAll(/<(?:\w+:)?birthTime\b[^>]*\bvalue="([^"]*)"/g)) {
-    check(m[1] ?? "", "birthTime@value", "birth-date", m.index);
-  }
+  for (const m of ccdaHeaderValues(header)) check(m.text, m.place, m.rule, m.at);
 }
 
 // ---------------------------------------------------------------------------
@@ -540,7 +745,71 @@ function scanTelecom(view: View, allowed: ReadonlySet<string>, emit: Emit): void
 // ---------------------------------------------------------------------------
 
 const DASHED_SSN = /\b\d{3}-\d{2}-\d{4}\b/g;
-const EMAIL_SHAPE = /\b[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b/g;
+
+/** The characters of an address's local part, of its domain, and of a word, as the floor reads them. */
+const LOCAL_CHAR = /[A-Za-z0-9._%+-]/;
+const DOMAIN_CHAR = /[A-Za-z0-9.-]/;
+const LETTER = /[A-Za-z]/;
+const WORD_CHAR = /\w/;
+
+/**
+ * Every email shape in a text: what `matchAll` finds with the floor's pattern
+ * `\b[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b`, the same matches at the same offsets, in
+ * time linear in the text. The pattern tries each start in a long run of local-part characters
+ * and reads to the run's end from each, which is quadratic on a line with no `@`; this reads from
+ * each `@` instead. The local part is the run of local-part characters before the `@`, starting at
+ * its first word boundary at or after the end of the last match. The domain is the longest run of
+ * domain characters after the `@` that ends in a dot, two or more letters and a word boundary.
+ */
+export function* emailMatches(
+  text: string,
+): Generator<{ index: number; value: string; domain: string }> {
+  let lastEnd = 0;
+  for (let at = text.indexOf("@"); at >= 0; at = text.indexOf("@", at + 1)) {
+    if (at < lastEnd) continue;
+    let start = at;
+    while (start > lastEnd && LOCAL_CHAR.test(text.charAt(start - 1))) start -= 1;
+    let index = -1;
+    for (let p = start; p < at; p += 1) {
+      if (wordAt(text, p - 1) !== wordAt(text, p)) {
+        index = p;
+        break;
+      }
+    }
+    if (index < 0) continue;
+    const end = domainEnd(text, at + 1);
+    if (end < 0) continue;
+    yield { index, value: text.slice(index, end), domain: text.slice(at + 1, end) };
+    lastEnd = end;
+  }
+}
+
+/** Whether the character at `i` is a word character; outside the text it is not. */
+function wordAt(text: string, i: number): boolean {
+  return i >= 0 && i < text.length && WORD_CHAR.test(text.charAt(i));
+}
+
+/**
+ * Where the domain that starts at `from` ends, or `-1`: the end of the longest run of domain
+ * characters there that is at least one character, a dot, two or more letters, and then no word
+ * character. A letter run can only end at a word boundary where it ends, so each dot is tried once,
+ * from the right.
+ */
+function domainEnd(text: string, from: number): number {
+  let end = from;
+  while (end < text.length && DOMAIN_CHAR.test(text.charAt(end))) end += 1;
+  let letters = end;
+  for (let dot = end - 1; dot > from; dot -= 1) {
+    const ch = text.charAt(dot);
+    if (ch === ".") {
+      if (letters - dot - 1 >= 2 && !wordAt(text, letters)) return letters;
+      letters = dot;
+    } else if (!LETTER.test(ch)) {
+      letters = dot;
+    }
+  }
+  return -1;
+}
 
 /** The engine's reading of an address it compares with an `EMAIL` line. */
 function withRunBefore(text: string, index: number, matched: string): string {
@@ -550,9 +819,35 @@ function withRunBefore(text: string, index: number, matched: string): string {
 }
 
 /**
+ * The floor values the engine reports itself in a file, as `(ssn)` or `(email)` and the value: what
+ * its own floor finds and does not clear in the raw text and, for a source, in its decoded view. A
+ * dashed SSN shape is cleared by an `ID` line, and an email by its `EMAILDOMAIN`, a global `EMAIL`
+ * line, or one that names this file.
+ */
+function engineFloorValues(texts: readonly string[], path: string, allow: AllowList): Set<string> {
+  const reported = new Set<string>();
+  const fileEmails = allow.fileEmails.get(path);
+  for (const text of texts) {
+    for (const m of text.matchAll(DASHED_SSN)) {
+      const value = m[0];
+      if (allow.ids.has(value.toUpperCase()) || allow.ids.has(value.replace(/\D/g, ""))) continue;
+      reported.add(`(ssn)\0${value}`);
+    }
+    for (const m of emailMatches(text)) {
+      if (allow.emailDomains.has(m.domain.toLowerCase())) continue;
+      const longer = withRunBefore(text, m.index, m.value).toLowerCase();
+      if (allow.emails.has(longer) || fileEmails?.has(longer) === true) continue;
+      reported.add(`(email)\0${m.value}`);
+    }
+  }
+  return reported;
+}
+
+/**
  * The floor over one view. On the raw view, only what the engine's own floor clears (a dashed SSN
  * shape an `ID` line declares, an email an `EMAIL` line declares), since the engine reports the
- * rest. On the literal view, everything the raw view did not match.
+ * rest. On the literal view, everything the raw view did not match and the engine does not report
+ * itself from its decoded view of a source (`engineReports`), so no value is reported twice.
  */
 function scanFloor(
   view: View,
@@ -560,12 +855,14 @@ function scanFloor(
   allow: AllowList,
   emit: Emit,
   rawValues: Set<string>,
+  engineReports: ReadonlySet<string>,
 ): void {
   const text = view.text;
   for (const m of text.matchAll(DASHED_SSN)) {
     const value = m[0];
     if (view.literal) {
-      if (!rawValues.has(`(ssn)\0${value}`)) emit("(ssn)", "ssn", m.index, value);
+      const key = `(ssn)\0${value}`;
+      if (!rawValues.has(key) && !engineReports.has(key)) emit("(ssn)", "ssn", m.index, value);
       continue;
     }
     rawValues.add(`(ssn)\0${value}`);
@@ -574,11 +871,12 @@ function scanFloor(
     }
   }
   const fileEmails = allow.fileEmails.get(path);
-  for (const m of text.matchAll(EMAIL_SHAPE)) {
-    if (allow.emailDomains.has((m[1] ?? "").toLowerCase())) continue;
-    const value = m[0];
+  for (const m of emailMatches(text)) {
+    if (allow.emailDomains.has(m.domain.toLowerCase())) continue;
+    const value = m.value;
     if (view.literal) {
-      if (!rawValues.has(`(email)\0${value}`)) emit("(email)", "email", m.index, value);
+      const key = `(email)\0${value}`;
+      if (!rawValues.has(key) && !engineReports.has(key)) emit("(email)", "email", m.index, value);
       continue;
     }
     rawValues.add(`(email)\0${value}`);
@@ -625,9 +923,13 @@ export function deidFieldDetector(helpers: EngineHelpers): PhiDetector {
         return [];
       }
       pending = undefined;
+      const engineTexts = [text];
       if (helpers.isSourceLiteralContainer(path)) {
         const decoded = helpers.decodeSourceLiterals(text);
-        if (decoded !== text) pending = { path, text: decoded };
+        if (decoded !== text) {
+          pending = { path, text: decoded };
+          engineTexts.push(decoded);
+        }
       }
 
       const lineOf = lineIndex(text);
@@ -638,8 +940,20 @@ export function deidFieldDetector(helpers: EngineHelpers): PhiDetector {
 
       const raw: View = { text, at: (o) => o, literal: false };
       const views: View[] = [raw];
-      const literals = literalView(text);
+      const literals = literalView(text, decodeWireEscapes);
       if (literals !== undefined) views.push(literals);
+      // The same literals with every escape read as JavaScript reads it (`\u{7c}`, `\-`), added
+      // when it differs. It reports only a value, and a line, the views before it did not.
+      const decodedLiterals = literalView(text, decodeJavaScriptEscapes);
+      const extra =
+        decodedLiterals !== undefined && decodedLiterals.text !== literals?.text
+          ? decodedLiterals
+          : undefined;
+      if (extra !== undefined) views.push(extra);
+      // Read only when a literal view exists: the raw view never consults it.
+      const engineReports =
+        views.length === 1 ? new Set<string>() : engineFloorValues(engineTexts, path, allow);
+      const reportedLines = new Set<string>();
 
       for (const view of views) {
         const emit: Emit = (place, rule, offset, value) => {
@@ -647,10 +961,14 @@ export function deidFieldDetector(helpers: EngineHelpers): PhiDetector {
           if (view.literal) {
             if (rawFound.has(key)) return;
           }
+          const line = lineOf(view.at(offset));
+          const at = `${place}\0${rule}\0${String(line)}`;
+          if (view === extra && reportedLines.has(at)) return;
           rawFound.add(key);
-          out.push({ place, rule, line: lineOf(view.at(offset)) });
+          reportedLines.add(at);
+          out.push({ place, rule, line });
         };
-        scanFloor(view, path, allow, emit, floorValues);
+        scanFloor(view, path, allow, emit, floorValues, engineReports);
         scanHl7(view, allowed, emit);
         scanCcda(view, allowed, emit);
         scanX12(view, allowed, emit);

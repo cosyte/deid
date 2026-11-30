@@ -37,15 +37,20 @@ import {
   type AllowList,
   type PhiFinding,
 } from "@cosyte/script-utils/phi-scan";
+import fc from "fast-check";
 import { afterAll, describe, expect, it } from "vitest";
 
 import {
+  ccdaHeaderValues,
+  decodeLiteral,
   deidFieldDetector,
+  emailMatches,
   isStagedReadable,
   isWalkReadable,
   lineIndex,
   SCAN_ROOTS,
 } from "../../scripts/phi-scan.js";
+import { checkProperty } from "../_helpers/property.js";
 import { ON_WINDOWS } from "../_helpers/runtime.js";
 
 const REPO_ROOT = process.cwd();
@@ -388,6 +393,68 @@ describe("deid-fields: the literal view of a source", () => {
   });
 });
 
+describe("deid-fields: escapes as JavaScript reads them", () => {
+  const path = "test/hl7/case.test.ts";
+  const BACKSLASH = String.fromCharCode(92);
+
+  it("reads a message whose separators are spelled as code point escapes", () => {
+    const spelled = asLiteral([MSH, PID_DIRTY].join(CR)).replaceAll(BAR, `${BACKSLASH}u{7c}`);
+    const found = detect(path, `const m = "${spelled}";\n`);
+    expect(places(found)).toEqual(PID_DIRTY_PLACES);
+    expect(new Set(found.map((f) => f.line))).toEqual(new Set([1]));
+  });
+
+  it("reports a declared SSN behind an escaped dash, and leaves an undeclared one to the engine", () => {
+    const declared = V.ssnDeclared.replaceAll(HYPHEN, `${BACKSLASH}${HYPHEN}`);
+    expect(detect(path, `x\nconst a = "${declared}";\n`, [`ID ${V.ssnDeclared}`])).toEqual([
+      { place: "(ssn)", rule: "ssn", line: 2 },
+    ]);
+    const undeclared = V.ssn.replaceAll(HYPHEN, `${BACKSLASH}${HYPHEN}`);
+    expect(detect(path, `const a = "${undeclared}";\n`)).toEqual([]);
+  });
+
+  it("reports a value once at its place and line, however each view spells it", () => {
+    const pid = segAt("PID", { 5: `${V.fam}${BACKSLASH}T${BACKSLASH}${V.giv}^${DECLARED.giv}` });
+    const found = detect(path, `const m = "${asLiteral([MSH, pid].join(CR))}";\n`);
+    expect(found).toEqual([{ place: "PID-5.1", rule: "phi-field", line: 1 }]);
+  });
+
+  it("decodes a literal exactly as the engine decodes a source", () => {
+    const piece = fc.oneof(
+      fc.constantFrom(
+        BACKSLASH,
+        `${BACKSLASH}${BACKSLASH}`,
+        "u",
+        "x",
+        "{",
+        "}",
+        "7c",
+        "10FFFF",
+        "110000",
+        "0",
+        "2d",
+        "002D",
+        "n",
+        "r",
+        "t",
+        "b",
+        "f",
+        "v",
+        HYPHEN,
+        "a",
+      ),
+      fc.string({ unit: "binary-ascii", maxLength: 3 }),
+    );
+    checkProperty(
+      "a literal decodes as the engine decodes it",
+      fc.property(fc.array(piece, { maxLength: 24 }), (pieces) => {
+        const raw = pieces.join("");
+        expect(decodeLiteral(raw)).toBe(decodeSourceLiterals(raw));
+      }),
+    );
+  });
+});
+
 describe("lineIndex", () => {
   it("counts CR LF, a lone CR and a lone LF as one line end each", () => {
     const text = "a\nbc\r\nd\re\r\r\nf";
@@ -464,6 +531,74 @@ describe("deid-fields: C-CDA", () => {
     );
     expect(places(detect(path, text))).toEqual(["<family>", "<given>"]);
     expect(detect(path, cda(el("given", `<![CDATA[${V.giv}]]>`)))).toEqual([]);
+  });
+});
+
+/** The C-CDA header elements the rules read, with their rule, as the plug-in lists them. */
+const CCDA_RULES: readonly (readonly [string, string])[] = [
+  ["given", "name"],
+  ["family", "name"],
+  ["prefix", "name"],
+  ["suffix", "name"],
+  ["name", "name"],
+  ["streetAddressLine", "address"],
+  ["city", "address"],
+  ["county", "address"],
+];
+
+/** What the single patterns the C-CDA rules were first written as read in a header. */
+function ccdaByPattern(
+  header: string,
+): { text: string; place: string; rule: string; at: number }[] {
+  const out: { text: string; place: string; rule: string; at: number }[] = [];
+  for (const [name, rule] of CCDA_RULES) {
+    const re = new RegExp(`<(?:\\w+:)?${name}\\b[^>]*>([^<]*)</(?:\\w+:)?${name}>`, "g");
+    for (const m of header.matchAll(re)) {
+      out.push({ text: m[1] ?? "", place: `<${name}>`, rule, at: m.index });
+    }
+  }
+  for (const m of header.matchAll(/<(?:\w+:)?birthTime\b[^>]*\bvalue="([^"]*)"/g)) {
+    out.push({ text: m[1] ?? "", place: "birthTime@value", rule: "birth-date", at: m.index });
+  }
+  return out;
+}
+
+describe("deid-fields: C-CDA, read in linear time", () => {
+  it("reads exactly what the single patterns read, value, place and offset", () => {
+    const piece = fc.constantFrom(
+      "<",
+      ">",
+      "</",
+      '"',
+      " ",
+      ":",
+      "=",
+      "x",
+      "_",
+      "\n",
+      "v3:",
+      "given",
+      "given:",
+      "family",
+      "name",
+      "birthTime",
+      'value="',
+      'xvalue="',
+      // Each tag split where it is written, so this file reads clean.
+      ["<", "given>"].join(""),
+      ["</", "given>"].join(""),
+      ["<", "v3:given>"].join(""),
+      ["</", "v3:given>"].join(""),
+      ["<birth", 'Time value="'].join(""),
+      "/>",
+    );
+    checkProperty(
+      "C-CDA header values match the single patterns",
+      fc.property(fc.array(piece, { maxLength: 40 }), (pieces) => {
+        const header = pieces.join("");
+        expect(ccdaHeaderValues(header)).toEqual(ccdaByPattern(header));
+      }),
+    );
   });
 });
 
@@ -591,6 +726,54 @@ describe("deid-fields: the floor", () => {
 // The shape of a finding, and time
 // ---------------------------------------------------------------------------
 
+describe("deid-fields: the floor in a source the engine decodes", () => {
+  const path = "test/hl7/case.test.ts";
+  const BACKSLASH = String.fromCharCode(92);
+
+  it("leaves an escaped SSN or email to the engine, which reports it from its decoded view", () => {
+    const ssn = V.ssn.replaceAll(HYPHEN, `${BACKSLASH}x2d`);
+    const email = V.email.replace(AT, `${BACKSLASH}x40`);
+    expect(detect(path, `const a = "${ssn}";\nconst b = "${email}";\n`)).toEqual([]);
+  });
+
+  it("still reports an escaped SSN an ID line declares, or an email an EMAIL line declares", () => {
+    const ssn = V.ssnDeclared.replaceAll(HYPHEN, `${BACKSLASH}x2d`);
+    const email = V.emailDeclared.replace(AT, `${BACKSLASH}x40`);
+    const text = `const a = "${ssn}";\nconst b = "${email}";\n`;
+    expect(detect(path, text, [`ID ${V.ssnDeclared}`, `EMAIL ${V.emailDeclared}`])).toEqual([
+      { place: "(ssn)", rule: "ssn", line: 1 },
+      { place: "(email)", rule: "email", line: 2 },
+    ]);
+    // An EMAIL line for another file clears nothing here, so the engine reports it.
+    expect(
+      detect(path, text, [`ID ${V.ssnDeclared}`, `EMAIL other.ts ${V.emailDeclared}`]),
+    ).toEqual([{ place: "(ssn)", rule: "ssn", line: 1 }]);
+    // A domain declaration clears it everywhere.
+    expect(detect(path, text, [`ID ${V.ssnDeclared}`, "EMAILDOMAIN clinic-a.invalid"])).toEqual([
+      { place: "(ssn)", rule: "ssn", line: 1 },
+    ]);
+  });
+});
+
+describe("deid-fields: the email shape, read in linear time", () => {
+  it("finds exactly what the floor's pattern finds, at the same offsets", () => {
+    const pattern = new RegExp(`\\b[A-Za-z0-9._%+-]+${AT}([A-Za-z0-9.-]+\\.[A-Za-z]{2,})\\b`, "g");
+    const piece = fc.oneof(
+      fc.constantFrom(AT, ".", HYPHEN, "_", "%", "+", "a", "Z", "1", " ", "\n", "co", "x.y", ":"),
+      fc.string({ unit: "binary-ascii", maxLength: 4 }),
+    );
+    checkProperty(
+      "email matches equal the floor pattern",
+      fc.property(fc.array(piece, { maxLength: 30 }), (pieces) => {
+        const text = pieces.join("");
+        const byPattern = [...text.matchAll(pattern)].map((m) => [m.index, m[0], m[1]]);
+        const found = [...emailMatches(text)].map((m) => [m.index, m.value, m.domain]);
+        expect(found).toEqual(byPattern);
+      }),
+    );
+  });
+});
+
 describe("deid-fields: what a finding carries", () => {
   it("carries a declared place, a rule and a line, and no other key", () => {
     const detector = deidFieldDetector({ decodeSourceLiterals, isSourceLiteralContainer });
@@ -648,6 +831,28 @@ describe("deid-fields: time in proportion to the file, not its square", () => {
       }
     },
   );
+
+  it("reads 40,000 C-CDA start tags that never close within the bound", { timeout: 60_000 }, () => {
+    for (const tag of ["<given ", "<v3:given ", "<birthTime "]) {
+      for (const end of ["", ">"]) {
+        const text = `<ClinicalDocument xmlns="urn:hl7-org:v3">\n${tag.repeat(LINES)}${end}`;
+        const { ms, found } = timed("test/fixtures/open.xml", text);
+        expect(found).toEqual([]);
+        expect(ms).toBeLessThan(BOUND_MS);
+      }
+    }
+  });
+
+  it("reads one long line of address characters within the bound", { timeout: 60_000 }, () => {
+    for (const text of [
+      `${"a".concat(HYPHEN).repeat(100_000)}\n`,
+      `${`x${AT}${"a.".repeat(50)}`.repeat(2_000)}\n`,
+    ]) {
+      const { ms, found } = timed("test/fixtures/long.txt", text);
+      expect(found).toEqual([]);
+      expect(ms).toBeLessThan(BOUND_MS);
+    }
+  });
 
   it("reports a finding on each of 40,000 lines within the bound", { timeout: 60_000 }, () => {
     const pid = segAt("PID", { 5: `${V.fam}^${DECLARED.giv}` });
