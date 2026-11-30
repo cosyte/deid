@@ -37,15 +37,18 @@ import {
   type AllowList,
   type PhiFinding,
 } from "@cosyte/script-utils/phi-scan";
+import fc from "fast-check";
 import { afterAll, describe, expect, it } from "vitest";
 
 import {
+  ccdaHeaderValues,
   deidFieldDetector,
   isStagedReadable,
   isWalkReadable,
   lineIndex,
   SCAN_ROOTS,
 } from "../../scripts/phi-scan.js";
+import { checkProperty } from "../_helpers/property.js";
 import { ON_WINDOWS } from "../_helpers/runtime.js";
 
 const REPO_ROOT = process.cwd();
@@ -467,6 +470,74 @@ describe("deid-fields: C-CDA", () => {
   });
 });
 
+/** The C-CDA header elements the rules read, with their rule, as the plug-in lists them. */
+const CCDA_RULES: readonly (readonly [string, string])[] = [
+  ["given", "name"],
+  ["family", "name"],
+  ["prefix", "name"],
+  ["suffix", "name"],
+  ["name", "name"],
+  ["streetAddressLine", "address"],
+  ["city", "address"],
+  ["county", "address"],
+];
+
+/** What the single patterns the C-CDA rules were first written as read in a header. */
+function ccdaByPattern(
+  header: string,
+): { text: string; place: string; rule: string; at: number }[] {
+  const out: { text: string; place: string; rule: string; at: number }[] = [];
+  for (const [name, rule] of CCDA_RULES) {
+    const re = new RegExp(`<(?:\\w+:)?${name}\\b[^>]*>([^<]*)</(?:\\w+:)?${name}>`, "g");
+    for (const m of header.matchAll(re)) {
+      out.push({ text: m[1] ?? "", place: `<${name}>`, rule, at: m.index });
+    }
+  }
+  for (const m of header.matchAll(/<(?:\w+:)?birthTime\b[^>]*\bvalue="([^"]*)"/g)) {
+    out.push({ text: m[1] ?? "", place: "birthTime@value", rule: "birth-date", at: m.index });
+  }
+  return out;
+}
+
+describe("deid-fields: C-CDA, read in linear time", () => {
+  it("reads exactly what the single patterns read, value, place and offset", () => {
+    const piece = fc.constantFrom(
+      "<",
+      ">",
+      "</",
+      '"',
+      " ",
+      ":",
+      "=",
+      "x",
+      "_",
+      "\n",
+      "v3:",
+      "given",
+      "given:",
+      "family",
+      "name",
+      "birthTime",
+      'value="',
+      'xvalue="',
+      // Each tag split where it is written, so this file reads clean.
+      ["<", "given>"].join(""),
+      ["</", "given>"].join(""),
+      ["<", "v3:given>"].join(""),
+      ["</", "v3:given>"].join(""),
+      ["<birth", 'Time value="'].join(""),
+      "/>",
+    );
+    checkProperty(
+      "C-CDA header values match the single patterns",
+      fc.property(fc.array(piece, { maxLength: 40 }), (pieces) => {
+        const header = pieces.join("");
+        expect(ccdaHeaderValues(header)).toEqual(ccdaByPattern(header));
+      }),
+    );
+  });
+});
+
 /** A 106-character ISA header with `*` elements and `~` segments. */
 function isa(): string {
   const fields = ["ISA", "00", "".padEnd(10), "00", "".padEnd(10), "ZZ", "S".padEnd(15), "ZZ"];
@@ -648,6 +719,17 @@ describe("deid-fields: time in proportion to the file, not its square", () => {
       }
     },
   );
+
+  it("reads 40,000 C-CDA start tags that never close within the bound", { timeout: 60_000 }, () => {
+    for (const tag of ["<given ", "<v3:given ", "<birthTime "]) {
+      for (const end of ["", ">"]) {
+        const text = `<ClinicalDocument xmlns="urn:hl7-org:v3">\n${tag.repeat(LINES)}${end}`;
+        const { ms, found } = timed("test/fixtures/open.xml", text);
+        expect(found).toEqual([]);
+        expect(ms).toBeLessThan(BOUND_MS);
+      }
+    }
+  });
 
   it("reports a finding on each of 40,000 lines within the bound", { timeout: 60_000 }, () => {
     const pid = segAt("PID", { 5: `${V.fam}^${DECLARED.giv}` });

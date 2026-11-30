@@ -346,15 +346,148 @@ const CCDA_ELEMENTS: ReadonlyArray<readonly [string, PhiRule]> = [
   ["county", "address"],
 ];
 
-const CCDA_ELEMENT_RES: ReadonlyArray<readonly [string, PhiRule, RegExp]> = CCDA_ELEMENTS.map(
-  ([el, rule]) =>
-    [el, rule, new RegExp(`<(?:\\w+:)?${el}\\b[^>]*>([^<]*)</(?:\\w+:)?${el}>`, "g")] as const,
-);
+/**
+ * For each element, the start of its tag (`<given`, `<v3:given`) and its closing tag, read at one
+ * place. The text between is found with {@link NextIndex}, so the scan stays linear in the header.
+ */
+const CCDA_ELEMENT_RES: ReadonlyArray<readonly [string, PhiRule, RegExp, RegExp]> =
+  CCDA_ELEMENTS.map(
+    ([el, rule]) =>
+      [
+        el,
+        rule,
+        new RegExp(`<(?:\\w+:)?${el}\\b`, "g"),
+        new RegExp(`</(?:\\w+:)?${el}>`, "y"),
+      ] as const,
+  );
+
+/** The start of a `birthTime` tag. */
+const BIRTH_TIME_OPEN = /<(?:\w+:)?birthTime\b/g;
+
+/** Every `value="` that starts a word, the only one the `birthTime` rule reads. */
+const VALUE_ATTRIBUTE = /\bvalue="/g;
+
+/**
+ * Where a character next occurs at or after each offset of a text, built once per text: `-1` when it
+ * does not occur again. One pass, so every lookup after it is constant time.
+ */
+type NextIndex = Int32Array;
+
+function nextIndex(text: string, ch: string): NextIndex {
+  const table = new Int32Array(text.length + 1);
+  let next = -1;
+  table[text.length] = next;
+  for (let i = text.length - 1; i >= 0; i -= 1) {
+    if (text.charAt(i) === ch) next = i;
+    table[i] = next;
+  }
+  return table;
+}
+
+/**
+ * Each header element's direct text, as `<el ...>text</el>` reads it with a prefix allowed on
+ * either tag: the first `>` after the tag name ends the start tag, the text runs to the next `<`,
+ * and the closing tag must start there. Matches do not overlap, and a start that fails is followed
+ * by a search from the next character, so this finds what the single pattern
+ * `<(?:\w+:)?el\b[^>]*>([^<]*)</(?:\w+:)?el>` finds with `matchAll`, in time linear in the header
+ * however many start tags are never closed.
+ */
+function* elementTexts(
+  header: string,
+  open: RegExp,
+  close: RegExp,
+  gt: NextIndex,
+  lt: NextIndex,
+): Generator<{ text: string; at: number }> {
+  open.lastIndex = 0;
+  for (let m = open.exec(header); m !== null; m = open.exec(header)) {
+    const end = gt[m.index + m[0].length] ?? -1;
+    const textEnd = end < 0 ? -1 : (lt[end + 1] ?? -1);
+    close.lastIndex = textEnd;
+    if (textEnd >= 0 && close.test(header)) {
+      yield { text: header.slice(end + 1, textEnd), at: m.index };
+      open.lastIndex = close.lastIndex;
+    } else {
+      open.lastIndex = m.index + 1;
+    }
+  }
+}
+
+/**
+ * Each `birthTime` tag's `value` attribute: the last word-initial `value` with an opening quote
+ * before the tag's first `>`, whose value runs to the next quote, or failing that the one before it.
+ * Matches do not overlap, so this finds what the single pattern
+ * `<(?:\w+:)?birthTime\b[^>]*\bvalue="([^"]*)"` finds with `matchAll`, in linear time.
+ */
+function* birthTimeValues(
+  header: string,
+  gt: NextIndex,
+  quote: NextIndex,
+): Generator<{ text: string; at: number }> {
+  const values = [...header.matchAll(VALUE_ATTRIBUTE)].map((v) => v.index);
+  BIRTH_TIME_OPEN.lastIndex = 0;
+  for (let m = BIRTH_TIME_OPEN.exec(header); m !== null; m = BIRTH_TIME_OPEN.exec(header)) {
+    const from = m.index + m[0].length;
+    const tagEnd = gt[from] ?? -1;
+    const limit = tagEnd < 0 ? header.length : tagEnd;
+    // The last `value="` that starts in the tag, then the one before it.
+    let i = lastBelow(values, limit);
+    let found: { text: string; at: number; end: number } | undefined;
+    for (let tries = 0; tries < 2 && i >= 0 && (values[i] ?? -1) >= from; tries += 1, i -= 1) {
+      const valueAt = (values[i] ?? 0) + 7;
+      const valueEnd = quote[valueAt] ?? -1;
+      if (valueEnd >= 0) {
+        found = { text: header.slice(valueAt, valueEnd), at: m.index, end: valueEnd + 1 };
+        break;
+      }
+    }
+    if (found === undefined) {
+      BIRTH_TIME_OPEN.lastIndex = m.index + 1;
+      continue;
+    }
+    yield { text: found.text, at: found.at };
+    BIRTH_TIME_OPEN.lastIndex = found.end;
+  }
+}
+
+/** The index in an ascending list of the last entry below `limit`, or `-1` when there is none. */
+function lastBelow(sorted: readonly number[], limit: number): number {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((sorted[mid] ?? limit) < limit) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo - 1;
+}
 
 const CCDA_PLACES: readonly string[] = [
   ...CCDA_ELEMENTS.map(([el]) => `<${el}>`),
   "birthTime@value",
 ];
+
+/**
+ * Every value the C-CDA rules read in a document header, in the order they are checked: each
+ * element's direct text, then each `birthTime` value, with the place, the rule and the offset of
+ * the tag.
+ */
+export function ccdaHeaderValues(
+  header: string,
+): { text: string; place: string; rule: PhiRule; at: number }[] {
+  const out: { text: string; place: string; rule: PhiRule; at: number }[] = [];
+  const gt = nextIndex(header, ">");
+  const lt = nextIndex(header, "<");
+  for (const [el, rule, open, close] of CCDA_ELEMENT_RES) {
+    for (const m of elementTexts(header, open, close, gt, lt)) {
+      out.push({ text: m.text, place: `<${el}>`, rule, at: m.at });
+    }
+  }
+  for (const m of birthTimeValues(header, gt, nextIndex(header, '"'))) {
+    out.push({ text: m.text, place: "birthTime@value", rule: "birth-date", at: m.at });
+  }
+  return out;
+}
 
 function scanCcda(view: View, allowed: ReadonlySet<string>, emit: Emit): void {
   const content = view.text;
@@ -371,12 +504,7 @@ function scanCcda(view: View, allowed: ReadonlySet<string>, emit: Emit): void {
     if (v.length === 0 || SUBSTITUTION_SITE.test(v)) return;
     if (!allowed.has(v.toUpperCase())) emit(place, rule, at, v);
   };
-  for (const [el, rule, re] of CCDA_ELEMENT_RES) {
-    for (const m of header.matchAll(re)) check(m[1] ?? "", `<${el}>`, rule, m.index);
-  }
-  for (const m of header.matchAll(/<(?:\w+:)?birthTime\b[^>]*\bvalue="([^"]*)"/g)) {
-    check(m[1] ?? "", "birthTime@value", "birth-date", m.index);
-  }
+  for (const m of ccdaHeaderValues(header)) check(m.text, m.place, m.rule, m.at);
 }
 
 // ---------------------------------------------------------------------------
