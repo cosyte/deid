@@ -33,7 +33,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 import { parseCcda, parseSecureXml, resolveLimits, serializeCcda } from "@cosyte/ccda";
-import { parseResource, serializeResource } from "@cosyte/fhir";
+import { serializeResource } from "@cosyte/fhir";
 import { parseHL7 } from "@cosyte/hl7";
 import { parseTelecom } from "@cosyte/ncpdp/telecom";
 import { parseX12 } from "@cosyte/x12";
@@ -51,6 +51,7 @@ import { deidentifyHl7 } from "../src/hl7/index.js";
 import { deidentifyTelecom } from "../src/ncpdp/index.js";
 import { deidentifyX12 } from "../src/x12/index.js";
 import { buildPhiDataset } from "./_helpers/dicom/fixtures.js";
+import { readFhir } from "./_helpers/peers.js";
 
 const ctx = (): ReturnType<typeof createDeidContext> =>
   createDeidContext({ key: "enumeration-closure", patientId: "p-closure" });
@@ -231,7 +232,7 @@ const FHIR_PRIMITIVE_META = JSON.stringify({
 });
 
 describe("closure: a FHIR primitive's side-channel metadata", () => {
-  const result = deidentifyFhir(parseResource(FHIR_PRIMITIVE_META).resource, { context: ctx() });
+  const result = deidentifyFhir(readFhir(FHIR_PRIMITIVE_META), { context: ctx() });
   const wire = serializeResource(result.document);
   const loci = new Set(result.unexaminedResiduals.map((r) => r.locus));
 
@@ -272,7 +273,7 @@ const FHIR_ADDRESS = JSON.stringify({
 });
 
 describe("closure: what a rebuilt FHIR address KEEPS is enumerated", () => {
-  const result = deidentifyFhir(parseResource(FHIR_ADDRESS).resource, { context: ctx() });
+  const result = deidentifyFhir(readFhir(FHIR_ADDRESS), { context: ctx() });
   const wire = serializeResource(result.document);
   const loci = new Set(result.unexaminedResiduals.map((r) => r.locus));
 
@@ -303,7 +304,7 @@ describe("closure: what a rebuilt FHIR address KEEPS is enumerated", () => {
     // carries whatever arrived. A part in any other shape is blocked whole, so no value inside it
     // reaches the output and none is left to count.
     const odd = deidentifyFhir(
-      parseResource(
+      readFhir(
         JSON.stringify({
           resourceType: "Patient",
           id: "p1",
@@ -311,7 +312,7 @@ describe("closure: what a rebuilt FHIR address KEEPS is enumerated", () => {
             { line: ["1 ZZSTREET"], state: { zzInner: "ZZINNERSTATE" }, postalCode: "62704" },
           ],
         }),
-      ).resource,
+      ),
       { context: ctx() },
     );
     expect(serializeResource(odd.document)).not.toContain("ZZINNERSTATE");
@@ -453,13 +454,13 @@ describe("closure: the enumeration's carrier set is the model's carrier set", ()
   it("FHIR: a primitive carries exactly `value`, `id` and `extension` beside its kind", () => {
     // The tripwire for a peer that starts modelling a fourth place a value can sit on a primitive:
     // the key set moves and this reddens, instead of the new carrier going uncounted.
-    const parsed = parseResource(
+    const parsed = readFhir(
       JSON.stringify({
         resourceType: "Observation",
         status: "final",
         _status: { id: "ZZKEYSETID", extension: [{ url: "http://zz.example" }] },
       }),
-    ).resource;
+    );
     const status = parsed.properties.find((p) => p.name === "status")?.value;
     expect(status).toBeDefined();
     expect(Object.keys(status ?? {}).sort()).toEqual(["extension", "id", "kind", "value"]);
@@ -524,8 +525,7 @@ describe("closure: the measured inventory over every committed fixture", () => {
       deidentifyCcda(parseCcda(FIX("ccda", "ccd.xml")), { context: ctx() }).unexaminedResiduals,
     ),
     fhir: total(
-      deidentifyFhir(parseResource(FIX("fhir", "bundle.json")).resource, { context: ctx() })
-        .unexaminedResiduals,
+      deidentifyFhir(readFhir(FIX("fhir", "bundle.json")), { context: ctx() }).unexaminedResiduals,
     ),
     x12: total(
       deidentifyX12(parseX12(FIX("x12", "837p.edi")), { context: ctx() }).unexaminedResiduals,

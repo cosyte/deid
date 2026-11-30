@@ -19,7 +19,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { complex, list, parseResource, primitive, serializeResource } from "@cosyte/fhir";
+import { complex, list, primitive, serializeResource } from "@cosyte/fhir";
 
 import {
   createDeidRegistry,
@@ -32,6 +32,7 @@ import {
   type DeidManifestEntry,
 } from "../../src/index.js";
 import { deidentifyFhir } from "../../src/fhir/index.js";
+import { readFhir } from "../_helpers/peers.js";
 
 /** Run one JSON value through the default (Safe Harbor) pass and return the output and its manifest. */
 function pass(
@@ -43,7 +44,7 @@ function pass(
   readonly manifest: readonly DeidManifestEntry[];
   readonly residuals: readonly string[];
 } {
-  const { resource } = parseResource(JSON.stringify(json));
+  const resource = readFhir(JSON.stringify(json));
   const result = deidentifyFhir(resource, options);
   const wire = serializeResource(result.document);
   return {

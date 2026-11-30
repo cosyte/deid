@@ -244,7 +244,8 @@ export interface FhirExtractOptions {
    * The issues `parseResource` returned beside the resource. The reader drops a `_`-sibling written
    * beside an element that is not a primitive (`"_code": { ... }` beside a `CodeableConcept`, or
    * beside a list of structures), since FHIR JSON gives it no meaning there, and raises
-   * `MISPLACED_PRIMITIVE_EXTENSION` at the element. For each such issue the pass records a blocked
+   * `MISPLACED_PRIMITIVE_EXTENSION` at the element (`FHIR_MISPLACED_PRIMITIVE_EXTENSION` from
+   * `@cosyte/fhir` 0.2 on; either spelling is read). For each such issue the pass records a blocked
    * row at the `_`-sibling's locus (`Observation._code`), with no value, so a manifest reader sees
    * the drop. Every other issue is ignored. Without it, the dropped sibling gets no row, and nothing
    * else changes.
@@ -1854,8 +1855,14 @@ export function extractFhirLoci(
   return { loci: out.loci, coords: out.coords, unexaminedResiduals: residuals.build() };
 }
 
-/** The issue the reader raises at an element a `_`-sibling was written beside that is not a primitive. */
-const MISPLACED_SIBLING = "MISPLACED_PRIMITIVE_EXTENSION";
+/**
+ * The code of the issue the reader raises at an element a `_`-sibling was written beside that is not a
+ * primitive, in both spellings: `@cosyte/fhir` 0.1 writes it bare and 0.2 with the `FHIR_` prefix.
+ */
+const MISPLACED_SIBLING: ReadonlySet<string> = new Set([
+  "MISPLACED_PRIMITIVE_EXTENSION",
+  "FHIR_MISPLACED_PRIMITIVE_EXTENSION",
+]);
 
 /**
  * Record a blocked row, with no value, for each `_`-sibling the reader dropped because it was written
@@ -1874,7 +1881,7 @@ function recordMisplacedSiblings(
   rt: string,
   issues: readonly FhirIssue[],
 ): void {
-  const misplaced = issues.filter((issue) => issue.code === MISPLACED_SIBLING);
+  const misplaced = issues.filter((issue) => MISPLACED_SIBLING.has(issue.code));
   // Stryker disable next-line ConditionalExpression,BlockStatement: with no issue the walk below finds positions and records nothing, so the early return changes the time taken and nothing a test can read
   if (misplaced.length === 0) return;
   // Each position as the reader writes it, mapped to the locus this pass writes for it.

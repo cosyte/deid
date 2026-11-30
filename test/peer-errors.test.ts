@@ -39,6 +39,7 @@ import {
 } from "../src/dicom/peer-errors.js";
 import { buildDicom } from "./_helpers/dicom/build-dicom.js";
 import { buildPhiDataset, pad, TS_EXPLICIT_LE } from "./_helpers/dicom/fixtures.js";
+import { ccdaCode, ccdaFirstLine, fhirCode, hl7Code } from "./_helpers/peers.js";
 
 /** The invented name planted next to every failure. Declared synthetic in the allow-list. */
 const FAMILY = "ZZFAMILY";
@@ -228,14 +229,14 @@ describe("deidentifyHl7String, on text the HL7 v2 parser refuses", () => {
   it("refuses a message whose first segment is a name rather than MSH", () => {
     expectRefusal(
       thrown(() => deidentifyHl7String(`${PLANTED}|1\rPID|1||||${PLANTED}`)),
-      { code: UNPARSEABLE, parserCode: "NO_MSH_SEGMENT", label: "HL7 v2" },
+      { code: UNPARSEABLE, parserCode: hl7Code("NO_MSH_SEGMENT"), label: "HL7 v2" },
     );
   });
 
   it("refuses an MSH segment whose encoding characters run into a name", () => {
     expectRefusal(
       thrown(() => deidentifyHl7String(`MSH${FAMILY}`)),
-      { code: UNPARSEABLE, parserCode: "INVALID_ENCODING_CHARACTERS", label: "HL7 v2" },
+      { code: UNPARSEABLE, parserCode: hl7Code("INVALID_ENCODING_CHARACTERS"), label: "HL7 v2" },
     );
   });
 });
@@ -269,23 +270,29 @@ describe("deidentifyFhirJson, on text the FHIR parser refuses", () => {
   it("refuses malformed JSON that stops after a name", () => {
     expectRefusal(
       thrown(() => deidentifyFhirJson(`{"resourceType":"Patient","name":[{"family":"${FAMILY}"`)),
-      { code: UNPARSEABLE, parserCode: "MALFORMED_JSON", label: "FHIR" },
+      { code: UNPARSEABLE, parserCode: fhirCode("MALFORMED_JSON"), label: "FHIR" },
     );
   });
 });
 
 describe("deidentifyCcda, on a document its own re-read refuses", () => {
-  it("refuses a document parsed under a looser depth limit than the adapter reads with", () => {
+  it("refuses a document whose source nests deeper than the adapter reads", () => {
     const nested = `<text>${"<a>".repeat(1_100)}${PLANTED}${"</a>".repeat(1_100)}</text>`;
     const xml =
       '<?xml version="1.0" encoding="UTF-8"?>' +
       '<ClinicalDocument xmlns="urn:hl7-org:v3">' +
       nested +
       "</ClinicalDocument>";
-    const doc = parseCcda(xml, { limits: { maxDepth: 5_000 } });
+    // `@cosyte/ccda` 0.1 reads it under a raised depth limit. 0.2 only lets a limit tighten, so it
+    // refuses the text itself, and a document is handed over that reads its source through its own
+    // `toString`, the way the adapter reads every document.
+    const doc = ccdaFirstLine
+      ? parseCcda(xml, { limits: { maxDepth: 5_000 } })
+      : ({ toString: () => xml } as unknown as CcdaDocument);
+    if (!ccdaFirstLine) expect(() => parseCcda(xml, { limits: { maxDepth: 5_000 } })).toThrow();
     expectRefusal(
       thrown(() => deidentifyCcda(doc)),
-      { code: UNPARSEABLE, parserCode: "ELEMENT_DEPTH_LIMIT_EXCEEDED", label: "C-CDA" },
+      { code: UNPARSEABLE, parserCode: ccdaCode("ELEMENT_DEPTH_LIMIT_EXCEEDED"), label: "C-CDA" },
     );
   });
 });
@@ -316,7 +323,7 @@ describe("deidentifyCcda, on output its parser refuses", () => {
       const err = thrown(() => deidentifyCcda(parseCcda(xml), { policy, context }));
       expectRefusal(err, {
         code: FATAL_CODES.DEID_OUTPUT_INVALID,
-        parserCode: "INPUT_SIZE_LIMIT_EXCEEDED",
+        parserCode: ccdaCode("INPUT_SIZE_LIMIT_EXCEEDED"),
         label: "C-CDA",
       });
     },
@@ -341,7 +348,7 @@ describe("deidentifyCcda, on output its parser refuses", () => {
   it("refuses a plain object, read through its own toString, as XML its parser will not read", () => {
     expectRefusal(
       thrown(() => deidentifyCcda({} as unknown as CcdaDocument)),
-      { code: UNPARSEABLE, parserCode: "NOT_WELL_FORMED_XML", label: "C-CDA" },
+      { code: UNPARSEABLE, parserCode: ccdaCode("NOT_WELL_FORMED_XML"), label: "C-CDA" },
     );
   });
 });

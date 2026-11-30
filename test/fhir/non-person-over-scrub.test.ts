@@ -25,7 +25,7 @@
 import { createHash } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
-import { parseResource, serializeResource } from "@cosyte/fhir";
+import { serializeResource } from "@cosyte/fhir";
 
 import {
   createDeidContext,
@@ -36,6 +36,7 @@ import {
   SAFE_HARBOR_CATEGORIES,
 } from "../../src/index.js";
 import { deidentifyFhir } from "../../src/fhir/index.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const ctx = createDeidContext({
   key: "over-scrub-key-synthetic-hmac-key",
@@ -173,7 +174,7 @@ function pass(graph: unknown): {
   residuals: string[];
 } {
   const raw = JSON.stringify(graph);
-  const { resource } = parseResource(raw);
+  const resource = readFhir(raw);
   const { document, manifest, unexaminedResiduals } = deidentifyFhir(resource, options());
   const substituted = (m: { code: string }): boolean =>
     m.code === DEID_DISPOSITION_CODES.DEID_IDENTIFIER_SUBSTITUTED;
@@ -197,7 +198,7 @@ describe("the widened sweep changes nothing about a document that carries none o
   });
 
   it("the logical ids are replaced, and the wiring between them still resolves", () => {
-    const { resource } = parseResource(JSON.stringify(OVER_SCRUB_GRAPH));
+    const resource = readFhir(JSON.stringify(OVER_SCRUB_GRAPH));
     const out = JSON.parse(serializeResource(deidentifyFhir(resource, options()).document)) as {
       entry: { fullUrl: string; resource: Record<string, unknown> }[];
     };

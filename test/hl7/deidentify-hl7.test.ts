@@ -24,6 +24,7 @@ import {
   profileOptions,
 } from "../../src/index.js";
 import { deidentifyHl7 } from "../../src/hl7/index.js";
+import { rep } from "../_helpers/peers.js";
 
 const C = SAFE_HARBOR_CATEGORIES;
 const D = DEID_DISPOSITION_CODES;
@@ -191,13 +192,19 @@ describe("deidentifyHl7, structured per-category behavior", () => {
     const msg = parseHL7(
       "MSH|^~\\&|A|B|C|D|20200101||ADT^A01|M1|P|2.5\rPID|1||ZZMRN001^^^HOSP^MR~900000001^^^SSA^SS",
     );
+    // Each path below names the repetition it means on the installed release: the MRN is the first
+    // repetition and the SSN the second.
+    expect(msg.get(`PID.3${rep(0)}.1`)).toBe("ZZMRN001");
+    expect(msg.get(`PID.3${rep(1)}.1`)).toBe("900000001");
     const { document, manifest } = deidentifyHl7(msg, { context: ctx });
     // MRN (CX.1) → REMOVED under the Safe Harbor default; assigning authority + type code retained.
-    expect(document.get("PID.3[0].1")).toBe("");
-    expect(document.get("PID.3[0].4")).toBe("HOSP");
-    expect(document.get("PID.3[0].5")).toBe("MR");
+    expect(document.get(`PID.3${rep(0)}.1`)).toBe("");
+    expect(document.get(`PID.3${rep(0)}.4`)).toBe("HOSP");
+    expect(document.get(`PID.3${rep(0)}.5`)).toBe("MR");
     // SSN-typed identifier (CX.5 = SS) redacted, not pseudonymized.
-    expect(document.get("PID.3[1].1")).toBe("");
+    expect(document.get(`PID.3${rep(1)}.1`)).toBe("");
+    expect(document.get(`PID.3${rep(1)}.4`)).toBe("SSA");
+    expect(document.get(`PID.3${rep(1)}.5`)).toBe("SS");
     expect(manifest.find((m) => m.locus === "PID-3[0]")?.category).toBe(C.MRN);
     expect(manifest.find((m) => m.locus === "PID-3[1]")?.category).toBe(C.SSN);
   });
@@ -617,7 +624,8 @@ describe("a visit-number field carrying a REAL direct identifier is never retain
     expect(entry?.disposition).toBe("transformed");
     // And the surrogate is the SAME one PID-3 got, so a pass can never republish in the clear the
     // identifier it just pseudonymized elsewhere in the very same message.
-    expect(document.get("PV1.19.1")).toBe(document.get("PID.3[0].1"));
+    expect(parseHL7(wire("ZZMRN500^^^HOSP^MR")).get(`PID.3${rep(0)}.1`)).toBe("ZZMRN500");
+    expect(document.get("PV1.19.1")).toBe(document.get(`PID.3${rep(0)}.1`));
   });
 
   it("AN / SS / MA typed visit numbers are likewise transformed, never retained", () => {

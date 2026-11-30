@@ -42,9 +42,13 @@ for the formats you handle, and nothing else is pulled in.
 | DICOM         | `@cosyte/deid/dicom` | `@cosyte/dicom`   | 0.1.11                   |
 
 Each peer range starts at the lowest release our CI installs and passes the whole test suite on, and
-admits every later 0.1 release. The ranges for `@cosyte/x12`, `@cosyte/ncpdp` and `@cosyte/dicom`
-also admit their 0.2 line. If npm reports a peer conflict, update the parser within a line the range
-admits, for example `npm install @cosyte/hl7@^0.1.8`.
+admits every later 0.1 release and the 0.2 line. If npm reports a peer conflict, update the parser
+within a line the range admits, for example `npm install @cosyte/hl7@^0.2.0`.
+
+The manifest names an HL7 v2 repetition by its place counted from 0 (`PID-3[0]` is the first), on
+either line. `@cosyte/hl7` 0.2 counts the repetition in a dot-path from 1 (`msg.get("PID.3[1].1")`
+reads the first), so add one to a manifest repetition before you read the same place from the message
+with 0.2.
 
 ```bash
 npm install --save-exact @cosyte/deid @cosyte/hl7

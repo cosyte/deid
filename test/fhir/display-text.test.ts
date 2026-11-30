@@ -13,7 +13,7 @@
  * Every value is synthetic and built here.
  */
 
-import { complex, list, parseResource, primitive } from "@cosyte/fhir";
+import { complex, list, primitive } from "@cosyte/fhir";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -33,6 +33,7 @@ import {
   type FhirDeidOptions,
 } from "../../src/fhir/index.js";
 import { assertNoFhirDisplayText } from "../../src/fhir/display-text.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const ctx = createDeidContext({ key: "fhir-display-text-synthetic-key", patientId: "p" });
 
@@ -240,14 +241,14 @@ describe("an animal patient's kept codes lose their display too", () => {
 
 describe("the extractor and the output check", () => {
   it("names each one as a display-text locus that carries no value", () => {
-    const { resource } = parseResource(JSON.stringify(bundle()));
+    const resource = readFhir(JSON.stringify(bundle()));
     const display = extractFhirLoci(resource).loci.filter((l) => l.displayText === true);
     expect(display).toHaveLength(10);
     expect(display.every((l) => l.value === "")).toBe(true);
   });
 
   it("refuses a resource that still holds one, naming no value", () => {
-    const { resource } = parseResource(JSON.stringify(bundle()));
+    const resource = readFhir(JSON.stringify(bundle()));
     let thrown: unknown;
     try {
       assertNoFhirDisplayText(resource);

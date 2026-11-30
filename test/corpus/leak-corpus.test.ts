@@ -36,7 +36,7 @@ import fc from "fast-check";
 
 import { parseHL7 } from "@cosyte/hl7";
 import { parseCcda } from "@cosyte/ccda";
-import { parseResource, serializeResource } from "@cosyte/fhir";
+import { serializeResource } from "@cosyte/fhir";
 import { serializeDicom } from "@cosyte/dicom";
 
 import {
@@ -65,6 +65,7 @@ import {
   pad,
 } from "../_helpers/dicom/fixtures.js";
 import { checkProperty } from "../_helpers/property.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const FIX = (fmt: string, file: string): string =>
   readFileSync(join(import.meta.dirname, "..", "fixtures", fmt, file), "utf8");
@@ -305,7 +306,7 @@ function ccdaCase(): CorpusCase {
 function fhirCase(): CorpusCase {
   const ctx = createDeidContext({ key: "fhir-corpus-synthetic-hmac-key", patientId: "p-fhir" });
   const raw = FIX("fhir", "bundle.json");
-  const { resource } = parseResource(raw);
+  const resource = readFhir(raw);
   const { document, manifest, unexaminedResiduals } = deidentifyFhir(resource, { context: ctx });
   return {
     name: "fhir",
@@ -358,7 +359,7 @@ function fhirCase(): CorpusCase {
 function fhirNonPersonCase(): CorpusCase {
   const ctx = createDeidContext({ key: "fhir-non-person-corpus", patientId: "p-fhir-np" });
   const raw = FIX("fhir", "non-person-loci.json");
-  const { resource } = parseResource(raw);
+  const resource = readFhir(raw);
   const { document, manifest, unexaminedResiduals } = deidentifyFhir(resource, { context: ctx });
   return {
     name: "fhir-non-person",
@@ -851,7 +852,7 @@ function fhirMissedCase(): CorpusCase {
       }),
     ],
   });
-  const { document, manifest, unexaminedResiduals } = deidentifyFhir(parseResource(raw).resource, {
+  const { document, manifest, unexaminedResiduals } = deidentifyFhir(readFhir(raw), {
     context: ctx,
   });
   return {
@@ -928,7 +929,7 @@ function fhirWrongTypeCase(): CorpusCase {
       }),
     ],
   });
-  const { document, manifest, unexaminedResiduals } = deidentifyFhir(parseResource(raw).resource, {
+  const { document, manifest, unexaminedResiduals } = deidentifyFhir(readFhir(raw), {
     context: ctx,
   });
   return {
@@ -987,10 +988,7 @@ function fhirResourceIdCase(keyed: boolean): CorpusCase {
   const options = keyed
     ? profileOptions(LIMITED_DATA_SET_PROFILE, ctx)
     : profileOptions(SAFE_HARBOR_PROFILE, ctx);
-  const { document, manifest, unexaminedResiduals } = deidentifyFhir(
-    parseResource(raw).resource,
-    options,
-  );
+  const { document, manifest, unexaminedResiduals } = deidentifyFhir(readFhir(raw), options);
   const patient = keyed ? registry.pseudonym("ZZFHIRIDPAT1") : "1";
   return {
     name: keyed ? "fhir-resource-ids-keyed" : "fhir-resource-ids",
@@ -1064,10 +1062,7 @@ function fhirDeviceCase(keyed: boolean): CorpusCase {
   const options = keyed
     ? profileOptions(LIMITED_DATA_SET_PROFILE, ctx)
     : profileOptions(SAFE_HARBOR_PROFILE, ctx);
-  const { document, manifest, unexaminedResiduals } = deidentifyFhir(
-    parseResource(raw).resource,
-    options,
-  );
+  const { document, manifest, unexaminedResiduals } = deidentifyFhir(readFhir(raw), options);
   return {
     name: keyed ? "fhir-device-identifiers-keyed" : "fhir-device-identifiers",
     deidWire: serializeResource(document),
@@ -1171,10 +1166,7 @@ function fhirAssignerCase(keyed: boolean): CorpusCase {
   const options = keyed
     ? profileOptions(LIMITED_DATA_SET_PROFILE, ctx)
     : profileOptions(SAFE_HARBOR_PROFILE, ctx);
-  const { document, manifest, unexaminedResiduals } = deidentifyFhir(
-    parseResource(raw).resource,
-    options,
-  );
+  const { document, manifest, unexaminedResiduals } = deidentifyFhir(readFhir(raw), options);
   return {
     name: keyed ? "fhir-identifier-assigner-keyed" : "fhir-identifier-assigner",
     deidWire: serializeResource(document),
@@ -1341,7 +1333,7 @@ function fhirDisplayCase(): CorpusCase {
       },
     ],
   });
-  const { document, manifest, unexaminedResiduals } = deidentifyFhir(parseResource(raw).resource, {
+  const { document, manifest, unexaminedResiduals } = deidentifyFhir(readFhir(raw), {
     context: ctx,
   });
   return {
@@ -1624,7 +1616,7 @@ describe("counted, not removed: a carrier's value reaches the wire and never the
       patientId: "p-carrier",
     }),
   });
-  const fhir = deidentifyFhir(parseResource(CARRIER_JSON).resource, {
+  const fhir = deidentifyFhir(readFhir(CARRIER_JSON), {
     context: createDeidContext({
       key: "carrier-corpus-synthetic-hmac-key",
       patientId: "p-carrier",

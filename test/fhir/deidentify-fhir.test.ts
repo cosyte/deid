@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
-import { getProperty, isList, parseResource, resourceType, serializeResource } from "@cosyte/fhir";
+import { getProperty, isList, resourceType, serializeResource } from "@cosyte/fhir";
 
 import {
   DEID_DISPOSITION_CODES,
@@ -41,7 +41,7 @@ const ctx = createDeidContext({
 
 /** Parse + de-identify a fixture, returning the transformed model, serialized wire, and manifest. */
 function deid(name: string, options: DeidOptions = { context: ctx }) {
-  const { resource } = parseResource(loadFixture(name));
+  const resource = readFhir(loadFixture(name));
   const { document, manifest } = deidentifyFhir(resource, options);
   return { document, manifest, wire: serializeResource(document) };
 }
@@ -428,18 +428,18 @@ describe("deidentifyFhir, fatal + policy + immutability + value-free manifest", 
   it("throws DEID_NO_KEY when a keyed transform is needed but no context is supplied", () => {
     // The Safe Harbor default is no longer keyed at an identifier locus, so the keyed policy is named.
     const keyed = defineDeidPolicy({ name: "keyed", transforms: { [C.MRN]: "pseudonymize" } });
-    expect(() =>
-      deidentifyFhir(parseResource(loadFixture("bundle")).resource, { policy: keyed }),
-    ).toThrowError(expect.objectContaining({ code: FATAL_CODES.DEID_NO_KEY }));
+    expect(() => deidentifyFhir(readFhir(loadFixture("bundle")), { policy: keyed })).toThrowError(
+      expect.objectContaining({ code: FATAL_CODES.DEID_NO_KEY }),
+    );
   });
 
   it("completes with NO key at all under the built-in Safe Harbor default", () => {
-    expect(() => deidentifyFhir(parseResource(loadFixture("bundle")).resource, {})).not.toThrow();
+    expect(() => deidentifyFhir(readFhir(loadFixture("bundle")), {})).not.toThrow();
   });
 
   it("date-shifts under an Expert-Determination policy instead of generalizing", () => {
     const shift = defineDeidPolicy({ name: "research", transforms: { [C.DATES]: "date-shift" } });
-    const { document } = deidentifyFhir(parseResource(loadFixture("bundle")).resource, {
+    const { document } = deidentifyFhir(readFhir(loadFixture("bundle")), {
       policy: shift,
       context: ctx,
     });
@@ -451,7 +451,7 @@ describe("deidentifyFhir, fatal + policy + immutability + value-free manifest", 
   });
 
   it("never mutates the input resource", () => {
-    const { resource } = parseResource(loadFixture("bundle"));
+    const resource = readFhir(loadFixture("bundle"));
     const before = serializeResource(resource);
     deidentifyFhir(resource, { context: ctx });
     expect(serializeResource(resource)).toBe(before);
@@ -481,6 +481,7 @@ describe("deidentifyFhir, fatal + policy + immutability + value-free manifest", 
 // ── small typed helpers over the generic @cosyte/fhir model ──────────────────────────────────────
 
 import { isComplex, type FhirComplex, type FhirNode } from "@cosyte/fhir";
+import { readFhir } from "../_helpers/peers.js";
 
 function asComplex(node: FhirNode | undefined): FhirComplex {
   if (node === undefined || !isComplex(node)) throw new Error("expected a complex node");

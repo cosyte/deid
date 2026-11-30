@@ -9,6 +9,7 @@ import { parseHL7 } from "@cosyte/hl7";
 import { createDeidContext } from "../../src/index.js";
 import { extractHl7Loci, applyHl7 } from "../../src/hl7/index.js";
 import { deidentifyHl7 } from "../../src/hl7/index.js";
+import { rep } from "../_helpers/peers.js";
 
 const ctx = createDeidContext({ key: "edge-key-synthetic-hmac-key", patientId: "p1" });
 const MSH = "MSH|^~\\&|A|B|C|D|20200101||ADT^A01|M1|P|2.5";
@@ -67,7 +68,7 @@ describe("applyHl7, defensive write-back guards", () => {
       ],
     );
     // Nothing crashed; the message is returned intact where nothing valid was targeted.
-    expect(out.get("PID.3[0].1")).toBe("ZZMRN");
+    expect(out.get(`PID.3${rep(0)}.1`)).toBe("ZZMRN");
   });
 
   it("clears an id-number when the transform removed it, and drops an address rep on a null value", () => {
@@ -83,7 +84,8 @@ describe("applyHl7, defensive write-back guards", () => {
         { segIndex: 1, field: 11, rep: 0, edit: "address-zip" },
       ],
     );
-    expect(out.get("PID.3[0].1")).toBe(""); // id-number cleared
+    expect(msg.get(`PID.3${rep(0)}.1`)).toBe("ZZMRN"); // the path reaches the seeded id-number
+    expect(out.get(`PID.3${rep(0)}.1`)).toBe(""); // id-number cleared
     expect(out.get("PID.11.1")).toBeUndefined(); // whole address rep dropped
   });
 
@@ -100,6 +102,6 @@ describe("applyHl7, defensive write-back guards", () => {
         { segIndex: 1, field: 11, rep: 5, edit: "address-zip" }, // rep 5 absent → ignored
       ],
     );
-    expect(out.get("PID.3[0].1")).toBe("ZZMRN"); // untouched
+    expect(out.get(`PID.3${rep(0)}.1`)).toBe("ZZMRN"); // untouched
   });
 });

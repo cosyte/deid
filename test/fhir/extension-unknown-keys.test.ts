@@ -9,7 +9,6 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { parseResource } from "@cosyte/fhir";
 
 import {
   createDeidContext,
@@ -18,6 +17,7 @@ import {
   SAFE_HARBOR_PROFILE,
 } from "../../src/index.js";
 import { deidentifyFhirJson, extractFhirLoci } from "../../src/fhir/index.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const ctx = createDeidContext({ key: "extension-unknown-key-synthetic-hmac", patientId: "p" });
 
@@ -176,14 +176,14 @@ describe("an unknown key inside an extension is blocked", () => {
     expect(loci).toContain("Patient.address.state");
     expect(loci).toContain("Patient.address.country");
     expect(JSON.stringify(manifest)).not.toMatch(/ZZPART|90000000/);
-    const { resource } = parseResource(
+    const resource = readFhir(
       JSON.stringify({ resourceType: "Patient", address: [{ state: part, postalCode: "62704" }] }),
     );
     expect(extractFhirLoci(resource).unexaminedResiduals).toEqual([]);
   });
 
   it("counts what a kept string part hands through: its extension's url, not its replaced id", () => {
-    const { resource } = parseResource(
+    const resource = readFhir(
       JSON.stringify({
         resourceType: "Patient",
         address: [
@@ -207,7 +207,7 @@ describe("an unknown key inside an extension is blocked", () => {
   });
 
   it("counts nothing of a blocked kept part, its element id included", () => {
-    const { resource } = parseResource(
+    const resource = readFhir(
       JSON.stringify({
         resourceType: "Patient",
         address: [{ state: 900000009, _state: { id: "s9" }, postalCode: "62704" }],
@@ -254,7 +254,7 @@ describe("an unknown key inside an extension is blocked", () => {
   });
 
   it("is a located block, not an unexamined residual", () => {
-    const { resource } = parseResource(
+    const resource = readFhir(
       JSON.stringify({ resourceType: "Observation", status: "final", extension: [UNKNOWN] }),
     );
     const { loci, unexaminedResiduals } = extractFhirLoci(resource);
@@ -363,7 +363,7 @@ describe("an unknown key inside an extension is blocked", () => {
  */
 describe("an unknown key elsewhere in a resource", () => {
   function residuals(resource: unknown): string[] {
-    const { resource: parsed } = parseResource(JSON.stringify(resource));
+    const parsed = readFhir(JSON.stringify(resource));
     return extractFhirLoci(parsed).unexaminedResiduals.map((r) => r.locus);
   }
 

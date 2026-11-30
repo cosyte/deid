@@ -23,7 +23,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseCcda } from "@cosyte/ccda";
 import { parseDicom, serializeDicom } from "@cosyte/dicom";
-import { parseResource, serializeResource } from "@cosyte/fhir";
+import { serializeResource } from "@cosyte/fhir";
 import { parseHL7, splitBatch } from "@cosyte/hl7";
 import { parseX12 } from "@cosyte/x12";
 
@@ -56,6 +56,7 @@ import {
   x12Claims,
 } from "../../bench/shapes.mjs";
 import { buildPhiDataset } from "../_helpers/dicom/fixtures.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const FIX = (fmt: string, file: string): string =>
   readFileSync(join(import.meta.dirname, "..", "fixtures", fmt, file), "utf8");
@@ -200,7 +201,7 @@ function corpusDigests(): Record<string, string> {
     });
     for (const [name, text] of FHIR_INPUTS) {
       out[`fhir ${name} | ${optionName} | deidentifyFhir`] = attempt(() => {
-        const result = deidentifyFhir(parseResource(text).resource, options());
+        const result = deidentifyFhir(readFhir(text), options());
         return [
           digest(serializeResource(result.document)),
           digest(stable(result.document)),
@@ -215,11 +216,10 @@ function corpusDigests(): Record<string, string> {
     for (const [name, text] of CCDA_INPUTS) {
       out[`ccda ${name} | ${optionName} | deidentifyCcda`] = attempt(() => {
         const result = deidentifyCcda(parseCcda(text), options());
-        return [
-          digest(result.document.toString()),
-          digest(stable(result.document.warnings)),
-          rest(result, ["document"]),
-        ].join(" ");
+        // The document is the parser's re-read of the output, so its warnings are the parser's own:
+        // they change with the parser's release (0.2 renames every code, and a later 0.1 release
+        // added a warning), and only the document's text and the rest of the result are digested.
+        return [digest(result.document.toString()), rest(result, ["document"])].join(" ");
       });
     }
     for (const [name, text] of X12_INPUTS) {

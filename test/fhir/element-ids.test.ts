@@ -14,7 +14,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { parseResource, serializeResource } from "@cosyte/fhir";
+import { serializeResource } from "@cosyte/fhir";
 
 import {
   createDeidRegistry,
@@ -27,6 +27,7 @@ import {
   type DeidManifestEntry,
 } from "../../src/index.js";
 import { deidentifyFhir, extractFhirLoci } from "../../src/fhir/index.js";
+import { readFhir } from "../_helpers/peers.js";
 
 /** Run one JSON value through the pass and return the output, its manifest and its residuals. */
 function pass(
@@ -38,7 +39,7 @@ function pass(
   readonly manifest: readonly DeidManifestEntry[];
   readonly residuals: readonly string[];
 } {
-  const { resource } = parseResource(JSON.stringify(json));
+  const resource = readFhir(JSON.stringify(json));
   const result = deidentifyFhir(resource, options);
   const wire = serializeResource(result.document);
   return {
@@ -330,9 +331,7 @@ describe("element ids in a person resource, a Bundle and a kept address part", (
 describe("what a kept address part hands through once its id is replaced", () => {
   /** The residual loci of one Patient address, read straight from the extractor. */
   function residualsOf(address: unknown): string[] {
-    const { resource } = parseResource(
-      JSON.stringify({ resourceType: "Patient", address: [address] }),
-    );
+    const resource = readFhir(JSON.stringify({ resourceType: "Patient", address: [address] }));
     return extractFhirLoci(resource).unexaminedResiduals.map((r) => r.locus);
   }
 

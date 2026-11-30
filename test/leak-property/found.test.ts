@@ -13,7 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 import { parseHL7 } from "@cosyte/hl7";
-import { parseResource, serializeResource } from "@cosyte/fhir";
+import { serializeResource } from "@cosyte/fhir";
 import { parseCcda } from "@cosyte/ccda";
 import { buildTelecomRequest, serializeTelecom } from "@cosyte/ncpdp/telecom";
 
@@ -28,6 +28,7 @@ import { deidentifyFhir } from "../../src/fhir/index.js";
 import { deidentifyCcda } from "../../src/ccda/index.js";
 import { deidentifyX12String } from "../../src/x12/index.js";
 import { deidentifyTelecomString } from "../../src/ncpdp/index.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const ctx = createDeidContext({ key: "leak-found-synthetic-key", patientId: "p-found" });
 
@@ -49,7 +50,7 @@ function fhir(json: unknown): {
   wire: string;
   rows: string[];
 } {
-  const { resource } = parseResource(JSON.stringify(json));
+  const resource = readFhir(JSON.stringify(json));
   const r = deidentifyFhir(resource, { context: ctx });
   const wire = serializeResource(r.document);
   return {

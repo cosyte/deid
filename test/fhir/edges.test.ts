@@ -5,10 +5,11 @@
  * corner where the wrong branch would either leak or over-scrub.
  */
 
+import { complex, list, primitive, serializeResource } from "@cosyte/fhir";
 import { describe, expect, it } from "vitest";
 
 import { createDeidContext, SAFE_HARBOR_CATEGORIES } from "../../src/index.js";
-import { deidentifyFhirJson } from "../../src/fhir/index.js";
+import { deidentifyFhir, deidentifyFhirJson } from "../../src/fhir/index.js";
 
 const ctx = createDeidContext({ key: "edge-key-synthetic-hmac-key", patientId: "p" });
 const C = SAFE_HARBOR_CATEGORIES;
@@ -123,6 +124,29 @@ describe("deidentifyFhir, edge branches", () => {
     expect(json).not.toContain("ZZBADEXTPRIMITIVE"); // malformed primitive extension blocked (fail closed)
     expect(json).not.toContain("ZZEXTWITHID"); // value[x] dropped; the `id` child is walked but not PHI
     expect(json).toContain('"gender":"female"'); // the rest of the resource is intact
+  });
+
+  it("fails closed on a bare string in an extension list of a model built by hand", () => {
+    // A release of the reader that models a bare string there as an empty structure never hands
+    // the pass a primitive in that place, but a model built by hand still can.
+    const resource = complex([
+      { name: "resourceType", value: primitive("Patient") },
+      {
+        name: "extension",
+        value: list([
+          primitive("ZZBADEXTPRIMITIVE"),
+          // An empty primitive holds no text, so there is nothing to block.
+          primitive(undefined),
+          complex([{ name: "url", value: primitive("http://h/x") }]),
+        ]),
+      },
+      { name: "gender", value: primitive("female") },
+    ]);
+    const { document, manifest } = deidentifyFhir(resource, { context: ctx });
+    expect(serializeResource(document)).not.toContain("ZZBADEXTPRIMITIVE");
+    expect(manifest.map((m) => `${m.locus} ${m.disposition}`)).toEqual([
+      "Patient.extension[0] blocked",
+    ]);
   });
 
   it("strips a primitive-level extension that also carries an id, keeping the primitive id", () => {
