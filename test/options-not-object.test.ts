@@ -55,7 +55,31 @@ const ENTRY_POINTS: readonly (readonly [string, (options: never) => unknown])[] 
   ],
 ];
 
+/** An object that is no document of any format. */
+const NO_DOCUMENT: object = {};
+
+/** Each adapter entry point, called with no document it could read and `options`. */
+const ON_NO_DOCUMENT: readonly (readonly [string, (options: never) => unknown])[] = [
+  ["deidentifyHl7", (o) => deidentifyHl7(NO_DOCUMENT as never, o)],
+  ["deidentifyHl7String", (o) => deidentifyHl7String("", o)],
+  ["deidentifyFhir", (o) => deidentifyFhir(NO_DOCUMENT as never, o)],
+  ["deidentifyFhirJson", (o) => deidentifyFhirJson("", o)],
+  ["deidentifyX12", (o) => deidentifyX12(NO_DOCUMENT as never, o)],
+  ["deidentifyX12String", (o) => deidentifyX12String("", o)],
+  ["deidentifyTelecom", (o) => deidentifyTelecom(NO_DOCUMENT as never, o)],
+  ["deidentifyTelecomString", (o) => deidentifyTelecomString("", o)],
+  ["deidentifyCcda", (o) => deidentifyCcda(NO_DOCUMENT as never, o)],
+  ["deidentifyDicom", (o) => deidentifyDicom(NO_DOCUMENT as never, o)],
+  ["deidentifyDicomBuffer", (o) => deidentifyDicomBuffer(new Uint8Array(0), o)],
+];
+
 describe("every entry point, given options that are not an object", () => {
+  it.each(ON_NO_DOCUMENT)("%s refuses the options before it reads the document", (_, run) => {
+    expect(() => run(null as never)).toThrowError(
+      expect.objectContaining({ code: FATAL_CODES.DEID_POLICY_INVALID }),
+    );
+  });
+
   it.each(ENTRY_POINTS)("%s refuses with DEID_POLICY_INVALID and never echoes them", (_, run) => {
     for (const options of [null, "ZZOPTIONSSENTINEL", 42, true]) {
       let thrown: unknown;
