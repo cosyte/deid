@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 
 import { createDeidContext, profileOptions, SAFE_HARBOR_PROFILE } from "../../src/index.js";
 import { deidentifyFhir, deidentifyFhirJson } from "../../src/fhir/index.js";
-import { parseResource } from "@cosyte/fhir";
+import { readFhir } from "../_helpers/peers.js";
 
 const ctx = createDeidContext({ key: "data-absent-reason-synthetic-hmac", patientId: "p" });
 const OPTIONS = profileOptions(SAFE_HARBOR_PROFILE, ctx);
@@ -116,7 +116,7 @@ describe("a data-absent-reason is kept", () => {
       status: "final",
       valueSampledData: { origin: { extension: [REASON] }, period: 1, dimensions: 1 },
     };
-    const { resource: parsed } = parseResource(JSON.stringify(resource));
+    const parsed = readFhir(JSON.stringify(resource));
     const { unexaminedResiduals } = deidentifyFhir(parsed, OPTIONS);
     const loci = unexaminedResiduals.map((r) => r.locus);
     expect(loci.filter((locus) => locus.includes("origin"))).toEqual([]);
@@ -142,7 +142,7 @@ describe("a data-absent-reason is kept", () => {
       beneficiary: { reference: "Patient/zz1" },
       payor: [{ reference: "Organization/zz2" }],
     };
-    const { resource: parsed } = parseResource(JSON.stringify(resource));
+    const parsed = readFhir(JSON.stringify(resource));
     const { manifest, unexaminedResiduals } = deidentifyFhir(parsed, OPTIONS);
     expect(manifest.filter((m) => m.disposition === "blocked")).toEqual([]);
     expect(unexaminedResiduals.map((r) => r.locus)).toEqual([]);

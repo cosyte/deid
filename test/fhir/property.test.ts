@@ -10,11 +10,12 @@
 
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { parseResource, serializeResource } from "@cosyte/fhir";
+import { serializeResource } from "@cosyte/fhir";
 
 import { createDeidContext } from "../../src/index.js";
 import { deidentifyFhir } from "../../src/fhir/index.js";
 import { checkProperty } from "../_helpers/property.js";
+import { readFhir } from "../_helpers/peers.js";
 
 /** A recognizable synthetic token: `ZZ` + upper-alnum, distinct from any structural URI/code. */
 const token = fc.stringMatching(/^[A-Z0-9]{4,10}$/).map((s) => `ZZ${s}`);
@@ -69,7 +70,7 @@ describe("deidentifyFhir, property: fail-safe leak + value-free invariants", () 
         }),
         (r) => {
           const ctx = createDeidContext({ key: r.key, patientId: "p" });
-          const { resource } = parseResource(buildBundle(r));
+          const resource = readFhir(buildBundle(r));
           const { document, manifest } = deidentifyFhir(resource, { context: ctx });
           const wire = serializeResource(document);
           const tokens = [r.family, r.given, r.mrn, r.phone, r.ext, r.relative, r.narrative];

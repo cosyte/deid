@@ -12,7 +12,6 @@ import {
   getProperty,
   isComplex,
   list,
-  parseResource,
   primitive,
   serializeResource,
   type FhirComplex,
@@ -29,6 +28,7 @@ import {
   FHIR_TRANSFORMED_SECURITY_LABEL,
   type FhirCoord,
 } from "../../src/fhir/index.js";
+import { fhirReadCodes, readFhir } from "../_helpers/peers.js";
 
 const SECURITY = {
   system: "http://terminology.hl7.org/CodeSystem/v3-ObservationValue",
@@ -53,9 +53,8 @@ interface Out {
 /** De-identify a synthetic resource with the labels on, and prove the output parses again. */
 function labeled(resource: unknown): Out {
   const { json } = deidentifyFhirJson(JSON.stringify(resource), { transformLabels: true });
-  const reparsed = parseResource(json);
-  expect(reparsed.issues).toEqual([]);
-  expect(serializeResource(reparsed.resource)).toBe(json);
+  expect(fhirReadCodes(json)).toEqual([]);
+  expect(serializeResource(readFhir(json))).toBe(json);
   return JSON.parse(json) as Out;
 }
 
@@ -125,14 +124,14 @@ describe("the meta.security label", () => {
       `{"resourceType":"Patient","meta":{"security":[${JSON.stringify(SECURITY)}]},"gender":"male"}`,
     );
     const { document } = deidentifyFhir(
-      parseResource(
+      readFhir(
         JSON.stringify({
           resourceType: "Patient",
           gender: "male",
           active: true,
           name: [{ family: "ZZFAMILY" }],
         }),
-      ).resource,
+      ),
       { transformLabels: true },
     );
     expect(document.properties.map((p) => p.name)).toEqual([
@@ -232,13 +231,13 @@ describe("the meta.security label", () => {
     expect(tail.meta).toEqual({ lastUpdated: "2020", security: [SECURITY] });
 
     const { document } = deidentifyFhir(
-      parseResource(
+      readFhir(
         JSON.stringify({
           resourceType: "Patient",
           meta: { lastUpdated: "2020-01-01T00:00:00Z", tag: [tag] },
           name: [{ family: "ZZFAMILY" }],
         }),
-      ).resource,
+      ),
       { transformLabels: true },
     );
     const meta = at(document, "meta");

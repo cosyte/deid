@@ -38,6 +38,7 @@ import {
   type DeidManifestEntry,
 } from "../../src/index.js";
 import { applyHl7, deidentifyHl7, extractHl7Loci } from "../../src/hl7/index.js";
+import { rep } from "../_helpers/peers.js";
 
 const C = SAFE_HARBOR_CATEGORIES;
 const D = DEID_DISPOSITION_CODES;
@@ -355,8 +356,11 @@ describe("fail closed: an address the pass cannot vouch for is dropped WHOLE, an
   });
 
   it("an empty repetition beside a good one contributes nothing, and does not spoil its sibling", () => {
+    // The path names the populated first repetition on the installed release, not the empty second.
+    expect(parseHL7(wire(`${PATIENT_ADDRESS}~`)).get(`PID.11${rep(0)}.3`)).toBe("Springfield");
+    expect(parseHL7(wire(`~${PATIENT_ADDRESS}`)).get(`PID.11${rep(0)}.3`)).toBeUndefined();
     const { text, manifest, get } = underLimitedDataSet(wire(`${PATIENT_ADDRESS}~`));
-    expect(get("PID.11[0].3")).toBe("Springfield");
+    expect(get(`PID.11${rep(0)}.3`)).toBe("Springfield");
     expect(text).not.toContain("742 Evergreen Ter");
     // The populated repetition contributes three RETAINED rows, one per named part. The empty one
     // contributes a BLOCKED row at its own repetition ordinal: it carries no zip code, so the class

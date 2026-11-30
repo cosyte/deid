@@ -30,7 +30,7 @@ import {
   FHIR_EMBEDDED_CONTENT_KINDS,
   type FhirDeidOptions,
 } from "../../src/fhir/index.js";
-import { parseResource } from "@cosyte/fhir";
+import { readFhir } from "../_helpers/peers.js";
 
 const ctx = createDeidContext({ key: "fhir-device-identifiers-synthetic-key", patientId: "p" });
 
@@ -347,7 +347,7 @@ describe("a Device's identifiers and serial numbers are removed as category (M)"
 
 describe("the device rule's records", () => {
   it("each is an identifier locus of category (M), written back in place", () => {
-    const { resource } = parseResource(
+    const resource = readFhir(
       JSON.stringify({
         resourceType: "Device",
         udiCarrier: [{ carrierAIDC: AIDC }],
@@ -383,7 +383,7 @@ describe("the device rule's records", () => {
       { udiCarrier: [{ deviceIdentifier: shape }] },
     ]) {
       const doc = { resourceType: "Device", ...fields };
-      const { loci } = extractFhirLoci(parseResource(JSON.stringify(doc)).resource);
+      const { loci } = extractFhirLoci(readFhir(JSON.stringify(doc)));
       expect(loci).toHaveLength(1);
       expect(loci[0]).toMatchObject({ kind: "unknown" });
       expect(loci[0]?.category).toBeUndefined();

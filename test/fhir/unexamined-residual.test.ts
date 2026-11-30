@@ -16,10 +16,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
-import { parseResource } from "@cosyte/fhir";
 
 import { createDeidContext, DEID_DISPOSITION_CODES } from "../../src/index.js";
 import { deidentifyFhir } from "../../src/fhir/index.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const RAW = readFileSync(
   join(import.meta.dirname, "..", "fixtures", "fhir", "bundle.json"),
@@ -32,7 +32,7 @@ const ctx = createDeidContext({
 });
 
 describe("FHIR unexamined residual positions", () => {
-  const { resource } = parseResource(RAW);
+  const resource = readFhir(RAW);
   const { manifest, unexaminedResiduals } = deidentifyFhir(resource, { context: ctx });
   const loci = new Set(unexaminedResiduals.map((r) => r.locus));
 

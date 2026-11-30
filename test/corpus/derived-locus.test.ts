@@ -28,7 +28,6 @@ import { describe, expect, it } from "vitest";
 
 import { parseHL7 } from "@cosyte/hl7";
 import { parseCcda } from "@cosyte/ccda";
-import { parseResource } from "@cosyte/fhir";
 import { parseDicom } from "@cosyte/dicom";
 
 import {
@@ -45,6 +44,7 @@ import { deidentifyX12String } from "../../src/x12/index.js";
 import { deidentifyTelecomString } from "../../src/ncpdp/index.js";
 import { deidentifyDicom } from "../../src/dicom/index.js";
 import { buildDicom } from "../_helpers/dicom/build-dicom.js";
+import { readFhir } from "../_helpers/peers.js";
 
 /** The one synthetic marker every case plants in an identifier position. Never a real-looking value. */
 const MARKER = "ZZLOCUSMARKERZZ";
@@ -123,7 +123,7 @@ function fhirCase(): DerivedLocusCase {
     id: "zz-pat-1",
     [LONG_MARKER]: "ZZUNKNOWNVALUE",
   });
-  const { manifest } = deidentifyFhir(parseResource(json).resource, { context: ctx() });
+  const { manifest } = deidentifyFhir(readFhir(json), { context: ctx() });
   return { name: "fhir", input: json, manifest, warnings: [], expectsWithheld: true };
 }
 
@@ -134,7 +134,7 @@ function fhirResourceTypeCase(): DerivedLocusCase {
     id: "zz-res-1",
     note: { text: "ZZNOTEPHI" },
   });
-  const { manifest } = deidentifyFhir(parseResource(json).resource, { context: ctx() });
+  const { manifest } = deidentifyFhir(readFhir(json), { context: ctx() });
   return {
     name: "fhir (resourceType)",
     input: json,
@@ -327,7 +327,7 @@ describe("derived-identifier loci: two refused identifiers stay distinguishable"
       [`${MARKER} one`]: "ZZONE",
       [`${MARKER} two`]: "ZZTWO",
     });
-    const { manifest } = deidentifyFhir(parseResource(json).resource, { context: ctx() });
+    const { manifest } = deidentifyFhir(readFhir(json), { context: ctx() });
     const withheld = manifest.filter((e) => e.locus.includes(WITHHELD_LOCUS_TOKEN));
     expect(new Set(withheld.map((e) => e.locus)).size).toBe(2);
   });
@@ -354,7 +354,7 @@ describe("derived-identifier loci: a conforming identifier is byte-identical", (
       name: [{ family: "Zzvendorvalue" }],
       unrecognizedElement: "ZZVENDORVALUE",
     });
-    const { manifest } = deidentifyFhir(parseResource(json).resource, { context: ctx() });
+    const { manifest } = deidentifyFhir(readFhir(json), { context: ctx() });
     expect(manifest.map((e) => e.locus)).toContain("Patient.name");
     expect(manifest.map((e) => e.locus)).toContain(`Patient.${WITHHELD_LOCUS_TOKEN}[3]`);
     expect(manifest.map((e) => e.locus)).not.toContain("Patient.unrecognizedElement");

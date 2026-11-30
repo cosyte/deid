@@ -65,7 +65,7 @@
 
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
-import { parseResource, serializeResource } from "@cosyte/fhir";
+import { serializeResource } from "@cosyte/fhir";
 
 import { createDeidContext, DeidError, FATAL_CODES } from "../../src/index.js";
 import {
@@ -86,6 +86,7 @@ import {
   type PassOutcome,
   type Placement,
 } from "./sweep.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const FATAL = new Set<string>(Object.values(FATAL_CODES));
 const ctx = createDeidContext({ key: "leak-property-fhir-synthetic-key", patientId: "p-leak" });
@@ -2180,7 +2181,7 @@ export function pass(raw: string, options: FhirDeidOptions = {}): PassOutcome {
   const parsed = JSON.parse(raw) as JsonObject;
   const rootType = typeof parsed["resourceType"] === "string" ? parsed["resourceType"] : "";
   try {
-    const { resource } = parseResource(raw);
+    const resource = readFhir(raw);
     const result = deidentifyFhir(resource, { ...options, context: ctx });
     const residualLoci = new Set(result.unexaminedResiduals.map((r) => r.locus));
     return {

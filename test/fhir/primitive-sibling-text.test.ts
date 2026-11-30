@@ -10,10 +10,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { parseResource } from "@cosyte/fhir";
 
 import { createDeidContext } from "../../src/index.js";
 import { applyFhir, deidentifyFhirJson, extractFhirLoci } from "../../src/fhir/index.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const ctx = createDeidContext({ key: "primitive-sibling-text-synthetic-hmac", patientId: "p" });
 const S = "ZZSIBLINGTEXT";
@@ -318,7 +318,7 @@ describe("a `_`-sibling that is not an object, anywhere else", () => {
   });
 
   it("is not a residual: what the pass removes is not handed through", () => {
-    const { resource } = parseResource(JSON.stringify(observation({ _status: S })));
+    const resource = readFhir(JSON.stringify(observation({ _status: S })));
     const { loci, coords, unexaminedResiduals } = extractFhirLoci(resource);
     expect(loci.map((l) => l.path)).toContain("Observation._status");
     expect(loci).toHaveLength(coords.length);
@@ -340,7 +340,7 @@ describe("the applier writes a primitive from its value, its id and the extensio
   });
 
   it("drops the sibling text even when no coordinate names it", () => {
-    const { resource } = parseResource(JSON.stringify(observation({ _status: S })));
+    const resource = readFhir(JSON.stringify(observation({ _status: S })));
     const rebuilt = applyFhir(resource, [], []);
     const status = rebuilt.properties.find((p) => p.name === "status")?.value;
     expect(status).toEqual({ kind: "primitive", value: "final" });

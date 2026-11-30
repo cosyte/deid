@@ -13,7 +13,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { parseResource, serializeResource } from "@cosyte/fhir";
+import { parseResource, serializeResource, type FhirIssue } from "@cosyte/fhir";
 
 import {
   createDeidContext,
@@ -29,6 +29,7 @@ import {
   FHIR_REQUIRED_CODE_SETS,
   FHIR_UNCARRIED_REQUIRED_BINDINGS,
 } from "../../src/generated/fhir-primitive-formats.js";
+import { fhirCode, readFhir } from "../_helpers/peers.js";
 
 const ctx = createDeidContext({ key: "primitive-formats-synthetic-hmac", patientId: "p" });
 
@@ -312,7 +313,7 @@ describe("a primitive that fits the format R4 defines for its type is kept as it
         keepEmbeddedContent: ["base64-binary"],
       });
       expect(JSON.parse(json), profile.name).toEqual(
-        JSON.parse(serializeResource(parseResource(JSON.stringify(conformant)).resource)),
+        JSON.parse(serializeResource(readFhir(JSON.stringify(conformant)))),
       );
       expect(
         manifest.map((e) => [e.locus, e.code]),
@@ -609,14 +610,16 @@ describe("a `_`-sibling beside a structure gets a manifest row", () => {
   });
 
   it("from the model entry point when the caller passes the parse issues, and not otherwise", () => {
-    const { resource, issues } = parseResource(
-      JSON.stringify({
-        resourceType: "Observation",
-        status: "final",
-        code: { coding: [{ code: "a" }] },
-        _code: { id: "q" },
-      }),
-    );
+    const json = JSON.stringify({
+      resourceType: "Observation",
+      status: "final",
+      code: { coding: [{ code: "a" }] },
+      _code: { id: "q" },
+    });
+    const resource = readFhir(json);
+    // `issues` is the list `parseIssues` takes, and the one name for it that both release lines of
+    // `@cosyte/fhir` carry.
+    const { issues } = parseResource(json);
     const withIssues = deidentifyFhir(resource, {
       ...profileOptions(SAFE_HARBOR_PROFILE, ctx),
       parseIssues: issues,
@@ -626,18 +629,41 @@ describe("a `_`-sibling beside a structure gets a manifest row", () => {
     expect(without.manifest).toEqual([]);
   });
 
-  it("an issue whose position the tree does not hold is written as the withheld token", () => {
-    const { resource } = parseResource('{"resourceType":"Observation","status":"final"}');
-    const { loci } = extractFhirLoci(resource, {
-      parseIssues: [
-        {
-          code: "MISPLACED_PRIMITIVE_EXTENSION",
-          severity: "warning",
-          expression: "Observation.zzGone",
-        },
-        { code: "UNKNOWN_PROPERTY", severity: "warning", expression: "Observation.zzOther" },
-      ],
-    });
-    expect(loci.map((l) => l.path)).toEqual(["Observation._<withheld>[0]"]);
-  });
+  // `@cosyte/fhir` 0.1 spells the code bare and 0.2 with its prefix: either is read.
+  it.each(["MISPLACED_PRIMITIVE_EXTENSION", "FHIR_MISPLACED_PRIMITIVE_EXTENSION"])(
+    "an issue whose position the tree does not hold is written as the withheld token (%s)",
+    (code) => {
+      const resource = readFhir('{"resourceType":"Observation","status":"final"}');
+      const { loci } = extractFhirLoci(resource, {
+        parseIssues: [
+          {
+            code: code as FhirIssue["code"],
+            severity: "warning",
+            expression: "Observation.zzGone",
+          },
+          {
+            code: fhirCode("UNKNOWN_PROPERTY") as FhirIssue["code"],
+            severity: "warning",
+            expression: "Observation.zzOther",
+          },
+        ],
+      });
+      expect(loci.map((l) => l.path)).toEqual(["Observation._<withheld>[0]"]);
+    },
+  );
+
+  it.each(["MISPLACED_PRIMITIVE_EXTENSION", "FHIR_MISPLACED_PRIMITIVE_EXTENSION"])(
+    "a misplaced sibling's issue spelled %s records the row at the sibling's locus",
+    (code) => {
+      const resource = readFhir(
+        JSON.stringify({ resourceType: "Observation", status: "final", code: { text: "x" } }),
+      );
+      const { loci } = extractFhirLoci(resource, {
+        parseIssues: [
+          { code: code as FhirIssue["code"], severity: "warning", expression: "Observation.code" },
+        ],
+      });
+      expect(loci.map((l) => l.path)).toContain("Observation._code");
+    },
+  );
 });

@@ -11,7 +11,6 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { parseResource } from "@cosyte/fhir";
 
 import {
   createDeidContext,
@@ -25,6 +24,7 @@ import {
   fhirRepeatingElementsOf,
   fhirResourceStructure,
 } from "../../src/fhir/element-names.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const ctx = createDeidContext({ key: "unknown-keys-synthetic-hmac", patientId: "p" });
 
@@ -326,7 +326,7 @@ describe("a key R4 does not define is blocked at any depth", () => {
         { code: { coding: [{ code: "zz" }] }, valueCodeableConcept: { coding: [{ code: "zz" }] } },
       ],
     };
-    const { resource } = parseResource(JSON.stringify(doc));
+    const resource = readFhir(JSON.stringify(doc));
     const { loci } = extractFhirLoci(resource);
     // The one locus is the display text beside the code, which its own rule removes.
     expect(loci.map((l) => [l.path, l.displayText])).toEqual([

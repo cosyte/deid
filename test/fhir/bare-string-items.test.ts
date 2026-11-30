@@ -9,14 +9,38 @@
  * All values are synthetic `ZZ` sentinels.
  */
 
-import { complex, list, primitive, serializeResource, type FhirComplex } from "@cosyte/fhir";
+import {
+  complex,
+  getProperty,
+  isComplex,
+  isList,
+  list,
+  primitive,
+  serializeResource,
+  type FhirComplex,
+} from "@cosyte/fhir";
 import { describe, expect, it } from "vitest";
 
 import { createDeidContext, SAFE_HARBOR_CATEGORIES } from "../../src/index.js";
 import { deidentifyFhir, deidentifyFhirJson } from "../../src/fhir/index.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const ctx = createDeidContext({ key: "bare-string-key-synthetic-hmac", patientId: "p" });
 const C = SAFE_HARBOR_CATEGORIES;
+
+/**
+ * Whether the installed `@cosyte/fhir` models an object in a list that also holds a string as the
+ * object it is. Earlier 0.1 releases model it as no object at all; later ones, 0.2 among them, as
+ * the structure it is.
+ */
+const modelsMixedListObject = ((): boolean => {
+  const items = getProperty(
+    readFhir('{"resourceType":"Organization","address":["a",{}]}'),
+    "address",
+  );
+  const object = items !== undefined && isList(items) ? items.items[1] : undefined;
+  return object !== undefined && isComplex(object);
+})();
 
 function run(resource: unknown) {
   return deidentifyFhirJson(JSON.stringify(resource), { context: ctx });
@@ -37,15 +61,32 @@ describe("a bare string where an Identifier or an Address is expected", () => {
     expect(out.json).not.toContain("ZZBARE");
     expect(out.json).not.toContain("ZZIDOBJECT");
     expect(out.json).not.toContain("ZZCONTACTADDRESS");
-    expect(out.manifest.map((m) => `${m.locus} ${m.disposition}`)).toEqual([
-      "Patient.identifier[0] blocked",
-      // The reader models an object in an array that also holds a string as no object at all, so it
-      // is removed whole as well.
-      "Patient.identifier[1] blocked",
-      "Patient.address blocked",
-      "Patient.contact[0].address blocked",
-    ]);
-    expect(loci(out)).toEqual([]);
+    const rows = out.manifest.map((m) => `${m.locus} ${m.disposition}`);
+    if (!modelsMixedListObject) {
+      expect(rows).toEqual([
+        "Patient.identifier[0] blocked",
+        // An earlier `@cosyte/fhir` models an object in an array that also holds a string as no
+        // object at all, so it is removed whole as well.
+        "Patient.identifier[1] blocked",
+        "Patient.address blocked",
+        "Patient.contact[0].address blocked",
+      ]);
+      expect(loci(out)).toEqual([]);
+    } else {
+      // A later `@cosyte/fhir` models that object as the Identifier it is, so it is de-identified as
+      // every Identifier is: its value removed, its system kept and counted. The string beside it is
+      // still removed whole.
+      expect(out.json).toBe(
+        '{"resourceType":"Patient","identifier":[{"system":"http://example.org/mrn"}]}',
+      );
+      expect(rows).toEqual([
+        "Patient.identifier[1].value removed",
+        "Patient.address blocked",
+        "Patient.contact[0].address blocked",
+        "Patient.identifier[0] blocked",
+      ]);
+      expect(loci(out)).toEqual(["Patient.identifier[1].system"]);
+    }
   });
 
   it("removes one on a resource that is not a person, where identifier is still read", () => {
@@ -120,15 +161,23 @@ describe("a bare string where an Address or a HumanName is expected, outside a p
     ]);
   });
 
-  it("removes every item of a list that mixes a string with an Address, and a null or a number", () => {
+  it("removes the string in a list that mixes one with an Address, and a null or a number", () => {
     const mixed = run({
       resourceType: "Organization",
       address: ["ZZORGADDR", { city: "ZZCITY", state: "MA" }],
     });
-    expect(mixed.json).toBe('{"resourceType":"Organization"}');
+    expect(mixed.json).not.toContain("ZZORGADDR");
+    expect(mixed.json).not.toContain("ZZCITY");
+    // An earlier `@cosyte/fhir` models an object in an array that also holds a string as no object at
+    // all, so it is removed whole. A later one models it as the Address it is, and an Address with no
+    // ZIP code is blocked as every one is: everything but its state is removed.
+    expect(mixed.json).toBe(
+      !modelsMixedListObject
+        ? '{"resourceType":"Organization"}'
+        : '{"resourceType":"Organization","address":[{"state":"MA"}]}',
+    );
     expect(rows(mixed)).toEqual([
       "Organization.address[0] blocked",
-      // The reader models an object in an array that also holds a string as no object at all.
       "Organization.address[1] blocked",
     ]);
 

@@ -34,7 +34,6 @@ import {
   profileOptions,
   SAFE_HARBOR_PROFILE,
 } from "../../src/index.js";
-import { parseResource } from "@cosyte/fhir";
 
 import { deidentifyFhirJson, extractFhirLoci } from "../../src/fhir/index.js";
 import {
@@ -43,6 +42,7 @@ import {
   fhirResourceStructure,
 } from "../../src/fhir/element-names.js";
 import { FHIR_ELEMENT_NAMES } from "../../src/generated/fhir-element-names.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const ctx = createDeidContext({ key: "fhir-identifier-children-synthetic-key", patientId: "p" });
 
@@ -339,7 +339,7 @@ describe("the probe the review ran: an identifier's assigner display", () => {
         { system: "http://example.org/zz-mrn", value: "ZZMRN0001", assigner: { display: "zz" } },
       ],
     };
-    const { loci } = extractFhirLoci(parseResource(JSON.stringify(doc)).resource);
+    const { loci } = extractFhirLoci(readFhir(JSON.stringify(doc)));
     expect(loci.map((l) => `${l.path} ${l.kind}`)).toEqual([
       "Patient.identifier.value identifier",
       "Patient.identifier[0].assigner.display unknown",

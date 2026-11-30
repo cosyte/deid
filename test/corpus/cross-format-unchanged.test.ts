@@ -23,7 +23,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 import { parseCcda } from "@cosyte/ccda";
-import { parseResource, serializeResource } from "@cosyte/fhir";
+import { serializeResource } from "@cosyte/fhir";
 import { parseHL7 } from "@cosyte/hl7";
 import { Dataset, Element, serializeDicom } from "@cosyte/dicom";
 
@@ -43,6 +43,7 @@ import { deidentifyX12String } from "../../src/x12/index.js";
 import { deidentifyTelecomString } from "../../src/ncpdp/index.js";
 import { deidentifyDicom } from "../../src/dicom/index.js";
 import { buildPhiDataset, latin1Text } from "../_helpers/dicom/fixtures.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const FIX = (fmt: string, file: string): string =>
   readFileSync(join(import.meta.dirname, "..", "fixtures", fmt, file), "utf8");
@@ -84,7 +85,7 @@ const digest = (wire: string): string =>
 function transformedDocumentDigests(
   run: () => ReturnType<typeof options> = options,
 ): Record<string, string> {
-  const { resource } = parseResource(FIX("fhir", "bundle.json"));
+  const resource = readFhir(FIX("fhir", "bundle.json"));
   return {
     hl7: digest(deidentifyHl7(parseHL7(hl7Wire("oru-r01")), run()).document.toString()),
     "hl7-encounter": digest(deidentifyHl7(parseHL7(hl7Wire("adt-a03")), run()).document.toString()),
@@ -193,7 +194,7 @@ describe("every adapter emits the same transformed document, byte for byte", () 
   });
 
   it("the FHIR document moved only by the two emptied elements it no longer writes", () => {
-    const { resource } = parseResource(FIX("fhir", "bundle.json"));
+    const resource = readFhir(FIX("fhir", "bundle.json"));
     const wire = serializeResource(deidentifyFhir(resource, keepOptions()).document);
     const performer = '"performer":[{"reference":"Practitioner/4"}]';
     const subject = '"subject":{"type":"Patient"}';
@@ -261,7 +262,7 @@ describe("every adapter emits the same transformed document, byte for byte", () 
   };
 
   it("the FHIR sweep really does act on the newly-reached shapes (non-vacuity)", () => {
-    const { resource } = parseResource(JSON.stringify(fhirWithNonPersonLoci()));
+    const resource = readFhir(JSON.stringify(fhirWithNonPersonLoci()));
     const { document, manifest } = deidentifyFhir(resource, options());
     const wire = serializeResource(document);
     expect(wire).not.toContain("ZZORGCONTACTFAM");
@@ -274,7 +275,7 @@ describe("every adapter emits the same transformed document, byte for byte", () 
   it("and the FHIR document, manifest and residual inventory are unchanged with them taken back out", () => {
     const graph = fhirWithNonPersonLoci() as { entry: unknown[] };
     graph.entry = graph.entry.slice(0, -2); // the two added resources, removed again
-    const { resource } = parseResource(JSON.stringify(graph));
+    const resource = readFhir(JSON.stringify(graph));
     // With the display text kept, as it was when these pins were captured.
     const { document, manifest, unexaminedResiduals } = deidentifyFhir(resource, keepOptions());
 
@@ -282,9 +283,7 @@ describe("every adapter emits the same transformed document, byte for byte", () 
     expect(digest(serializeResource(document))).toBe("1687eb80fb668d34e819a2c12ebf784d");
     // The manifest, contents and order both: the same list the `FHIR` case below pins.
     expect(order(manifest)).toEqual(
-      order(
-        deidentifyFhir(parseResource(FIX("fhir", "bundle.json")).resource, keepOptions()).manifest,
-      ),
+      order(deidentifyFhir(readFhir(FIX("fhir", "bundle.json")), keepOptions()).manifest),
     );
     // And the THIRD artifact, which no pin covered before: an empty result has to be readable as
     // measured-and-empty rather than as a pass that measured nothing, so the inventory is pinned by
@@ -483,7 +482,7 @@ describe("the other five adapters produce the same manifests, in the same order"
   // was here before is still here, in the same order relative to the others. The row for the vendor key
   // R4 does not define names its position, not the key the sender chose.
   it("FHIR", () => {
-    const { resource } = parseResource(FIX("fhir", "bundle.json"));
+    const resource = readFhir(FIX("fhir", "bundle.json"));
     const { manifest } = deidentifyFhir(resource, options());
     expect(order(manifest)).toMatchInlineSnapshot(`
       [

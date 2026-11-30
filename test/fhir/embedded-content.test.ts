@@ -15,7 +15,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { getProperty, isPrimitive, parseResource } from "@cosyte/fhir";
+import { getProperty, isPrimitive } from "@cosyte/fhir";
 
 import {
   createDeidContext,
@@ -33,6 +33,7 @@ import {
   type FhirDeidOptions,
   type FhirEmbeddedContentKind,
 } from "../../src/fhir/index.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const ctx = createDeidContext({ key: "fhir-embedded-content-synthetic-key", patientId: "p" });
 
@@ -347,7 +348,7 @@ describe("keepEmbeddedContent keeps the kinds a caller names, and records each k
   });
 
   it("extractFhirLoci takes the option too: the record carries no value", () => {
-    const { resource } = parseResource(
+    const resource = readFhir(
       JSON.stringify({ resourceType: "Binary", contentType: "text/plain", data: B64 }),
     );
     const kept = extractFhirLoci(resource, { keepEmbeddedContent: ["binary-data"] });

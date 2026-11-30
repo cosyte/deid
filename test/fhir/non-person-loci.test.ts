@@ -32,7 +32,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
-import { parseResource } from "@cosyte/fhir";
 
 import {
   createDeidContext,
@@ -43,6 +42,7 @@ import {
   type DeidManifestEntry,
 } from "../../src/index.js";
 import { deidentifyFhir, deidentifyFhirJson } from "../../src/fhir/index.js";
+import { readFhir } from "../_helpers/peers.js";
 
 const C = SAFE_HARBOR_CATEGORIES;
 const CODES = DEID_DISPOSITION_CODES;
@@ -664,7 +664,7 @@ describe("the residual inventory after the sweep widened", () => {
 });
 
 describe("the committed non-person fixture, end to end", () => {
-  const { resource } = parseResource(FIXTURE);
+  const resource = readFhir(FIXTURE);
   const { document, manifest, unexaminedResiduals } = deidentifyFhir(resource, options());
 
   it("acts on every name- and address-typed element it carries, and nothing else", () => {

@@ -448,7 +448,8 @@ the output is unchanged unless a caller asks.
 The issues `parseResource` returned beside the resource. The reader drops a `_`-sibling written
 beside an element that is not a primitive (`"_code": { ... }` beside a `CodeableConcept`, or
 beside a list of structures), since FHIR JSON gives it no meaning there, and raises
-`MISPLACED_PRIMITIVE_EXTENSION` at the element. For each such issue the pass records a blocked
+`MISPLACED_PRIMITIVE_EXTENSION` at the element (`FHIR_MISPLACED_PRIMITIVE_EXTENSION` from
+`@cosyte/fhir` 0.2 on; either spelling is read). For each such issue the pass records a blocked
 row at the `_`-sibling's locus (`Observation._code`), with no value, so a manifest reader sees
 the drop. Every other issue is ignored. Without it, the dropped sibling gets no row, and nothing
 else changes.
