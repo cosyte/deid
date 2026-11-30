@@ -47,8 +47,9 @@
  * TWO FLOOR RULES THE ENGINE IS LOOSER ON, KEPT. The engine clears a dashed SSN shape that an `ID`
  * line declares, and an email that an `EMAIL` line declares. This repository's scanner did
  * neither, so the plug-in reports exactly those, and the engine reports every other floor finding
- * itself. The plug-in also runs the whole floor over its literal view, which the engine does not
- * build.
+ * itself. The plug-in also runs the floor over its literal view, which the engine does not build,
+ * and reports from it what the engine does not: a value the engine's floor reports from the raw
+ * text or its own decoded view of a source is not reported a second time.
  *
  * SCOPE. The sweep walks `src/`, `test/` and `scripts/`, and the engine adds the bytes git carries
  * at every tracked path. Markdown is read under those three roots and nowhere else: a document
@@ -742,9 +743,35 @@ function withRunBefore(text: string, index: number, matched: string): string {
 }
 
 /**
+ * The floor values the engine reports itself in a file, as `(ssn)` or `(email)` and the value: what
+ * its own floor finds and does not clear in the raw text and, for a source, in its decoded view. A
+ * dashed SSN shape is cleared by an `ID` line, and an email by its `EMAILDOMAIN`, a global `EMAIL`
+ * line, or one that names this file.
+ */
+function engineFloorValues(texts: readonly string[], path: string, allow: AllowList): Set<string> {
+  const reported = new Set<string>();
+  const fileEmails = allow.fileEmails.get(path);
+  for (const text of texts) {
+    for (const m of text.matchAll(DASHED_SSN)) {
+      const value = m[0];
+      if (allow.ids.has(value.toUpperCase()) || allow.ids.has(value.replace(/\D/g, ""))) continue;
+      reported.add(`(ssn)\0${value}`);
+    }
+    for (const m of emailMatches(text)) {
+      if (allow.emailDomains.has(m.domain.toLowerCase())) continue;
+      const longer = withRunBefore(text, m.index, m.value).toLowerCase();
+      if (allow.emails.has(longer) || fileEmails?.has(longer) === true) continue;
+      reported.add(`(email)\0${m.value}`);
+    }
+  }
+  return reported;
+}
+
+/**
  * The floor over one view. On the raw view, only what the engine's own floor clears (a dashed SSN
  * shape an `ID` line declares, an email an `EMAIL` line declares), since the engine reports the
- * rest. On the literal view, everything the raw view did not match.
+ * rest. On the literal view, everything the raw view did not match and the engine does not report
+ * itself from its decoded view of a source (`engineReports`), so no value is reported twice.
  */
 function scanFloor(
   view: View,
@@ -752,12 +779,14 @@ function scanFloor(
   allow: AllowList,
   emit: Emit,
   rawValues: Set<string>,
+  engineReports: ReadonlySet<string>,
 ): void {
   const text = view.text;
   for (const m of text.matchAll(DASHED_SSN)) {
     const value = m[0];
     if (view.literal) {
-      if (!rawValues.has(`(ssn)\0${value}`)) emit("(ssn)", "ssn", m.index, value);
+      const key = `(ssn)\0${value}`;
+      if (!rawValues.has(key) && !engineReports.has(key)) emit("(ssn)", "ssn", m.index, value);
       continue;
     }
     rawValues.add(`(ssn)\0${value}`);
@@ -770,7 +799,8 @@ function scanFloor(
     if (allow.emailDomains.has(m.domain.toLowerCase())) continue;
     const value = m.value;
     if (view.literal) {
-      if (!rawValues.has(`(email)\0${value}`)) emit("(email)", "email", m.index, value);
+      const key = `(email)\0${value}`;
+      if (!rawValues.has(key) && !engineReports.has(key)) emit("(email)", "email", m.index, value);
       continue;
     }
     rawValues.add(`(email)\0${value}`);
@@ -817,9 +847,13 @@ export function deidFieldDetector(helpers: EngineHelpers): PhiDetector {
         return [];
       }
       pending = undefined;
+      const engineTexts = [text];
       if (helpers.isSourceLiteralContainer(path)) {
         const decoded = helpers.decodeSourceLiterals(text);
-        if (decoded !== text) pending = { path, text: decoded };
+        if (decoded !== text) {
+          pending = { path, text: decoded };
+          engineTexts.push(decoded);
+        }
       }
 
       const lineOf = lineIndex(text);
@@ -832,6 +866,9 @@ export function deidFieldDetector(helpers: EngineHelpers): PhiDetector {
       const views: View[] = [raw];
       const literals = literalView(text);
       if (literals !== undefined) views.push(literals);
+      // Read only when a literal view exists: the raw view never consults it.
+      const engineReports =
+        literals === undefined ? new Set<string>() : engineFloorValues(engineTexts, path, allow);
 
       for (const view of views) {
         const emit: Emit = (place, rule, offset, value) => {
@@ -842,7 +879,7 @@ export function deidFieldDetector(helpers: EngineHelpers): PhiDetector {
           rawFound.add(key);
           out.push({ place, rule, line: lineOf(view.at(offset)) });
         };
-        scanFloor(view, path, allow, emit, floorValues);
+        scanFloor(view, path, allow, emit, floorValues, engineReports);
         scanHl7(view, allowed, emit);
         scanCcda(view, allowed, emit);
         scanX12(view, allowed, emit);

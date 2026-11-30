@@ -663,6 +663,35 @@ describe("deid-fields: the floor", () => {
 // The shape of a finding, and time
 // ---------------------------------------------------------------------------
 
+describe("deid-fields: the floor in a source the engine decodes", () => {
+  const path = "test/hl7/case.test.ts";
+  const BACKSLASH = String.fromCharCode(92);
+
+  it("leaves an escaped SSN or email to the engine, which reports it from its decoded view", () => {
+    const ssn = V.ssn.replaceAll(HYPHEN, `${BACKSLASH}x2d`);
+    const email = V.email.replace(AT, `${BACKSLASH}x40`);
+    expect(detect(path, `const a = "${ssn}";\nconst b = "${email}";\n`)).toEqual([]);
+  });
+
+  it("still reports an escaped SSN an ID line declares, or an email an EMAIL line declares", () => {
+    const ssn = V.ssnDeclared.replaceAll(HYPHEN, `${BACKSLASH}x2d`);
+    const email = V.emailDeclared.replace(AT, `${BACKSLASH}x40`);
+    const text = `const a = "${ssn}";\nconst b = "${email}";\n`;
+    expect(detect(path, text, [`ID ${V.ssnDeclared}`, `EMAIL ${V.emailDeclared}`])).toEqual([
+      { place: "(ssn)", rule: "ssn", line: 1 },
+      { place: "(email)", rule: "email", line: 2 },
+    ]);
+    // An EMAIL line for another file clears nothing here, so the engine reports it.
+    expect(
+      detect(path, text, [`ID ${V.ssnDeclared}`, `EMAIL other.ts ${V.emailDeclared}`]),
+    ).toEqual([{ place: "(ssn)", rule: "ssn", line: 1 }]);
+    // A domain declaration clears it everywhere.
+    expect(detect(path, text, [`ID ${V.ssnDeclared}`, "EMAILDOMAIN clinic-a.invalid"])).toEqual([
+      { place: "(ssn)", rule: "ssn", line: 1 },
+    ]);
+  });
+});
+
 describe("deid-fields: the email shape, read in linear time", () => {
   it("finds exactly what the floor's pattern finds, at the same offsets", () => {
     const pattern = new RegExp(`\\b[A-Za-z0-9._%+-]+${AT}([A-Za-z0-9.-]+\\.[A-Za-z]{2,})\\b`, "g");
