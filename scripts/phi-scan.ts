@@ -36,13 +36,16 @@
  * that is a whole `${identifier.path}` substitution site is a hole in a template, not a value, and
  * is skipped.
  *
- * TWO VIEWS OF EVERY FILE, AS BEFORE. The detectors read the raw text, and then the file's string
- * literals with `\r`, `\n`, `\t`, `\xHH` and `\uHHHH` decoded, joined by CR LF, in addition and
- * never instead: a test module here spells a message inside one quoted literal, so its bytes hold
- * a backslash and an `r` where the message holds a CR. The literal view adds only what the raw view
- * did not find. The engine also hands a JavaScript or TypeScript source back with its own decoding;
- * the plug-in reads that view with the engine's floor only, since its own literal view is the one
- * its rules were written against.
+ * THREE VIEWS OF EVERY FILE. The detectors read the raw text, and then the file's string literals
+ * with `\r`, `\n`, `\t`, `\xHH` and `\uHHHH` decoded, joined by CR LF, in addition and never
+ * instead: a test module here spells a message inside one quoted literal, so its bytes hold a
+ * backslash and an `r` where the message holds a CR. The literal view adds only what the raw view
+ * did not find. Then the same literals once more with every escape read as JavaScript reads it, as
+ * the engine decodes a source (`\u{7c}` for a separator, `\-` for a dash), which adds only a value
+ * at a place and line the first two did not report. The engine also hands a JavaScript or
+ * TypeScript source back with its own decoding of the whole file; the plug-in reads nothing from
+ * it, since a decoded quote there lets a value run on into the code after its literal, and the
+ * third view reads the same escapes inside each literal.
  *
  * TWO FLOOR RULES THE ENGINE IS LOOSER ON, KEPT. The engine clears a dashed SSN shape that an `ID`
  * line declares, and an email that an `EMAIL` line declares. This repository's scanner did
@@ -151,35 +154,108 @@ function decodeEscape(seq: string): string {
   return String.fromCharCode(parseInt(seq.slice(1), 16));
 }
 
+/** Appends one literal's decoded text to `out`, and the file offset of each character to `offsets`. */
+type LiteralDecoder = (raw: string, base: number, out: string[], offsets: number[]) => void;
+
 /**
- * Every non-empty string and template literal in a text, escapes decoded, joined by CR LF, with
- * the file offset of each character. A separator maps to the end of the literal before it.
+ * The escapes this scanner's rules were written against: `\r`, `\n`, `\t`, `\xHH` and `\uHHHH`,
+ * each found wherever a backslash stands before one, a doubled backslash included.
  */
-function literalView(text: string): View | undefined {
-  let out = "";
+const decodeWireEscapes: LiteralDecoder = (raw, base, out, offsets) => {
+  let last = 0;
+  for (const e of raw.matchAll(SOURCE_ESCAPE)) {
+    for (let i = last; i < e.index; i += 1) offsets.push(base + i);
+    out.push(raw.slice(last, e.index), decodeEscape(e[1] ?? ""));
+    offsets.push(base + e.index);
+    last = e.index + e[0].length;
+  }
+  for (let i = last; i < raw.length; i += 1) offsets.push(base + i);
+  out.push(raw.slice(last));
+};
+
+/** The single-character escapes JavaScript decodes to another character. */
+const SIMPLE_ESCAPES: Readonly<Record<string, string>> = {
+  n: "\n",
+  r: "\r",
+  t: "\t",
+  b: "\b",
+  f: "\f",
+  v: "\v",
+  0: "\0",
+};
+
+const HEX4 = /^[0-9a-fA-F]{4}$/;
+const HEX2 = /^[0-9a-fA-F]{2}$/;
+const HEX_CODE_POINT = /^[0-9a-fA-F]{1,6}$/;
+
+/**
+ * Every escape as JavaScript reads it, the way the scan engine decodes a source: a doubled
+ * backslash is one backslash and is never read again, `\u{H...}` is a code point, `\uHHHH` and
+ * `\xHH` a code unit, the single-character escapes their character, and any other escaped
+ * character (`\-`, `\|`) itself.
+ */
+const decodeJavaScriptEscapes: LiteralDecoder = (raw, base, out, offsets) => {
+  let i = 0;
+  while (i < raw.length) {
+    const slash = raw.indexOf("\\", i);
+    const plainEnd = slash < 0 ? raw.length : slash;
+    for (let j = i; j < plainEnd; j += 1) offsets.push(base + j);
+    out.push(raw.slice(i, plainEnd));
+    if (slash < 0) return;
+    // A backslash at the very end stays one: it escapes nothing.
+    const next = slash + 1 < raw.length ? raw.charAt(slash + 1) : "\\";
+    let decoded: string = SIMPLE_ESCAPES[next] ?? next;
+    let width = slash + 1 < raw.length ? 2 : 1;
+    // The first `}` within reach of six digits; a farther one cannot close a valid code point.
+    const near =
+      next === "u" && raw.charAt(slash + 2) === "{" ? raw.slice(slash + 3, slash + 10) : "";
+    const close = near.indexOf("}");
+    const body = close < 0 ? "" : near.slice(0, close);
+    const cp = HEX_CODE_POINT.test(body) ? parseInt(body, 16) : -1;
+    if (cp >= 0 && cp <= 0x10ffff) {
+      decoded = String.fromCodePoint(cp);
+      width = close + 4;
+    } else if (next === "u" && HEX4.test(raw.slice(slash + 2, slash + 6))) {
+      decoded = String.fromCharCode(parseInt(raw.slice(slash + 2, slash + 6), 16));
+      width = 6;
+    } else if (next === "x" && HEX2.test(raw.slice(slash + 2, slash + 4))) {
+      decoded = String.fromCharCode(parseInt(raw.slice(slash + 2, slash + 4), 16));
+      width = 4;
+    }
+    for (let k = 0; k < decoded.length; k += 1) offsets.push(base + slash);
+    out.push(decoded);
+    i = slash + width;
+  }
+};
+
+/** One literal's text with every escape read as JavaScript reads it. */
+export function decodeLiteral(raw: string): string {
+  const out: string[] = [];
+  decodeJavaScriptEscapes(raw, 0, out, []);
+  return out.join("");
+}
+
+/**
+ * Every non-empty string and template literal in a text, decoded by `decode`, joined by CR LF,
+ * with the file offset of each character. A separator maps to the end of the literal before it.
+ */
+function literalView(text: string, decode: LiteralDecoder): View | undefined {
+  const out: string[] = [];
   const offsets: number[] = [];
   for (const m of text.matchAll(SOURCE_LITERAL)) {
     const raw = m[1] ?? m[2] ?? m[3];
     if (raw === undefined || raw.length === 0) continue;
     const base = m.index + 1;
-    if (out.length > 0) {
-      out += "\r\n";
+    if (offsets.length > 0) {
+      out.push("\r\n");
       const prev = offsets[offsets.length - 1] ?? base;
       offsets.push(prev, prev);
     }
-    let last = 0;
-    for (const e of raw.matchAll(SOURCE_ESCAPE)) {
-      for (let i = last; i < e.index; i += 1) offsets.push(base + i);
-      out += raw.slice(last, e.index);
-      out += decodeEscape(e[1] ?? "");
-      offsets.push(base + e.index);
-      last = e.index + e[0].length;
-    }
-    for (let i = last; i < raw.length; i += 1) offsets.push(base + i);
-    out += raw.slice(last);
+    decode(raw, base, out, offsets);
   }
-  if (out.length === 0 || out === text) return undefined;
-  return { text: out, at: (o) => offsets[o] ?? offsets[offsets.length - 1] ?? 0, literal: true };
+  const joined = out.join("");
+  if (joined.length === 0 || joined === text) return undefined;
+  return { text: joined, at: (o) => offsets[o] ?? offsets[offsets.length - 1] ?? 0, literal: true };
 }
 
 // ---------------------------------------------------------------------------
@@ -864,11 +940,20 @@ export function deidFieldDetector(helpers: EngineHelpers): PhiDetector {
 
       const raw: View = { text, at: (o) => o, literal: false };
       const views: View[] = [raw];
-      const literals = literalView(text);
+      const literals = literalView(text, decodeWireEscapes);
       if (literals !== undefined) views.push(literals);
+      // The same literals with every escape read as JavaScript reads it (`\u{7c}`, `\-`), added
+      // when it differs. It reports only a value, and a line, the views before it did not.
+      const decodedLiterals = literalView(text, decodeJavaScriptEscapes);
+      const extra =
+        decodedLiterals !== undefined && decodedLiterals.text !== literals?.text
+          ? decodedLiterals
+          : undefined;
+      if (extra !== undefined) views.push(extra);
       // Read only when a literal view exists: the raw view never consults it.
       const engineReports =
-        literals === undefined ? new Set<string>() : engineFloorValues(engineTexts, path, allow);
+        views.length === 1 ? new Set<string>() : engineFloorValues(engineTexts, path, allow);
+      const reportedLines = new Set<string>();
 
       for (const view of views) {
         const emit: Emit = (place, rule, offset, value) => {
@@ -876,8 +961,12 @@ export function deidFieldDetector(helpers: EngineHelpers): PhiDetector {
           if (view.literal) {
             if (rawFound.has(key)) return;
           }
+          const line = lineOf(view.at(offset));
+          const at = `${place}\0${rule}\0${String(line)}`;
+          if (view === extra && reportedLines.has(at)) return;
           rawFound.add(key);
-          out.push({ place, rule, line: lineOf(view.at(offset)) });
+          reportedLines.add(at);
+          out.push({ place, rule, line });
         };
         scanFloor(view, path, allow, emit, floorValues, engineReports);
         scanHl7(view, allowed, emit);

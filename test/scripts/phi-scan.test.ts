@@ -42,6 +42,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import {
   ccdaHeaderValues,
+  decodeLiteral,
   deidFieldDetector,
   emailMatches,
   isStagedReadable,
@@ -389,6 +390,68 @@ describe("deid-fields: the literal view of a source", () => {
     });
     expect(places(next)).toEqual(PID_DIRTY_PLACES);
     expect(places(raw)).toEqual(["PID-5.1"]);
+  });
+});
+
+describe("deid-fields: escapes as JavaScript reads them", () => {
+  const path = "test/hl7/case.test.ts";
+  const BACKSLASH = String.fromCharCode(92);
+
+  it("reads a message whose separators are spelled as code point escapes", () => {
+    const spelled = asLiteral([MSH, PID_DIRTY].join(CR)).replaceAll(BAR, `${BACKSLASH}u{7c}`);
+    const found = detect(path, `const m = "${spelled}";\n`);
+    expect(places(found)).toEqual(PID_DIRTY_PLACES);
+    expect(new Set(found.map((f) => f.line))).toEqual(new Set([1]));
+  });
+
+  it("reports a declared SSN behind an escaped dash, and leaves an undeclared one to the engine", () => {
+    const declared = V.ssnDeclared.replaceAll(HYPHEN, `${BACKSLASH}${HYPHEN}`);
+    expect(detect(path, `x\nconst a = "${declared}";\n`, [`ID ${V.ssnDeclared}`])).toEqual([
+      { place: "(ssn)", rule: "ssn", line: 2 },
+    ]);
+    const undeclared = V.ssn.replaceAll(HYPHEN, `${BACKSLASH}${HYPHEN}`);
+    expect(detect(path, `const a = "${undeclared}";\n`)).toEqual([]);
+  });
+
+  it("reports a value once at its place and line, however each view spells it", () => {
+    const pid = segAt("PID", { 5: `${V.fam}${BACKSLASH}T${BACKSLASH}${V.giv}^${DECLARED.giv}` });
+    const found = detect(path, `const m = "${asLiteral([MSH, pid].join(CR))}";\n`);
+    expect(found).toEqual([{ place: "PID-5.1", rule: "phi-field", line: 1 }]);
+  });
+
+  it("decodes a literal exactly as the engine decodes a source", () => {
+    const piece = fc.oneof(
+      fc.constantFrom(
+        BACKSLASH,
+        `${BACKSLASH}${BACKSLASH}`,
+        "u",
+        "x",
+        "{",
+        "}",
+        "7c",
+        "10FFFF",
+        "110000",
+        "0",
+        "2d",
+        "002D",
+        "n",
+        "r",
+        "t",
+        "b",
+        "f",
+        "v",
+        HYPHEN,
+        "a",
+      ),
+      fc.string({ unit: "binary-ascii", maxLength: 3 }),
+    );
+    checkProperty(
+      "a literal decodes as the engine decodes it",
+      fc.property(fc.array(piece, { maxLength: 24 }), (pieces) => {
+        const raw = pieces.join("");
+        expect(decodeLiteral(raw)).toBe(decodeSourceLiterals(raw));
+      }),
+    );
   });
 });
 
