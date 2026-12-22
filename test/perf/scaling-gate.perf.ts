@@ -14,8 +14,8 @@
  *
  * Each self-check proves its fixtures are large enough for its gate to fail: the same pass with its
  * input read the wrong way (everything received so far walked again from the start every few
- * characters, or for DICOM copied again every 16 bytes; for the engine, every locus checked against
- * every one before it) must clear the ceiling at exactly these sizes. Every input is synthetic and built in code
+ * characters, or for DICOM copied again every 16 bytes; for the engine, one locus in every few
+ * checked against all those before it) must clear the ceiling at exactly these sizes. Every input is synthetic and built in code
  * by `bench/shapes.mjs`, the same code the benchmarks use.
  */
 
@@ -87,8 +87,16 @@ function readTextQuadratically(text: string, step: number): string {
   return text.slice(0, at);
 }
 
-/** Characters between rescans in the text regressions. */
-const TEXT_STEP = 4;
+/**
+ * Characters between rescans in each text regression. A longer step divides the quadratic work and
+ * leaves its shape alone. Each is set so that the regressed base phase takes about 100 ms on a
+ * hosted runner: long enough to read steadily on a busy one, and still six or more times the clean
+ * pass, so the signal stays near the 16 of a pure quadratic.
+ */
+const TEXT_STEP = { hl7: 16, fhir: 40, ccda: 32, x12: 20, ncpdp: 16 } as const;
+
+/** Loci between scans in the policy engine's regression, chosen the same way. */
+const LOCI_STEP = 5;
 
 /** A skip is not a pass: a gate that could not measure says so here, rather than reading green. */
 function expectMeasured(report: ReturnType<typeof scalingGate>): void {
@@ -142,7 +150,7 @@ const hl7 = (): ScalingGateOptions<string, string> => ({
   count: { n: 16, generate: (i) => hl7Message(i) },
   size: { inputs: 2, size: 16, generate: (i, size) => hl7Batch(i, size) },
 });
-gate("HL7 v2", hl7, (text) => deidentifyHl7Text(readTextQuadratically(text, TEXT_STEP)));
+gate("HL7 v2", hl7, (text) => deidentifyHl7Text(readTextQuadratically(text, TEXT_STEP.hl7)));
 
 const fhirText = (text: string): string => deidentifyFhirJson(text).json;
 const fhir = (): ScalingGateOptions<string, string> => ({
@@ -154,7 +162,7 @@ const fhir = (): ScalingGateOptions<string, string> => ({
   // under the 4 ms the contract needs to read a ratio, so the axis skipped. The ratio is unchanged.
   size: { inputs: 4, size: 50, generate: (i, size) => fhirBundle(i, size) },
 });
-gate("FHIR R4", fhir, (text) => fhirText(readTextQuadratically(text, TEXT_STEP)));
+gate("FHIR R4", fhir, (text) => fhirText(readTextQuadratically(text, TEXT_STEP.fhir)));
 
 const ccdaText = (text: string): string => deidentifyCcda(parseCcda(text)).document.toString();
 const ccda = (): ScalingGateOptions<string, string> => ({
@@ -164,7 +172,7 @@ const ccda = (): ScalingGateOptions<string, string> => ({
   count: { n: 4, generate: (i) => ccdaDocument(i, 10) },
   size: { inputs: 2, size: 50, generate: (i, size) => ccdaDocument(i, size) },
 });
-gate("C-CDA", ccda, (text) => ccdaText(readTextQuadratically(text, TEXT_STEP)));
+gate("C-CDA", ccda, (text) => ccdaText(readTextQuadratically(text, TEXT_STEP.ccda)));
 
 const x12Text = (text: string): string => deidentifyX12String(text).x12;
 const x12 = (): ScalingGateOptions<string, string> => ({
@@ -174,7 +182,7 @@ const x12 = (): ScalingGateOptions<string, string> => ({
   count: { n: 128, generate: (i) => x12Claims(i, 1) },
   size: { inputs: 2, size: 50, generate: (i, size) => x12Claims(i, size) },
 });
-gate("X12 837P", x12, (text) => x12Text(readTextQuadratically(text, TEXT_STEP)));
+gate("X12 837P", x12, (text) => x12Text(readTextQuadratically(text, TEXT_STEP.x12)));
 
 /** De-identify and write back every transmission of an NCPDP Telecom batch, one a line. */
 function deidentifyTelecomText(text: string): string {
@@ -193,7 +201,7 @@ const ncpdp = (): ScalingGateOptions<string, string> => ({
   size: { inputs: 2, size: 64, generate: (i, size) => ncpdpBatch(i, size) },
 });
 gate("NCPDP Telecom", ncpdp, (text) =>
-  deidentifyTelecomText(readTextQuadratically(text, TEXT_STEP)),
+  deidentifyTelecomText(readTextQuadratically(text, TEXT_STEP.ncpdp)),
 );
 
 /**
@@ -219,7 +227,7 @@ gate(
 
 /**
  * The engine's input, sized in loci. Its regression checks that no two loci share a path, the rule
- * that two positions never share a manifest row, by scanning every locus before each one.
+ * that two positions never share a manifest row, by scanning every locus before each `LOCI_STEP`th one.
  */
 type Model = ReturnType<typeof locusModel>;
 const engine = (): ScalingGateOptions<Model, number> => ({
@@ -233,8 +241,8 @@ const engine = (): ScalingGateOptions<Model, number> => ({
 });
 gate("policy engine", engine, (model) => {
   const loci: Model["loci"] = [];
-  for (const locus of model.loci) {
-    if (!loci.some((seen) => seen.path === locus.path)) loci.push(locus);
+  for (const [i, locus] of model.loci.entries()) {
+    if (i % LOCI_STEP !== 0 || !loci.some((seen) => seen.path === locus.path)) loci.push(locus);
   }
   return deidentify({ loci }, {}).manifest.length;
 });
