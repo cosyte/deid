@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, normalize } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -18,6 +17,7 @@ import {
   SAFE_HARBOR_POLICY,
   type TransformName,
 } from "../src/index.js";
+import { sharedBuild } from "./_helpers/shared-build.js";
 
 /**
  * Doc/code-agreement gate for `docs-content/`.
@@ -36,8 +36,8 @@ import {
  * Snippets import the package the way a consumer does: against the **built** artifact, not the
  * source tree. The harness executes each block as a standalone ES module, so it cannot resolve the
  * source's internal `.js` to `.ts` imports; the bundled `dist/` entry points are self-contained and
- * are exactly what an installer loads. The shared CI gate runs `test` before `build`, so `dist/` is
- * built here on demand rather than assumed.
+ * are exactly what an installer loads. The shared CI gate runs `test` before `build`, so the suite
+ * builds `dist/` itself, once per run (`_helpers/shared-build.ts`).
  *
  * The cases after the samples hold the pages to the package in two more ways: every link between
  * pages, and into the generated reference, resolves to a page and a heading on it; and the reference
@@ -65,14 +65,7 @@ const resolve = (specifier: string): string | undefined => {
   return path === undefined ? undefined : pathToFileURL(path).href;
 };
 
-beforeAll(() => {
-  // On Windows `pnpm` is a `.cmd` file, which only a shell starts.
-  execFileSync("pnpm", ["build"], {
-    cwd: root,
-    stdio: "inherit",
-    shell: process.platform === "win32",
-  });
-}, 120_000);
+beforeAll(sharedBuild, 120_000);
 
 /** The hand-written pages: every `.md` file at the top of `docs-content/`, not the generated `api/`. */
 const pages = readdirSync(docsDir)

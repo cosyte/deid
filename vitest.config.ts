@@ -75,5 +75,6 @@ export default cosyteVitest({
     include: ["test/**/*.test.ts", "src/**/*.test.ts"],
     testTimeout: 10_000,
     hookTimeout: 10_000,
+    globalSetup: ["test/global-setup.ts"],
   },
 });

@@ -43,4 +43,4 @@ never reaches the manifest, a diagnostic, or a log. Scrubbing a clinical value i
 - Public text carries no item ids, phase words, ADR numbers or private paths, keeps every JSDoc
   `@example`, and claims only what the code blocks: never "de-identified" (#21, #71).
 - `release.yml` keeps all four grants, or every release fails at startup (#12, #53).
-- `test/docs-content.test.ts` builds under a 120 s budget: re-run it before calling it red (#22).
+- The suite builds `dist/` once, under a 110 s budget: re-run it before calling it red (#22).

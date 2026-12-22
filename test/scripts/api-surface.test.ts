@@ -3,9 +3,8 @@
  * record per entry point, and the check names a drift without rewriting anything.
  *
  * The check is `cosyte-api-surface` from `@cosyte/script-utils`, the package script `api-surface`
- * runs. The declarations are built by the real `tsup` with this repository's config into a
- * throwaway directory, so the test never reads a `dist/` left over from another run and never
- * clobbers one.
+ * runs. The declarations are those of the run's one build (`../_helpers/shared-build.ts`), which is
+ * always made from the current source, so the test never reads a `dist/` left over from another run.
  *
  * SECURITY: every subprocess call uses spawnSync with array args. No exec, no shell form.
  */
@@ -17,6 +16,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { sharedBuild } from "../_helpers/shared-build.js";
 
 const REPO_ROOT = join(import.meta.dirname, "..", "..");
 /** The bin, read from the package's own `bin` map and run with this Node, never a shell shim. */
@@ -41,21 +42,6 @@ const ENTRIES = [
   })),
 ];
 
-/**
- * The `tsup` that `pnpm build` runs, from `@cosyte/process`, which owns the build tool, read from
- * tsup's own `bin` field rather than a shell shim.
- */
-function tsupBin(): string {
-  const fromProcess = createRequire(
-    createRequire(import.meta.url).resolve("@cosyte/process/package.json"),
-  );
-  const manifestPath = fromProcess.resolve("tsup/package.json");
-  const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { bin?: { tsup?: string } };
-  const entry = manifest.bin?.tsup;
-  if (entry === undefined) throw new Error(`${manifestPath} declares no tsup bin`);
-  return join(dirname(manifestPath), entry);
-}
-
 /** A bin of `@cosyte/script-utils`, as its manifest names it. */
 function sharedBin(name: string): string {
   // The package exports no `./package.json`, so its manifest is found beside its main entry.
@@ -71,20 +57,16 @@ function sharedBin(name: string): string {
   return join(dirname(manifestPath), entry);
 }
 
-let out: string;
+/** This file's own folder, for the drifted record it writes. */
+let scratch: string;
 
-beforeAll(() => {
-  out = mkdtempSync(join(tmpdir(), "api-surface-"));
-  const build = spawnSync(process.execPath, [tsupBin(), "--out-dir", out], {
-    cwd: REPO_ROOT,
-    encoding: "utf8",
-    timeout: TIMEOUT,
-  });
-  expect(build.status, `${build.stdout ?? ""}${build.stderr ?? ""}`).toBe(0);
+beforeAll(async () => {
+  scratch = mkdtempSync(join(tmpdir(), "api-surface-"));
+  await sharedBuild();
 }, TIMEOUT);
 
 afterAll(() => {
-  rmSync(out, { recursive: true, force: true });
+  rmSync(scratch, { recursive: true, force: true });
 });
 
 /** Run the check for one entry point against the fresh build, with a record of its own choice. */
@@ -95,7 +77,15 @@ function check(
 ): { status: number | null; output: string } {
   const r = spawnSync(
     process.execPath,
-    [BIN, "--entry", entry, "--declarations", join(out, declarations), "--inventory", record],
+    [
+      BIN,
+      "--entry",
+      entry,
+      "--declarations",
+      join(REPO_ROOT, "dist", declarations),
+      "--inventory",
+      record,
+    ],
     { cwd: REPO_ROOT, encoding: "utf8", timeout: TIMEOUT },
   );
   return { status: r.status, output: `${r.stdout ?? ""}${r.stderr ?? ""}` };
@@ -128,7 +118,7 @@ describe("the export-surface records", () => {
       exportCount: number;
     };
     const [dropped, ...kept] = parsed.exports;
-    const copy = join(out, "drifted.json");
+    const copy = join(scratch, "drifted.json");
     const drifted = `${JSON.stringify({ ...parsed, exports: kept, exportCount: kept.length }, null, 2)}\n`;
     writeFileSync(copy, drifted);
     const r = check(entry, declarations, copy);

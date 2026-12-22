@@ -10,7 +10,7 @@ manifest of what was done where. It has zero runtime dependencies.
 Use Node.js 22.22.2 or later (the floor `@cosyte/process` sets for the dev tools; the package itself
 runs on any Node 22) and the pnpm version that `packageManager` in `package.json` pins: run
 `corepack enable pnpm --install-directory <dir>` and put `<dir>` first on `PATH`. A newer pnpm
-refuses the frozen install, and `test/docs-content.test.ts` starts a bare `pnpm`.
+refuses the frozen install, and the tests start a bare `pnpm` for their one build.
 
 ```sh
 pnpm install --frozen-lockfile
