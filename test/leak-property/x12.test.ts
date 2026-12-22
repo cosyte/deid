@@ -24,6 +24,7 @@ import { createDeidContext, DeidError, FATAL_CODES } from "../../src/index.js";
 import { classifyRefQualifier, deidentifyX12String } from "../../src/x12/index.js";
 import { interchangeInput } from "../_helpers/peers.js";
 import {
+  newTally,
   runLeakProperty,
   sentinelAt,
   sentinelStem,
@@ -296,6 +297,25 @@ interface X12Line {
 }
 
 /**
+ * Split on a delimiter as the parser does: one after the release character `?` is part of the value,
+ * and so is a released `?`. The pieces keep their release characters.
+ */
+function splitUnreleased(text: string, delimiter: string): string[] {
+  const pieces: string[] = [];
+  let start = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    if (text.charAt(i) === "?") {
+      i += 1;
+    } else if (text.charAt(i) === delimiter) {
+      pieces.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  pieces.push(text.slice(start));
+  return pieces;
+}
+
+/**
  * The segments of the input, each with the `ST-01` and position of its transaction set and its
  * occurrence counted the way the adapter counts it: per transaction set, from its `ST`. ISA is fixed
  * width, so the separators are read from it: the element separator is its fourth byte, the component
@@ -309,8 +329,8 @@ function linesOf(raw: string): { lines: X12Line[]; component: string } {
   let st = "";
   let tx = -1;
   let counts = new Map<string, number>();
-  for (const seg of raw.split(terminator)) {
-    const parts = seg.split(element);
+  for (const seg of splitUnreleased(raw, terminator)) {
+    const parts = splitUnreleased(seg, element);
     const id = parts[0]?.trim() ?? "";
     if (id === "ST") {
       st = parts[1] ?? "";
@@ -331,7 +351,7 @@ function sitesOf(raw: string, sentinel: string): X12Site[] {
   for (const line of lines) {
     line.parts.forEach((value, e) => {
       if (e === 0) return;
-      const components = value.split(component);
+      const components = splitUnreleased(value, component);
       components.forEach((c, ci) => {
         if (!c.includes(sentinel)) return;
         sites.push({
@@ -584,6 +604,40 @@ export function checkCase(
 describe("the generated leak property: X12", () => {
   it("every sentinel is removed, or named as an unexamined residual at its locus", () => {
     runLeakProperty("x12", caseArb, checkCase);
+  });
+
+  it("a released terminator in a value starts no segment, so a kept party is still found", () => {
+    // The adapter keeps the payee's identifier and records the kept party at `N1[0]`. Read without
+    // the release character, the filler value `#N1` counted as a segment and moved the party to
+    // `N1[1]`, where the manifest names nothing: a kept value reported as a leak.
+    const placement: X12Placement = {
+      segment: "N1",
+      element: 1,
+      component: 1,
+      shape: "plain",
+      code: ["NM1", 1],
+      filler: [],
+      wellFormed: true,
+      qualifier: "0B",
+    };
+    const [sample] = fc.sample(caseArb, { seed: 7, numRuns: 1 });
+    const [group] = sample?.spec.groups ?? [];
+    const [tx] = group?.transactions ?? [];
+    if (sample === undefined || group === undefined || tx === undefined)
+      throw new Error("no sample");
+    const spec: InterchangeInput = {
+      ...sample.spec,
+      elementSeparator: "[",
+      repetitionSeparator: "~",
+      componentSeparator: "]",
+      segmentTerminator: "#",
+      groups: [{ ...group, transactions: [{ ...tx, segments: [["AAA", "#N1", "A"]] }] }],
+    };
+    const { raw } = build(spec, "ZQLKAAAA", [placement]);
+    expect(raw).toContain("[?#N1[");
+    expect(
+      checkCase({ spec, stem: "ZQLKAAAA", placements: [placement], run: undefined }, newTally()),
+    ).toEqual([]);
   });
 
   it("the sweep has teeth: a sentinel put back into a real output, or the manifest, is caught", () => {
